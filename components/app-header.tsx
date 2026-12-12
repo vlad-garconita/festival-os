@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 
 const LINKS = [
@@ -13,6 +14,7 @@ const LINKS = [
 
 export function AppHeader() {
   const pathname = usePathname();
+  const { error, live, online, pendingReports } = useIncidents();
   // Aplicația de teren are propriul header și navigație de mobil.
   if (pathname.startsWith("/field")) return null;
 
@@ -39,6 +41,24 @@ export function AppHeader() {
           );
         })}
       </nav>
+      {error && (
+        <p role="alert" className="w-full text-sm text-high">
+          {error}
+        </p>
+      )}
+      {!online && (
+        <p role="status" className="w-full text-sm text-high">
+          Fără conexiune. Vezi ultimele date primite.
+        </p>
+      )}
+      {pendingReports.length > 0 && (
+        <p role="status" className="w-full text-sm text-muted">
+          {pendingReports.length === 1
+            ? "1 raport salvat pe telefon, se trimite când revine conexiunea."
+            : `${pendingReports.length} rapoarte salvate pe telefon, se trimit când revine conexiunea.`}
+        </p>
+      )}
+      {!live && <p className="w-full text-sm text-muted">Date locale: modificările se văd doar în fereastra asta.</p>}
     </header>
   );
 }

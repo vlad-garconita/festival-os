@@ -2,13 +2,21 @@
 
 import { useState } from "react";
 import { useIncidents } from "@/lib/incident-store";
+import type { Incident } from "@/lib/types";
 import { FestivalMap } from "@/components/map-3d/festival-map";
 import { IncidentDetails } from "./incident-details";
 import { IncidentList } from "./incident-list";
 
 export function CommandCenter() {
-  const { incidents } = useIncidents();
-  const [selectedId, setSelectedId] = useState<string | null>(incidents[0]?.id ?? null);
+  const { incidents, loading } = useIncidents();
+  if (loading) return <main className="p-5 text-muted">Se încarcă incidentele.</main>;
+  return <Dashboard incidents={incidents} />;
+}
+
+function Dashboard({ incidents }: { incidents: Incident[] }) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => (incidents.find((incident) => incident.status === "analizat") ?? incidents[0])?.id ?? null,
+  );
   const selected = incidents.find((incident) => incident.id === selectedId) ?? null;
 
   return (

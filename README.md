@@ -28,6 +28,8 @@ npm install
 npm run dev
 ```
 
+Pentru datele comune, copiază `.env.example` în `.env.local` și completează valorile primite de la Vlad Garconita. Fără ele, aplicația pornește cu date locale. `.env.local` nu se pune pe GitHub.
+
 Apoi deschide http://localhost:3000. Centrul de comandă e la `/command-center`, aplicația de teren la `/field`.
 
 ## Structura și branch-urile
@@ -36,14 +38,14 @@ O singură aplicație, pe aceleași tipuri, aceleași date și același design.
 
 | Folder | Ce conține | Branch | Responsabil |
 |--------|------------|--------|-------------|
-| `app/command-center/` | dashboard | `command-center` | TBD |
-| `app/incidents/`, `lib/ai/` | AI Incident Manager, AI triage | `ai-incidents` | Vlad Garconita |
-| `app/field/` | aplicația de teren | `field-app` | TBD |
+| `app/command-center/` | dashboard | `command-center` | David |
+| `app/incidents/`, `lib/ai/` | AI Incident Manager, AI triage | `ai-incidents` | Vlad U. |
+| `app/field/` | aplicația de teren | `field-app` | Edi |
 | `app/audit/` | istoric | `audit` | TBD |
-| `components/map-3d/` | harta 3D | `map-3d` | Dragoș |
-| `lib/incident-store.tsx` | baza de date și sincronizarea | `backend/data-sync` | TBD |
+| `components/map-3d/` | harta 3D | `map-3d` | Ștefan |
+| `lib/incident-store.tsx`, `supabase/` | baza de date și sincronizarea | `backend/data-sync` | Vlad Garconita |
 | `docs/` | scenariu demo | `docs/product-demo` | TBD |
-| `docs/` | pitch | `docs/pitch` | TBD |
+| `docs/` | pitch | `docs/pitch` | Dragoș |
 
 Fișiere comune, se schimbă doar după ce anunțați echipa:
 
@@ -57,9 +59,34 @@ Reguli:
 - Auriul se folosește doar pentru ce așteaptă decizia managerului.
 - AI-ul recomandă, managerul aprobă. Datele sunt simulate.
 
+## Cum folosești datele
+
+Orice componentă client ia datele din `useIncidents()` (`lib/incident-store.tsx`). Ecranele se actualizează singure când se schimbă ceva.
+
+| Funcție | Cine o folosește | Ce face |
+|---------|------------------|---------|
+| `reportIncident(report, poza)` | aplicația de teren | trimite un raport nou; id-ul vine din `newIncidentId()`, poza e opțională |
+| `saveTriage(id, triage)` | AI | salvează analiza și cere aprobarea managerului |
+| `approve(id, teamId)` | centrul de comandă | aprobă și trimite echipa |
+| `setTeamStatus(id, status)` | aplicația de teren | `in_lucru`, apoi `rezolvat` |
+
+`saveTriage`, `approve` și `setTeamStatus` întorc `true` dacă s-a salvat. Altfel, mesajul e în `error`.
+
+`reportIncident` întoarce `trimis`, `in_asteptare` (fără internet, raportul e salvat pe telefon și pleacă singur) sau `respins` (date invalide). Coada (`lib/outbox.ts`) e în `pendingReports`. Un raport retrimis cu același id nu se dublează.
+
+Pentru poză, dă direct fișierul din `<input type="file" accept="image/*" capture="environment">`. E micșorată pe telefon, fără datele de localizare, și așteaptă în coadă dacă nu e internet. Dacă poza nu poate fi trimisă, raportul pleacă fără ea. Linkul ajunge în `incident.photoUrl`, iar `IncidentPhoto` din `components/ui` o afișează.
+
+Pozele sunt publice pentru cine are linkul. La demo folosiți doar poze făcute de voi, fără persoane reale rănite sau recognoscibile.
+
+Analiza AI trebuie să respecte tipul `Triage`: severitate și departament din listă, între 1 și 10 acțiuni. Altfel baza de date o refuză.
+
+Baza de date acceptă doar ordinea raportat, analizat, aprobat, în lucru, rezolvat și scrie singură istoricul. Datele demo se resetează cu `supabase/seed.sql`.
+
+Demo-ul nu are conturi: oricine are linkul poate raporta și aproba.
+
 ## Status
 
-Faza 1 (structură, design, navigație, tipuri, date demo). Datele stau deocamdată în memoria browserului, iar recomandările AI sunt date demo până la conectarea modulelor.
+Faza 1 (structură, design, navigație, tipuri, date demo). Incidentele se sincronizează live prin Supabase, iar recomandările AI sunt date demo până la conectarea modulelor.
 
 - [Planul de produs](docs/PRODUCT.md)
 - [Plan inițial](docs/PLAN.md)
@@ -72,6 +99,7 @@ Lista se completează pe parcurs: biblioteci, componente open-source, seturi de 
 | Ce | Pentru ce | Generat/asistat de AI? |
 |----|-----------|------------------------|
 | Next.js, React, TypeScript, Tailwind CSS, ESLint | aplicația web | Nu (open-source) |
-| Schibsted Grotesk, Big Shoulders (Google Fonts) | fonturi | Nu (open-source) |
-| Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, documentația | Da, generat de AI |
+| Supabase (Postgres, Realtime, supabase-js) | baza de date și actualizările live | Nu; schema e generată de AI |
+| Schibsted Grotesk, Big Shoulders (licență OFL, în `app/fonts`) | fonturi | Nu (open-source) |
+| Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, backend-ul, documentația | Da, generat de AI |
 | NOVA Fest 2027: zone, echipe, incidente | date demo inventate | Da, generat de AI |
