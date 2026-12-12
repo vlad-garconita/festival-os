@@ -15,6 +15,7 @@ const LINKS = [
 export function AppHeader() {
   const pathname = usePathname();
   const { error, live, online, pendingReports } = useIncidents();
+  if (pathname.startsWith("/field")) return null;
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">
