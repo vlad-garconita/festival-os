@@ -17,6 +17,7 @@ import {
   teamName,
   zoneName,
 } from "@/lib/labels";
+import { teamPing } from "@/lib/dispatch/ping";
 import { METERS_PER_UNIT } from "@/lib/geo";
 import { MANAGER_TITLE, ROLE_LABEL, escalationOf, managerTimeLeft } from "@/lib/hierarchy";
 import { currentWave, declinedTeamIds, pingedTeamIds, useOpsEvents } from "@/lib/field/events";
@@ -129,6 +130,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
         actor: ROLE_LABEL.director,
         payload: { decision: "APPROVE", team_id: teamId, escalation: escalation?.reason ?? null },
       });
+      await add(teamPing(incident, teamId, ROLE_LABEL.director, "assigned"));
     }
     setPending(false);
     if (!saved) setFailed(true);

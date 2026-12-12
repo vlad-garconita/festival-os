@@ -37,8 +37,10 @@ const LOCAL_KEY = "festival-os.field.events";
 const OUTBOX_KEY = "festival-os.field.events-outbox";
 const CHANNEL = "festival-os-events";
 const MISSING_TABLE = new Set(["PGRST205", "42P01"]);
-const DUPLICATE_KEY = "23505";
+// Date refuzate definitiv, de exemplu pentru un incident șters. Reîncercarea nu ajută.
+const REJECTED = /^(22|23)/;
 const RETRY_MS = 5000;
+const REQUEST_TIMEOUT = 8000;
 
 function readList(key: string): OpsEvent[] {
   try {
@@ -74,6 +76,9 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
   const switchToLocal = useCallback(() => {
     modeRef.current = "local";
     setMode("local");
+    // Ce aștepta să plece spre server rămâne în copia locală.
+    writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), readList(OUTBOX_KEY)));
+    writeList(OUTBOX_KEY, []);
     setEvents((current) => merge(current, readList(LOCAL_KEY)));
   }, []);
 
@@ -82,8 +87,8 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     if (!supabase || modeRef.current !== "supabase") return;
     const outbox = readList(OUTBOX_KEY);
     for (const event of outbox) {
-      const { error } = await supabase.from("incident_events").insert(event);
-      if (error && error.code !== DUPLICATE_KEY) break;
+      const { error } = await supabase.from("incident_events").insert(event).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
+      if (error && !REJECTED.test(error.code ?? "")) break;
       writeList(
         OUTBOX_KEY,
         readList(OUTBOX_KEY).filter((item) => item.id !== event.id),
@@ -163,13 +168,13 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
       const event: OpsEvent = { ...input, id: input.id ?? newIncidentId(), created_at: new Date().toISOString() };
       setEvents((current) => merge(current, [event]));
 
-      if (modeRef.current !== "supabase" || !supabase) {
+      if (modeRef.current === "local" || !supabase) {
         writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), [event]));
         channelRef.current?.postMessage("changed");
         return event;
       }
-      const { error } = await supabase.from("incident_events").insert(event);
-      if (error && error.code !== DUPLICATE_KEY) {
+      const { error } = await supabase.from("incident_events").insert(event).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
+      if (error && !REJECTED.test(error.code ?? "")) {
         writeList(OUTBOX_KEY, merge(readList(OUTBOX_KEY), [event]));
         setPendingWrites(readList(OUTBOX_KEY).length);
       }
