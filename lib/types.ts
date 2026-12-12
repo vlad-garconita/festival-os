@@ -26,6 +26,12 @@ export interface Zone {
   height: number;
 }
 
+/** Punct pe hartă, în aceleași unități ca `ZONES`. */
+export interface MapPosition {
+  x: number;
+  y: number;
+}
+
 export interface Triage {
   type: string;
   severity: Severity;
@@ -45,6 +51,8 @@ export interface Incident {
   id: string;
   description: string;
   zoneId: string;
+  /** locul exact ales de raportor; lipsește dacă știm doar zona */
+  position?: MapPosition | null;
   photoUrl: string | null;
   reportedBy: string;
   status: IncidentStatus;

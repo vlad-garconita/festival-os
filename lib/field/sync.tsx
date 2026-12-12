@@ -5,7 +5,7 @@ import { newIncidentId, useIncidents } from "@/lib/incident-store";
 import type { IncidentReport as OutboxEntry } from "@/lib/outbox";
 import { DEPARTMENTS } from "@/lib/mock-data";
 import { SEVERITY_LABEL } from "@/lib/labels";
-import type { DepartmentId, Severity } from "@/lib/types";
+import type { DepartmentId, MapPosition, Severity } from "@/lib/types";
 import { useFieldSession } from "./session";
 import { createLocalValue } from "./local-value";
 import { validatePhoto } from "./photo";
@@ -24,6 +24,7 @@ export interface IncidentReport {
   severity: Severity | null;
   departmentId: DepartmentId | null;
   zoneId: string;
+  position: MapPosition | null;
 }
 
 export type ReportStage = "photo" | "sending";
@@ -119,6 +120,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
           id,
           description: composeDescription(raport),
           zoneId: raport.zoneId,
+          position: raport.position,
           reportedBy: signature.slice(0, 80),
           reportedAt: new Date().toISOString(),
           photoUrl: null,

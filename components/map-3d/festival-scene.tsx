@@ -10,9 +10,16 @@ import { CameraRig, type CameraCommands, type ViewMode } from "./scene/camera-ri
 import { CrowdHeatmap } from "./scene/crowd-heatmap";
 import { AudienceAreas, Fences, Roads, Terrain, Vegetation } from "./scene/environment";
 import { LabelProjector } from "./scene/label-projector";
-import { IncidentMarkers, RouteLine, TeamMarkers, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
+import { IncidentMarkers, MetricGrid, RouteLine, TeamMarkers, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
 import { Structures } from "./scene/structures";
 import type { MapTheme } from "./theme";
+
+/** Unde e telefonul, din GPS. */
+export interface UserLocation {
+  point: MapPoint;
+  /** marja de eroare, în metri */
+  accuracy: number;
+}
 
 export interface MapLayers {
   incidents: boolean;
@@ -37,9 +44,11 @@ export interface FestivalSceneProps {
   focusZone: Zone | null;
   initialFocus: readonly [number, number] | null;
   route: MapPoint[] | null;
+  userLocation: UserLocation | null;
   crowdSource: CrowdDensitySource | null;
   commandsRef: Ref<CameraCommands>;
   compassRef: RefObject<HTMLElement | null>;
+  scaleRef: RefObject<HTMLElement | null>;
   /** stratul DOM cu etichete, poziționat pe cadru de `LabelProjector` */
   labelLayerRef: RefObject<HTMLDivElement | null>;
   onHover: (target: HoverTarget) => void;
@@ -86,6 +95,7 @@ export function FestivalScene(props: FestivalSceneProps) {
       <CameraRig
         commandsRef={props.commandsRef}
         compassRef={props.compassRef}
+        scaleRef={props.scaleRef}
         mode={props.mode}
         initialFocus={props.initialFocus}
         touch={touch}
@@ -109,6 +119,9 @@ export function FestivalScene(props: FestivalSceneProps) {
         <ZoneOutline zone={props.selectedZone} color={palette.accentStrong} fill={0.1} animate={false} />
       )}
       {props.route && <RouteLine points={props.route} color={palette.accentStrong} animate={animate} />}
+
+      <MetricGrid color={palette.ink} />
+      {props.userLocation && <UserMarker {...props.userLocation} color={palette.accent} ink={palette.ink} />}
 
       <LabelProjector layerRef={props.labelLayerRef} />
       {layers.teams && (

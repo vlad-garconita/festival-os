@@ -8,7 +8,7 @@ import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
 import { createSimulatedCrowdSource } from "./crowd-density";
 import { FestivalMap2D } from "./festival-map-2d";
-import type { MapLayers } from "./festival-scene";
+import type { MapLayers, UserLocation } from "./festival-scene";
 import { placeIncidents, placeTeams, routeBetweenZones, ZONE_BY_ID, type MapPoint } from "./layout";
 import {
   CameraControls,
@@ -39,6 +39,8 @@ export interface FestivalMapProps {
   /** zona echipei: camera se centrează acolo, iar traseele pornesc de acolo */
   focusZoneId?: string | null;
   onSelectZone?: (zoneId: string) => void;
+  /** poziția telefonului; când apare, camera merge acolo */
+  userLocation?: UserLocation | null;
   /** "mobile" = controale touch, mai puține detalii */
   variant?: "desktop" | "mobile";
   className?: string;
@@ -59,6 +61,7 @@ export function FestivalMap({
   onSelect,
   focusZoneId = null,
   onSelectZone,
+  userLocation = null,
   variant = "desktop",
   className = "",
 }: FestivalMapProps) {
@@ -66,6 +69,7 @@ export function FestivalMap({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const commandsRef = useRef<CameraCommands>(null);
   const compassRef = useRef<HTMLSpanElement>(null);
+  const scaleRef = useRef<HTMLSpanElement>(null);
   const labelLayerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<HoverTarget>(null);
 
@@ -107,9 +111,14 @@ export function FestivalMap({
   const selectedPlaced = placed.find((item) => item.incident.id === selectedId) ?? null;
 
   const routeTarget = selectedZone?.id ?? selectedTeam?.zoneId ?? selectedPlaced?.zone.id ?? null;
+  const exactTarget = !selectedZone && !selectedTeam && selectedPlaced?.exact ? selectedPlaced.point : null;
   const route = useMemo<MapPoint[] | null>(
-    () => (focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null),
-    [focusZone, routeTarget],
+    () => {
+      const path = focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null;
+      // Ultimul segment duce până la pin, nu doar până la intrarea în zonă.
+      return path && exactTarget ? [...path, exactTarget] : path;
+    },
+    [focusZone, routeTarget, exactTarget],
   );
   const [initialFocus] = useState<MapPoint | null>(() => (focusZone ? [focusZone.x, focusZone.y] : null));
 
@@ -119,7 +128,7 @@ export function FestivalMap({
     if (selectedId === lastSelectedId.current) return;
     lastSelectedId.current = selectedId;
     const target = placed.find((item) => item.incident.id === selectedId);
-    if (target) commandsRef.current?.flyTo(target.point, 2.2);
+    if (target) commandsRef.current?.flyTo(target.point, target.exact ? 5 : 2.2);
   }, [selectedId, placed]);
 
   const lastFocusId = useRef(focusZoneId);
@@ -129,6 +138,16 @@ export function FestivalMap({
     const zone = focusZoneId ? ZONE_BY_ID.get(focusZoneId) : null;
     if (zone) commandsRef.current?.flyTo([zone.x, zone.y], 2.4);
   }, [focusZoneId]);
+
+  // Doar prima poziție mută camera; apoi omul poate muta harta cât timp punctul se actualizează.
+  const locatedOnce = useRef(false);
+  useEffect(() => {
+    if (!userLocation) locatedOnce.current = false;
+    else if (!locatedOnce.current) {
+      locatedOnce.current = true;
+      commandsRef.current?.flyTo(userLocation.point, 8);
+    }
+  }, [userLocation]);
 
   // ---- acțiuni ----
   const selectIncident = useCallback(
@@ -214,8 +233,8 @@ export function FestivalMap({
       } ${fullscreen ? "bg-night" : ""} ${className}`}
       onKeyDown={(event) => {
         if (event.target instanceof HTMLInputElement) return;
-        if (event.key === "+" || event.key === "=") commandsRef.current?.zoomBy(1.4);
-        else if (event.key === "-") commandsRef.current?.zoomBy(1 / 1.4);
+        if (event.key === "+" || event.key === "=") commandsRef.current?.zoomBy(1.8);
+        else if (event.key === "-") commandsRef.current?.zoomBy(1 / 1.8);
         else if (event.key === "0") commandsRef.current?.reset();
       }}
     >
@@ -253,6 +272,8 @@ export function FestivalMap({
               crowdSource={layers.crowd ? crowdSource : null}
               commandsRef={commandsRef}
               compassRef={compassRef}
+              scaleRef={scaleRef}
+              userLocation={userLocation}
               labelLayerRef={labelLayerRef}
               onHover={setHover}
               onSelectIncident={selectIncident}
@@ -335,11 +356,18 @@ export function FestivalMap({
 
           {/* jos-dreapta: controale de cameră */}
           {!show2D && (
-            <div className="pointer-events-auto absolute bottom-2 right-2 z-30 @md:bottom-3 @md:right-3">
+            <div className="pointer-events-auto absolute bottom-2 right-2 z-30 flex flex-col items-end gap-2 @md:bottom-3 @md:right-3">
+              {!(compact && panel) && (
+                <span
+                  ref={scaleRef}
+                  aria-hidden
+                  className="pointer-events-none block border-x-2 border-b-2 border-ink pb-0.5 text-center text-xs font-semibold leading-none text-ink [text-shadow:0_0_4px_var(--color-night),0_0_4px_var(--color-night)]"
+                />
+              )}
               <CameraControls
                 mode={mode}
-                onZoomIn={() => commandsRef.current?.zoomBy(1.4)}
-                onZoomOut={() => commandsRef.current?.zoomBy(1 / 1.4)}
+                onZoomIn={() => commandsRef.current?.zoomBy(1.8)}
+                onZoomOut={() => commandsRef.current?.zoomBy(1 / 1.8)}
                 onReset={() => {
                   clearSelection();
                   commandsRef.current?.reset();

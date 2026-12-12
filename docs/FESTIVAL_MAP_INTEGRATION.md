@@ -32,7 +32,9 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
   Supabase Realtime. Harta nu deschide alt canal; un incident nou sau schimbat apare fără refresh.
   Incidentele `rezolvat` nu sunt afișate. Culoarea = `SEVERITY_COLOR[triage.severity]`, fără triage = `--color-low`.
   Severitatea critică are puls animat (oprit la `prefers-reduced-motion`).
-- **Localizare**: schema are doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
+- **Locul exact**: `incident.position` (`pos_x`, `pos_y` în bază, unități `MAP_SIZE`), opțional. Îl pune raportorul cu
+  pinul din `/field/report` sau îl aduce un cod QR cu linkul `/field/report?x=50&y=58`. Zona se deduce cu `nearestZone()`.
+- **Fără pin** știm doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
   afișare, nu ca locație reală. Un incident cu `zoneId` care nu există în `ZONES` **nu primește coordonate**: apare
   în lista „incidente fără zonă pe hartă”.
 - **Echipe**: `TEAMS` (`lib/mock-data.ts`), desenate la **postul alocat** (`Team.zoneId`). Ocupat/disponibil vine din
@@ -47,6 +49,11 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 
 ## Geometrie (`layout.ts`)
 
+- Scara: 1 unitate = `METERS_PER_UNIT` (10 m, `lib/geo.ts`), deci harta are 1000 × 660 m. Zoomul merge până la 15 m pe
+  lățime (`CLOSEST_METERS`); bara de scară și grila de 10 m / 1 m urmează zoomul, iar marcajele se micșorează cu `markerScale()`.
+- GPS: `lib/field/use-gps.ts`. NOVA e un loc fictiv, deci harta se leagă de terenul real: „Locația mea” → pui pinul unde ești →
+  „Sunt aici”. Legătura rămâne pe telefon. Pentru toate telefoanele deodată: `NEXT_PUBLIC_FESTIVAL_GPS` (vezi `.env.example`).
+  Se presupune că sus pe hartă e nordul; altă direcție se dă ca ultimul număr din variabilă. Coordonatele GPS nu se trimit nicăieri.
 - Spațiul hărții: `MAP_SIZE` (100 × 66). În 3D: `x − 50`, `y − 33`; marea e la nord (y mic).
 - Rețeaua de alei (`PATH_NODES`, `PATH_EDGES`) e și desenul aleilor, și graful pentru trasee (Dijkstra).
   `ZONE_ACCESS` leagă fiecare zonă de rețea. Când există `focusZoneId`, selectarea unei zone, echipe sau a unui

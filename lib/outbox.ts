@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
+import type { MapPosition } from "./types";
 
 export interface IncidentReport {
   id: string;
   description: string;
   zoneId: string;
+  position?: MapPosition | null;
   reportedBy: string;
   reportedAt: string;
   photoUrl: string | null;
