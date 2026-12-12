@@ -63,9 +63,11 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 
 ## Culori
 
-Doar variabile CSS, citite de pe elementul hărții (`palette.ts`): `--color-*`, `--cyan`, `--violet`.
-Command Center are tema aurie (`app/globals.css`), Field App tema cyan (`.field-app` în `app/field/field.css`).
-`--cyan` și `--violet` au primit valori și pentru Command Center, în `:root` din `globals.css`.
+Doar variabile CSS din design system (`app/styles/tokens.css`), citite de pe elementul hărții (`theme.ts`):
+`--color-night/surface/raised/line/ink/muted`, `--color-accent(-strong)` (cyan: selecție, postul echipei,
+traseu), `--color-secondary` (structură, marea, echipele de securitate) și culorile de severitate.
+Fără auriu; violetul e rezervat AI-ului, deci harta nu îl folosește. Suprascrierile locale ale paginii
+(ex. `.field-app`) se aplică automat. Dacă `--color-accent` lipsește, harta cade pe `--color-gold`.
 
 ## Rezerve
 

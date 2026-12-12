@@ -2,8 +2,8 @@ import type { DepartmentId } from "@/lib/types";
 
 // =====================================================================================
 // Culorile hărții vin DOAR din variabilele CSS ale temei active, citite de pe elementul
-// hărții. Command Center (globals.css) dă aspectul auriu, Field App (.field-app din
-// field.css) aspectul cyan: aceleași variabile, alt look, fără cod separat.
+// hărții: tokenurile comune din app/styles/tokens.css (accent cyan, fără auriu), cu
+// suprascrierile locale ale paginii (ex. .field-app din field.css), fără cod separat.
 // Fișierul nu importă three, ca să rămână în afara bundle-ului 3D încărcat dinamic.
 // =====================================================================================
 
@@ -14,15 +14,16 @@ export const THEME_VARIABLES = {
   line: "--color-line",
   ink: "--color-ink",
   muted: "--color-muted",
-  gold: "--color-gold",
-  goldBright: "--color-gold-bright",
+  /** accentul design system-ului (cyan: acțiune, selecție, „live”) */
+  accent: "--color-accent",
+  accentStrong: "--color-accent-strong",
+  /** albastrul de structură (tokens.css) */
+  secondary: "--color-secondary",
   critical: "--color-critical",
   high: "--color-high",
   medium: "--color-medium",
   low: "--color-low",
   done: "--color-done",
-  cyan: "--cyan",
-  violet: "--violet",
 } as const;
 
 export type ThemeKey = keyof typeof THEME_VARIABLES;
@@ -34,8 +35,12 @@ export interface MapTheme {
   css: Record<ThemeKey, string>;
 }
 
-/** Dacă o variabilă lipsește din temă, folosim alta din aceeași temă, nu o culoare scrisă în cod. */
-const FALLBACK: Partial<Record<ThemeKey, ThemeKey>> = { cyan: "medium", violet: "medium" };
+/** Dacă o variabilă lipsește din temă, folosim una echivalentă (numele vechi), nu o culoare scrisă în cod. */
+const FALLBACK: Partial<Record<ThemeKey, string>> = {
+  accent: "--color-gold",
+  accentStrong: "--color-gold-bright",
+  secondary: "--color-medium",
+};
 
 type Rgba = [number, number, number, number];
 
@@ -58,27 +63,30 @@ export function readTheme(element: HTMLElement): MapTheme {
   const style = getComputedStyle(element);
   const context = document.createElement("canvas").getContext("2d");
   const keys = Object.keys(THEME_VARIABLES) as ThemeKey[];
-  const raw = (key: ThemeKey) => style.getPropertyValue(THEME_VARIABLES[key]).trim();
+  const raw = (name: string) => style.getPropertyValue(name).trim();
 
-  const night = parse(raw("night"), context) ?? [14, 19, 32, 1];
+  const night = parse(raw(THEME_VARIABLES.night), context) ?? [4, 6, 13, 1];
   const colors = {} as Record<ThemeKey, string>;
   const css = {} as Record<ThemeKey, string>;
   for (const key of keys) {
-    const fallbackKey = FALLBACK[key];
-    const parsed = parse(raw(key) || (fallbackKey ? raw(fallbackKey) : ""), context) ?? night;
-    // culorile semitransparente (ex. --color-line din Field App) se amestecă peste fundal
+    const fallback = FALLBACK[key];
+    const parsed = parse(raw(THEME_VARIABLES[key]) || (fallback ? raw(fallback) : ""), context) ?? night;
+    // culorile semitransparente (ex. --color-line = hairline) se amestecă peste fundal
     const [r, g, b] = [0, 1, 2].map((channel) => Math.round(night[channel] + (parsed[channel] - night[channel]) * parsed[3]));
     colors[key] = `rgb(${r}, ${g}, ${b})`;
-    css[key] = `var(${THEME_VARIABLES[key]}${fallbackKey ? `, var(${THEME_VARIABLES[fallbackKey]})` : ""})`;
+    css[key] = `var(${THEME_VARIABLES[key]}${fallback ? `, var(${fallback})` : ""})`;
   }
   return { colors, css };
 }
 
-/** Culoarea departamentului pentru marcajele echipelor (diferențiate de incidente și prin formă). */
+/**
+ * Culoarea departamentului pentru marcajele echipelor (prisme hexagonale, deci diferențiate de
+ * incidente și prin formă). Violetul e rezervat AI-ului în design system, deci nu e folosit aici.
+ */
 export const DEPARTMENT_COLOR_KEY: Record<DepartmentId, ThemeKey> = {
-  securitate: "violet",
+  securitate: "secondary",
   medical: "done",
-  tehnic: "gold",
-  logistica: "cyan",
+  tehnic: "accentStrong",
+  logistica: "accent",
   curatenie: "muted",
 };

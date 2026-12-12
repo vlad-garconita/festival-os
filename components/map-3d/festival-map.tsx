@@ -69,7 +69,7 @@ export function FestivalMap({
   const labelLayerRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<HoverTarget>(null);
 
-  // Tema se citește o dată de pe elementul hărții, ca să prindă culorile paginii (auriu / cyan).
+  // Tema se citește o dată de pe elementul hărții, ca să prindă tokenurile paginii (tokens.css + suprascrierile locale).
   const [theme, setTheme] = useState<MapTheme | null>(null);
   // Legenda pornește deschisă doar dacă harta are loc pentru ea fără să acopere festivalul.
   const [roomyMap, setRoomyMap] = useState(false);
@@ -383,7 +383,7 @@ function MapLoading() {
   return (
     <div role="status" className="absolute inset-0 grid place-items-center">
       <div className="flex flex-col items-center gap-3 text-xs text-muted">
-        <span className="size-7 animate-spin rounded-full border-2 border-line border-t-gold" aria-hidden />
+        <span className="size-7 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden />
         Se încarcă harta 3D…
       </div>
     </div>

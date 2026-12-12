@@ -280,7 +280,7 @@ export function Vegetation({ palette, lowDetail }: Pick<DetailProps, "palette" |
       </Instanced>
       <Instanced items={lampHeads}>
         <boxGeometry args={[0.5, 0.12, 0.26]} />
-        <meshBasicMaterial color={palette.goldBright} toneMapped={false} />
+        <meshBasicMaterial color={palette.accentStrong} toneMapped={false} />
       </Instanced>
     </group>
   );

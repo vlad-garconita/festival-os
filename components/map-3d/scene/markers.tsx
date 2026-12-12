@@ -247,7 +247,7 @@ export const ZoneHitAreas = memo(function ZoneHitAreas({ onSelect }: { onSelect:
   );
 });
 
-/** Conturul unei zone la sol: selecția (cyan, element tehnic) sau postul echipei (accentul temei). */
+/** Conturul unei zone la sol: selecția (accent puternic) sau postul echipei (accent). */
 export function ZoneOutline({ zone, color, fill, animate }: { zone: Zone; color: Color; fill: number; animate: boolean }) {
   const [x, , z] = toWorld(zone.x, zone.y);
   const w = zone.width / 2 + 0.6;

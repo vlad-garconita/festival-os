@@ -45,7 +45,7 @@ export function FestivalMap2D({
             height={zone.depth}
             rx={zone.kind === "intrare" ? 2.5 : 0.8}
             fill={zone.kind === "scena" ? "var(--color-raised)" : "var(--color-surface)"}
-            stroke={zone.id === focusZoneId ? "var(--color-gold)" : "var(--color-line)"}
+            stroke={zone.id === focusZoneId ? "var(--color-accent)" : "var(--color-line)"}
             strokeWidth={zone.id === focusZoneId ? 0.6 : 0.3}
           />
           <text x={zone.x} y={zone.y + zone.depth / 2 + 2.6} textAnchor="middle" fill="var(--color-ink)" fontSize={zone.kind === "scena" ? 2.5 : 2} fontWeight="600">

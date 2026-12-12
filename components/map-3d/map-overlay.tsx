@@ -13,7 +13,7 @@ import { DEPARTMENT_COLOR_KEY, THEME_VARIABLES, type MapTheme } from "./theme";
 
 const PANEL = "rounded-lg border border-line bg-surface/90 shadow-xl backdrop-blur-md";
 const ICON_BUTTON =
-  "grid size-9 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink aria-pressed:bg-raised aria-pressed:text-gold-bright disabled:opacity-40";
+  "grid size-9 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink aria-pressed:bg-raised aria-pressed:text-accent-strong disabled:opacity-40";
 
 export const ZONE_KIND_LABEL: Record<ZoneKind, string> = { scena: "Scenă", intrare: "Intrare", zona: "Zonă" };
 
@@ -279,7 +279,7 @@ export function MapSearch({
             >
               <span
                 className="size-2 shrink-0 rounded-full"
-                style={{ background: result.kind === "incident" ? result.color : result.kind === "team" ? "var(--violet)" : "var(--cyan)" }}
+                style={{ background: result.kind === "incident" ? result.color : result.kind === "team" ? "var(--color-secondary)" : "var(--color-accent-strong)" }}
                 aria-hidden
               />
               <span className="min-w-0 flex-1 truncate text-ink">{result.title}</span>
@@ -302,7 +302,7 @@ function Panel({ title, kicker, onClose, children, compact }: { title: string; k
     >
       <header className="flex items-start gap-2 border-b border-line px-3.5 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">{kicker}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">{kicker}</p>
           <h3 className="truncate text-sm font-bold text-ink">{title}</h3>
         </div>
         <button type="button" onClick={onClose} className="-mr-1 rounded p-1 text-muted hover:text-ink" aria-label="Închide panoul">
@@ -372,7 +372,7 @@ export function ZonePanel({
   const open = incidents.filter((incident) => incident.zoneId === zone.id && incident.status !== "rezolvat");
   return (
     <Panel title={zone.name} kicker={`${ZONE_KIND_LABEL[zone.kind]}${RESTRICTED_ZONE_IDS.has(zone.id) ? " · acces restricționat" : ""}`} onClose={onClose} compact={compact}>
-      {isPost && <p className="rounded bg-gold/10 px-2 py-1 font-semibold text-gold">Postul echipei tale</p>}
+      {isPost && <p className="rounded bg-accent/10 px-2 py-1 font-semibold text-accent">Postul echipei tale</p>}
       {routeFromPost && <p className="text-muted">Traseul pe alei de la postul tău este marcat pe hartă.</p>}
       <Field label={`Incidente deschise (${open.length})`}>
         <IncidentRows incidents={open} onSelect={onSelectIncident} empty="Niciun incident deschis în zonă." />
@@ -434,7 +434,7 @@ export function TeamPanel({
         </span>
       </Field>
       <Field label="Locație">
-        <button type="button" onClick={onShowPost} className="text-left font-semibold underline decoration-line underline-offset-2 hover:decoration-gold">
+        <button type="button" onClick={onShowPost} className="text-left font-semibold underline decoration-line underline-offset-2 hover:decoration-accent">
           Post alocat: {zoneName(team.zoneId)}
         </button>
         <p className="mt-0.5 text-muted">Poziția GPS nu este disponibilă: aplicația nu urmărește locația personalului.</p>
@@ -492,7 +492,7 @@ export function MapLegend({ theme, crowd, defaultOpen }: { theme: MapTheme; crow
   return (
     <section aria-label="Legendă" className={`${PANEL} w-56 px-3 py-2.5 text-[11px] leading-tight`}>
       <header className="mb-2 flex items-center justify-between">
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">Legendă</h3>
+        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Legendă</h3>
         <button type="button" onClick={() => setOpen(false)} className="text-muted hover:text-ink" aria-label="Ascunde legenda" aria-expanded>
           <Icon path={ICONS.close} className="size-3.5" />
         </button>
@@ -518,7 +518,7 @@ export function MapLegend({ theme, crowd, defaultOpen }: { theme: MapTheme; crow
       <p className="mb-1 font-semibold text-muted">Zone</p>
       <ul className="mb-1 space-y-1 text-ink">
         <li className="flex items-center gap-1.5">
-          <span className="h-2 w-3 border" style={{ borderColor: theme.css.cyan }} aria-hidden />
+          <span className="h-2 w-3 border" style={{ borderColor: theme.css.accentStrong }} aria-hidden />
           Zonă selectată
         </li>
         <li className="flex items-center gap-1.5">

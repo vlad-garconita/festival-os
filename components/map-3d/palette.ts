@@ -38,21 +38,21 @@ export function buildPalette(theme: MapTheme): MapPalette {
   const base = Object.fromEntries(
     (Object.keys(theme.colors) as ThemeKey[]).map((key) => [key, new Color(theme.colors[key])]),
   ) as Base;
-  const { night, surface, raised, line, ink, muted, gold, done, cyan } = base;
+  const { night, surface, raised, line, ink, muted, accent, secondary, done } = base;
   return {
     ...base,
     css: theme.css,
-    sea: mix(night, cyan, 0.2),
-    seaDeep: mix(night, cyan, 0.08),
+    sea: mix(night, secondary, 0.22),
+    seaDeep: mix(night, secondary, 0.1),
     foam: mix(raised, ink, 0.45),
-    sand: mix(raised, gold, 0.2),
-    sandDune: mix(raised, gold, 0.28),
+    sand: mix(raised, muted, 0.22),
+    sandDune: mix(raised, muted, 0.3),
     soil: mix(night, raised, 0.55),
     promenade: mix(surface, raised, 0.55),
     plaza: mix(raised, line, 0.6),
     road: mix(raised, muted, 0.24),
     roadEdge: mix(line, muted, 0.3),
-    boardwalk: mix(raised, gold, 0.42),
+    boardwalk: mix(raised, muted, 0.42),
     structure: mix(raised, line, 0.5),
     structureLight: mix(raised, ink, 0.22),
     roof: mix(surface, ink, 0.14),
@@ -60,8 +60,8 @@ export function buildPalette(theme: MapTheme): MapPalette {
     metal: mix(line, muted, 0.45),
     foliage: mix(surface, done, 0.36),
     foliageDark: mix(night, done, 0.24),
-    trunk: mix(raised, gold, 0.3),
-    screen: mix(night, gold, 0.7),
+    trunk: mix(raised, muted, 0.3),
+    screen: mix(night, accent, 0.7),
     restricted: mix(surface, night, 0.4),
   };
 }

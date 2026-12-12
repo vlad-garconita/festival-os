@@ -69,12 +69,12 @@ export function MapLabels({
       ))}
       {focusZone && (
         <Anchor at={toWorld(focusZone.x, focusZone.y + focusZone.depth / 2 + 0.8, 0.3)}>
-          <div className={`${CHIP} uppercase tracking-wide text-gold`}>Postul tău · {focusZone.name}</div>
+          <div className={`${CHIP} uppercase tracking-wide text-accent`}>Postul tău · {focusZone.name}</div>
         </Anchor>
       )}
       {selectedZone && selectedZone.id !== focusZone?.id && (
         <Anchor at={toWorld(selectedZone.x, selectedZone.y + selectedZone.depth / 2 + 0.8, 0.3)}>
-          <div className={`${CHIP} uppercase tracking-wide`} style={{ color: "var(--cyan)" }}>
+          <div className={`${CHIP} uppercase tracking-wide`} style={{ color: "var(--color-accent-strong)" }}>
             {selectedZone.name}
           </div>
         </Anchor>

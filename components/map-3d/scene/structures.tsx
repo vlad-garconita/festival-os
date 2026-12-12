@@ -70,7 +70,7 @@ function Ground({ w, d, c, opacity = 0.9 }: { w: number; d: number; c: Paint; op
   );
 }
 
-const tint = (palette: MapPalette, key: "gold" | "medium" | "done" | "high" | "violet" | "cyan", amount = 0.45) =>
+const tint = (palette: MapPalette, key: "accent" | "accentStrong" | "secondary" | "medium" | "done" | "high", amount = 0.45) =>
   palette.raised.clone().lerp(palette[key], amount);
 
 // ---- Scene ---------------------------------------------------------------------------
@@ -84,18 +84,18 @@ function MainStage({ palette, lowDetail }: StructureProps) {
     <group>
       {/* scena propriu-zisă și aripile laterale */}
       <Box p={[0, 0.9, -0.8]} s={[18, 1.8, 7.4]} c={palette.structure} />
-      <Box p={[0, 1.78, 2.92]} s={[18, 0.08, 0.1]} c={palette.gold} glow />
+      <Box p={[0, 1.78, 2.92]} s={[18, 0.08, 0.1]} c={palette.accent} glow />
       <Box p={[-11, 2.6, -1]} s={[4, 5.2, 6]} c={palette.structure} />
       <Box p={[11, 2.6, -1]} s={[4, 5.2, 6]} c={palette.structure} />
-      <Box p={[-11, 5.24, -1]} s={[4.05, 0.1, 6.05]} c={palette.gold} glow />
-      <Box p={[11, 5.24, -1]} s={[4.05, 0.1, 6.05]} c={palette.gold} glow />
+      <Box p={[-11, 5.24, -1]} s={[4.05, 0.1, 6.05]} c={palette.accent} glow />
+      <Box p={[11, 5.24, -1]} s={[4.05, 0.1, 6.05]} c={palette.accent} glow />
       <Box p={[-9.7, 0.45, 2.4]} s={[1.3, 0.9, 1.4]} c={palette.structureLight} />
       {/* peretele din spate și ecranul LED cu un soare stilizat */}
       <Box p={[0, 6, -4.45]} s={[20, 10.2, 0.6]} c={palette.structure} />
       <Box p={[0, 6.2, -4.1]} s={[13, 5.8, 0.12]} c={palette.screen} glow />
       <mesh position={[0, 6.4, -4.02]}>
         <circleGeometry args={[1.9, 40]} />
-        <meshBasicMaterial color={palette.goldBright} toneMapped={false} />
+        <meshBasicMaterial color={palette.accentStrong} toneMapped={false} />
       </mesh>
       {[5.05, 5.7, 6.35].map((y, index) => (
         <Box key={y} p={[0, y, -3.98]} s={[13, 0.14 + index * 0.02, 0.04]} c={palette.screen} glow cast={false} />
@@ -105,13 +105,13 @@ function MainStage({ palette, lowDetail }: StructureProps) {
         [-4, 3.5].map((z) => <Box key={`${x}-${z}`} p={[x, 5.8, z]} s={[0.45, 11.6, 0.45]} c={palette.metal} />),
       )}
       <Box p={[0, 11.65, -0.25]} s={[20.2, 0.7, 8.8]} c={palette.roof} />
-      <Box p={[0, 11.65, 4.2]} s={[20.2, 0.2, 0.1]} c={palette.gold} glow />
+      <Box p={[0, 11.65, 4.2]} s={[20.2, 0.2, 0.1]} c={palette.accent} glow />
       {[-2, 0.8, 3.4].map((z) => (
         <Box key={z} p={[0, 11.15, z]} s={[19.4, 0.26, 0.26]} c={palette.metal} cast={false} />
       ))}
       <Instanced items={fixtures}>
         <boxGeometry args={[0.38, 0.38, 0.38]} />
-        <meshBasicMaterial color={palette.goldBright} toneMapped={false} />
+        <meshBasicMaterial color={palette.accentStrong} toneMapped={false} />
       </Instanced>
       {/* line array-uri și ecrane laterale */}
       {[-1, 1].map((side) => (
@@ -126,7 +126,7 @@ function MainStage({ palette, lowDetail }: StructureProps) {
       {/* turnul FOH și turnurile delay, în mijlocul publicului */}
       <Box p={[0, 1.2, 12]} s={[3, 2.4, 2.4]} c={palette.structure} />
       <Box p={[0, 2.5, 12]} s={[3.5, 0.22, 2.9]} c={palette.roof} />
-      <Box p={[0, 1.6, 10.78]} s={[2.6, 0.35, 0.05]} c={palette.cyan} glow cast={false} />
+      <Box p={[0, 1.6, 10.78]} s={[2.6, 0.35, 0.05]} c={palette.accent} glow cast={false} />
       {!lowDetail &&
         [-8, 8].map((x) => (
           <group key={x}>
@@ -143,7 +143,7 @@ function SunsetStage({ palette }: StructureProps) {
   return (
     <group rotation={[0, Math.PI / 2, 0]}>
       <Box p={[0, 0.6, -1.6]} s={[9, 1.2, 7]} c={palette.boardwalk} />
-      <Box p={[0, 1.18, 1.92]} s={[9, 0.06, 0.08]} c={palette.gold} glow />
+      <Box p={[0, 1.18, 1.92]} s={[9, 0.06, 0.08]} c={palette.accent} glow />
       <group position={[0, 1.2, -2.4]} scale={[1, 1.25, 1]}>
         <mesh castShadow receiveShadow>
           <sphereGeometry args={[4.8, 36, 12, Math.PI, Math.PI, 0, Math.PI / 2]} />
@@ -151,11 +151,11 @@ function SunsetStage({ palette }: StructureProps) {
         </mesh>
         <mesh>
           <torusGeometry args={[4.8, 0.1, 6, 48, Math.PI]} />
-          <meshBasicMaterial color={palette.gold} toneMapped={false} />
+          <meshBasicMaterial color={palette.accent} toneMapped={false} />
         </mesh>
         <mesh position={[0, 0, -0.3]}>
           <torusGeometry args={[3.7, 0.06, 6, 40, Math.PI]} />
-          <meshBasicMaterial color={palette.goldBright} toneMapped={false} />
+          <meshBasicMaterial color={palette.accentStrong} toneMapped={false} />
         </mesh>
       </group>
       {[-1, 1].map((side) => (
@@ -177,7 +177,7 @@ function ArenaStage({ palette, zone }: StructureProps) {
         </mesh>
         <mesh position={[0, 2.35, 0]}>
           <cylinderGeometry args={[4.56, 4.56, 0.4, 6, 1, true]} />
-          <meshBasicMaterial color={palette.cyan} toneMapped={false} />
+          <meshBasicMaterial color={palette.accent} toneMapped={false} />
         </mesh>
         <mesh position={[0, 2.8 + 2.1, 0]} castShadow>
           <coneGeometry args={[5.1, 4.2, 6]} />
@@ -194,7 +194,7 @@ function ArenaStage({ palette, zone }: StructureProps) {
         <meshBasicMaterial color={palette.critical} toneMapped={false} />
       </mesh>
       <Box p={[0, 1.3, 4.55]} s={[3, 2.6, 1.2]} c={palette.structureLight} />
-      <Box p={[0, 2.62, 5.16]} s={[3, 0.1, 0.05]} c={palette.cyan} glow cast={false} />
+      <Box p={[0, 2.62, 5.16]} s={[3, 0.1, 0.05]} c={palette.accent} glow cast={false} />
     </group>
   );
 }
@@ -216,7 +216,7 @@ function Backstage({ palette, zone, lowDetail }: StructureProps) {
       {/* biroul de producție */}
       <Box p={[3.9, 1.2, -1.8]} s={[4, 2.4, 2.4]} c={palette.structureLight} />
       <Box p={[3.9, 2.45, -1.8]} s={[4.3, 0.14, 2.7]} c={palette.roof} />
-      <Box p={[3.9, 1.5, -0.58]} s={[3.4, 0.4, 0.05]} c={palette.cyan} glow cast={false} />
+      <Box p={[3.9, 1.5, -0.58]} s={[3.4, 0.4, 0.05]} c={palette.accent} glow cast={false} />
       {/* camion de turneu */}
       <group position={[-2.6, 0, 2]}>
         <Box p={[-1.4, 0.85, 0]} s={[4.2, 1.7, 1.4]} c={palette.canvas} />
@@ -264,22 +264,19 @@ function MedicalCentral({ palette, zone }: StructureProps) {
   );
 }
 
-function MedicalBeach({ palette, zone }: StructureProps) {
+/** Punct medical secundar: cort de prim ajutor, cort de triaj și indicator. */
+function MedicalNorth({ palette, zone }: StructureProps) {
   return (
     <group>
       <Gable p={[-1.6, 0, 0]} w={zone.width * 0.45} d={zone.depth * 0.6} h={1.4} wall={palette.canvas} roof={palette.ink} />
-      {/* turn de salvamar */}
-      <group position={[2.6, 0, -0.6]}>
-        {[-0.6, 0.6].flatMap((x) => [-0.6, 0.6].map((z) => <Pole key={`${x}${z}`} p={[x, z]} h={2.2} r={0.07} c={palette.trunk} />))}
-        <Box p={[0, 2.7, 0]} s={[1.7, 1.1, 1.7]} c={palette.canvas} />
-        <Box p={[0, 3.32, 0]} s={[2, 0.14, 2]} c={palette.critical} />
-      </group>
+      <Gable p={[2.7, 0, -0.6]} w={2.6} d={2} h={1.1} wall={palette.canvas} roof={palette.structureLight} />
+      <Box p={[2.7, 0.3, 1.5]} s={[1.3, 0.3, 0.6]} c={palette.structureLight} />
       <FirstAidSign p={[0.6, 2]} h={1.8} palette={palette} />
     </group>
   );
 }
 
-function BeachBar({ palette, lowDetail }: StructureProps) {
+function Bar({ palette, lowDetail }: StructureProps) {
   const umbrellas = useMemo(
     () =>
       [
@@ -300,7 +297,7 @@ function BeachBar({ palette, lowDetail }: StructureProps) {
       <Box p={[0, 0.62, -0.9]} s={[5.6, 1.1, 0.9]} c={palette.trunk} />
       <Box p={[-2.45, 0.62, 0.55]} s={[0.8, 1.1, 2]} c={palette.trunk} />
       <Box p={[2.45, 0.62, 0.55]} s={[0.8, 1.1, 2]} c={palette.trunk} />
-      <Box p={[0, 1.2, -0.42]} s={[5.6, 0.06, 0.06]} c={palette.gold} glow cast={false} />
+      <Box p={[0, 1.2, -0.42]} s={[5.6, 0.06, 0.06]} c={palette.accent} glow cast={false} />
       {[-2.6, 2.6].flatMap((x) => [-1.6, 1.4].map((z) => <Pole key={`${x}${z}`} p={[x, z]} h={2.7} r={0.08} c={palette.trunk} />))}
       <mesh position={[0, 3.3, -0.1]} rotation={[0, Math.PI / 4, 0]} scale={[1.35, 1, 0.85]} castShadow>
         <coneGeometry args={[4.2, 1.4, 4]} />
@@ -320,7 +317,7 @@ function BeachBar({ palette, lowDetail }: StructureProps) {
 
 function FoodCourt({ palette, zone, lowDetail }: StructureProps) {
   const accents = useMemo(
-    () => (["gold", "medium", "done", "high", "violet", "cyan"] as const).map((key) => tint(palette, key, 0.55)),
+    () => (["accent", "medium", "done", "high", "secondary", "accentStrong"] as const).map((key) => tint(palette, key, 0.55)),
     [palette],
   );
   const stalls = useMemo(() => {
@@ -367,7 +364,7 @@ function FoodCourt({ palette, zone, lowDetail }: StructureProps) {
             <boxGeometry args={[2.5, 0.08, 0.9]} />
             <meshStandardMaterial color={accents[index % accents.length]} roughness={0.7} />
           </mesh>
-          <Box p={[0, 1.05, 0.81]} s={[1.7, 0.34, 0.04]} c={palette.goldBright} glow cast={false} />
+          <Box p={[0, 1.05, 0.81]} s={[1.7, 0.34, 0.04]} c={palette.accentStrong} glow cast={false} />
         </group>
       ))}
       <Instanced items={tables}>
@@ -378,7 +375,7 @@ function FoodCourt({ palette, zone, lowDetail }: StructureProps) {
         <Pole key={`${x}${z}`} p={[x, z]} h={3.1} r={0.05} c={palette.metal} />
       ))}
       {lights.strands.map((points, index) => (
-        <Line key={index} points={points} color={palette.goldBright} lineWidth={1.4} transparent opacity={0.85} />
+        <Line key={index} points={points} color={palette.accentStrong} lineWidth={1.4} transparent opacity={0.85} />
       ))}
     </group>
   );
@@ -390,7 +387,7 @@ function SecurityHQ({ palette, zone }: StructureProps) {
       <Ground w={zone.width + 0.8} d={zone.depth + 0.8} c={palette.restricted} />
       <Box p={[-1.6, 1.3, -0.2]} s={[4.2, 2.6, 2.6]} c={palette.structure} />
       <Box p={[-1.6, 2.66, -0.2]} s={[4.5, 0.14, 2.9]} c={palette.roof} />
-      <Box p={[-1.6, 1.75, 1.12]} s={[3.6, 0.42, 0.05]} c={palette.violet} glow cast={false} />
+      <Box p={[-1.6, 1.75, 1.12]} s={[3.6, 0.42, 0.05]} c={palette.secondary} glow cast={false} />
       <Pole p={[2.4, -1.2]} h={8} r={0.07} c={palette.metal} />
       <mesh position={[2.4, 8.05, -1.2]}>
         <sphereGeometry args={[0.14, 10, 8]} />
@@ -400,9 +397,9 @@ function SecurityHQ({ palette, zone }: StructureProps) {
       {/* foișor de supraveghere */}
       <Box p={[3.8, 2, 1]} s={[0.35, 4, 0.35]} c={palette.metal} />
       <Box p={[3.8, 4.4, 1]} s={[1.3, 0.9, 1.3]} c={palette.structureLight} />
-      <Box p={[3.8, 4.45, 1.66]} s={[1, 0.3, 0.04]} c={palette.violet} glow cast={false} />
+      <Box p={[3.8, 4.45, 1.66]} s={[1, 0.3, 0.04]} c={palette.secondary} glow cast={false} />
       <Box p={[1.2, 0.5, 1.6]} s={[2, 1, 1.05]} c={palette.structureLight} />
-      <Box p={[1.2, 0.55, 2.13]} s={[2, 0.14, 0.02]} c={palette.violet} glow cast={false} />
+      <Box p={[1.2, 0.55, 2.13]} s={[2, 0.14, 0.02]} c={palette.secondary} glow cast={false} />
     </group>
   );
 }
@@ -425,7 +422,7 @@ function Toilets({ palette, lowDetail }: StructureProps) {
         <meshStandardMaterial color={color} roughness={0.7} />
       </Instanced>
       <Box p={[0, 0.5, 0]} s={[6, 1, 0.45]} c={palette.metal} />
-      <Box p={[0, 1.04, 0]} s={[6, 0.06, 0.5]} c={palette.cyan} glow cast={false} />
+      <Box p={[0, 1.04, 0]} s={[6, 0.06, 0.5]} c={palette.accent} glow cast={false} />
     </group>
   );
 }
@@ -449,7 +446,7 @@ function Camping({ palette, zone, lowDetail }: StructureProps) {
     }
     return [a, b];
   }, [lowDetail, zone.width, zone.depth]);
-  const colorB = useMemo(() => tint(palette, "gold", 0.4), [palette]);
+  const colorB = useMemo(() => tint(palette, "accent", 0.4), [palette]);
   return (
     <group>
       <Ground w={zone.width} d={zone.depth} c={palette.foliageDark} opacity={0.55} />
@@ -487,12 +484,12 @@ function Gate({ palette, width, main, queueAt }: { palette: MapPalette; width: n
       {[-1, 1].map((side) => (
         <group key={side}>
           <Box p={[side * (half - 0.6), height / 2, 0]} s={[1.2, height, 1.4]} c={palette.structure} />
-          <Box p={[side * (half - 0.6), height + 0.06, 0]} s={[1.24, 0.12, 1.44]} c={palette.gold} glow />
+          <Box p={[side * (half - 0.6), height + 0.06, 0]} s={[1.24, 0.12, 1.44]} c={palette.accent} glow />
           <Box p={[side * (half - 2.1), 0.9, -1.3]} s={[1.1, 1.8, 1.1]} c={palette.structureLight} />
         </group>
       ))}
       <Box p={[0, height - 0.35, 0]} s={[width - 0.2, 0.9, 0.8]} c={palette.structureLight} />
-      <Box p={[0, height - 0.35, 0.42]} s={[width * 0.66, 0.46, 0.04]} c={palette.gold} glow cast={false} />
+      <Box p={[0, height - 0.35, 0.42]} s={[width * 0.66, 0.46, 0.04]} c={palette.accent} glow cast={false} />
       <Instanced items={dividers}>
         <boxGeometry args={[0.12, 1, 2.6]} />
         <meshStandardMaterial color={palette.metal} metalness={0.4} roughness={0.5} />
@@ -537,9 +534,9 @@ const MODELS: Record<string, { render: (props: StructureProps) => ReactNode; at?
   "sunset-stage": { render: (props) => <SunsetStage {...props} /> },
   "tech-stage": { render: (props) => <ArenaStage {...props} /> },
   backstage: { render: (props) => <Backstage {...props} /> },
-  "medical-plaja": { render: (props) => <MedicalBeach {...props} /> },
+  "medical-nord": { render: (props) => <MedicalNorth {...props} /> },
   medical: { render: (props) => <MedicalCentral {...props} /> },
-  "beach-bar": { render: (props) => <BeachBar {...props} /> },
+  "bar-central": { render: (props) => <Bar {...props} /> },
   "food-court": { render: (props) => <FoodCourt {...props} /> },
   "pc-securitate": { render: (props) => <SecurityHQ {...props} /> },
   "toalete-est": { render: (props) => <Toilets {...props} /> },

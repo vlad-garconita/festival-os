@@ -53,7 +53,7 @@ export interface FestivalSceneProps {
 export function FestivalScene(props: FestivalSceneProps) {
   const { theme, lowDetail, touch, animate, layers } = props;
   const palette = useMemo(() => buildPalette(theme), [theme]);
-  const keyLight = useMemo(() => `#${palette.ink.clone().lerp(palette.goldBright, 0.25).getHexString()}`, [palette]);
+  const keyLight = useMemo(() => `#${palette.ink.clone().lerp(palette.accentStrong, 0.25).getHexString()}`, [palette]);
 
   return (
     <Canvas
@@ -103,12 +103,12 @@ export function FestivalScene(props: FestivalSceneProps) {
       {layers.crowd && props.crowdSource && <CrowdHeatmap source={props.crowdSource} palette={palette} resolution={lowDetail ? 100 : 160} />}
 
       {props.focusZone && (
-        <ZoneOutline zone={props.focusZone} color={palette.gold} fill={0.12} animate={animate} />
+        <ZoneOutline zone={props.focusZone} color={palette.accent} fill={0.12} animate={animate} />
       )}
       {props.selectedZone && props.selectedZone.id !== props.focusZone?.id && (
-        <ZoneOutline zone={props.selectedZone} color={palette.cyan} fill={0.1} animate={false} />
+        <ZoneOutline zone={props.selectedZone} color={palette.accentStrong} fill={0.1} animate={false} />
       )}
-      {props.route && <RouteLine points={props.route} color={palette.goldBright} animate={animate} />}
+      {props.route && <RouteLine points={props.route} color={palette.accentStrong} animate={animate} />}
 
       <LabelProjector layerRef={props.labelLayerRef} />
       {layers.teams && (
