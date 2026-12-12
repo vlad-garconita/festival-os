@@ -133,6 +133,18 @@ export function CallScreen({ incidentId, identity, backHref }: { incidentId: str
         </p>
       )}
 
+      {call.micProblem && (
+        <div role="alert" className="rounded-2xl border border-[var(--color-critical)] p-4 leading-relaxed">
+          <p className="font-bold">{call.micProblem.title}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            {call.micProblem.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {call.status === "requesting_mic" && <p role="status" className="font-semibold">Alege „Permite” în fereastra deschisă de browser.</p>}
+
       {!callSupported() ? (
         <p className="text-sm text-muted">Apelurile au nevoie de Supabase și de un browser cu WebRTC.</p>
       ) : !allowed ? (
@@ -141,14 +153,24 @@ export function CallScreen({ incidentId, identity, backHref }: { incidentId: str
         </p>
       ) : inCall ? (
         <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={call.toggleMute}
-            aria-pressed={call.muted}
-            className="min-h-16 rounded-2xl border border-line bg-raised text-lg font-bold"
-          >
-            {call.muted ? "Pornește microfonul" : "Mut"}
-          </button>
+          {call.listening ? (
+            <button
+              type="button"
+              onClick={() => void call.leave().then(() => call.join())}
+              className="min-h-16 rounded-2xl border border-line bg-raised px-2 font-bold"
+            >
+              Reintră cu microfon
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={call.toggleMute}
+              aria-pressed={call.muted}
+              className="min-h-16 rounded-2xl border border-line bg-raised text-lg font-bold"
+            >
+              {call.muted ? "Pornește microfonul" : "Mut"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void call.leave()}
@@ -171,6 +193,11 @@ export function CallScreen({ incidentId, identity, backHref }: { incidentId: str
               : call.participants.length > 0
                 ? "Intră în apel"
                 : "Pornește apelul"}
+        </button>
+      )}
+      {callSupported() && allowed && !inCall && (call.micProblem || call.error) && (
+        <button type="button" onClick={() => void call.join({ listenOnly: true })} className="min-h-14 w-full rounded-2xl border border-line bg-raised font-bold">
+          Intră fără microfon, doar asculți
         </button>
       )}
 

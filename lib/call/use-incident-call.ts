@@ -4,6 +4,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newIncidentId } from "@/lib/id";
 import { supabase } from "@/lib/supabase";
+import { explainMicrophoneError, type MicrophoneProblem } from "./microphone";
 
 // Apel vocal de incident: audio REAL prin WebRTC, peer-to-peer (mesh), potrivit pentru câteva echipe.
 // Semnalizarea (oferte, răspunsuri, candidați ICE) și lista de participanți trec prin Supabase Realtime
@@ -71,6 +72,8 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
   const [myId] = useState(() => newIncidentId().slice(0, 16));
   const [status, setStatus] = useState<CallStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [micProblem, setMicProblem] = useState<MicrophoneProblem | null>(null);
+  const [listening, setListening] = useState(false);
   const [presence, setPresence] = useState<Record<string, PresencePayload>>({});
   const [connections, setConnections] = useState<Record<string, RTCPeerConnectionState>>({});
   const [muted, setMuted] = useState(false);
@@ -138,7 +141,9 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
       const peer: Peer = { pc, audio, pendingIce: [] };
       peers.current.set(id, peer);
 
-      localStream.current?.getTracks().forEach((track) => pc.addTrack(track, localStream.current!));
+      if (localStream.current) localStream.current.getTracks().forEach((track) => pc.addTrack(track, localStream.current!));
+      // Fără microfon: cerem doar sunetul celuilalt. Cel care răspunde la o ofertă nu are nevoie de asta.
+      else if (myId < id) pc.addTransceiver("audio", { direction: "recvonly" });
       pc.onicecandidate = (event) => {
         if (event.candidate) send({ to: id, kind: "ice", candidate: event.candidate.toJSON() });
       };
@@ -281,12 +286,31 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
     meter.current?.analysers.clear();
     await channelRef.current?.untrack();
     setStatus("idle");
+    setListening(false);
     setSpeaking(null);
   }, [closePeer]);
 
-  const join = useCallback(async () => {
+  const connect = useCallback(async () => {
+    setStatus("connecting");
+    iceServers.current = await loadIceServers();
+    joined.current = true;
+    await track();
+    // Ceilalți ne văd în presence; noi îi sunăm pe cei cu id mai mare (evită ofertele simultane).
+    const state = channelRef.current?.presenceState<PresencePayload>() ?? {};
+    for (const id of Object.keys(state)) if (id !== myId && myId < id) void call(id);
+    setStatus("connected");
+  }, [call, myId, track]);
+
+  const join = useCallback(async ({ listenOnly = false }: { listenOnly?: boolean } = {}) => {
     setError(null);
+    setMicProblem(null);
     if (!supabase) return setError("Apelurile au nevoie de Supabase (lipsește configurarea).");
+    if (listenOnly) {
+      mutedRef.current = true;
+      setMuted(true);
+      setListening(true);
+      return connect();
+    }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setStatus("error");
       return setError("Microfonul merge doar pe HTTPS. Deschide aplicația prin https:// (Vercel sau `npm run dev -- --experimental-https`).");
@@ -297,21 +321,17 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       });
-    } catch {
+    } catch (cause) {
       setStatus("error");
-      return setError("Fără acces la microfon. Permite microfonul din setările browserului și reîncearcă.");
+      return setMicProblem(await explainMicrophoneError(cause));
     }
+    // O intrare anterioară fără microfon a lăsat starea pe mut.
+    mutedRef.current = false;
+    setMuted(false);
     localStream.current.getAudioTracks().forEach((item) => (item.enabled = !mutedRef.current));
     watchLevel(myId, localStream.current);
-    setStatus("connecting");
-    iceServers.current = await loadIceServers();
-    joined.current = true;
-    await track();
-    // Ceilalți ne văd în presence; noi îi sunăm pe cei cu id mai mare (evită ofertele simultane).
-    const state = channelRef.current?.presenceState<PresencePayload>() ?? {};
-    for (const id of Object.keys(state)) if (id !== myId && myId < id) void call(id);
-    setStatus("connected");
-  }, [call, myId, track, watchLevel]);
+    return connect();
+  }, [connect, myId, watchLevel]);
 
   const toggleMute = useCallback(() => {
     const next = !mutedRef.current;
@@ -356,6 +376,8 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
     myId,
     status,
     error,
+    micProblem,
+    listening,
     participants,
     muted,
     speaking,
