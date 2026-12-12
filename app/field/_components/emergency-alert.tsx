@@ -31,7 +31,7 @@ const ackValue = createLocalValue<string[]>("festival-os.field.alert-acks", (raw
 
 interface ActiveAlert {
   id: string;
-  kind: "dispatch" | "manager_auto" | "no_crew";
+  kind: "dispatch" | "manager_auto" | "no_crew" | "zone_critical";
   event: OpsEvent;
   incident: Incident;
   severity: Severity;
@@ -82,6 +82,22 @@ export function useActiveAlerts() {
         list.push({ id: `alert-${event.id}`, kind: "no_crew", event, incident, severity: "critica" });
       }
     }
+    // Incident CRITIC în zona echipei tale, chiar dacă nu ești tu trimis: îl auzi ca alertă critică.
+    if (team) {
+      for (const incident of incidents) {
+        if (incident.triage?.severity !== "critica" || incident.zoneId !== team.zoneId || incident.teamId === team.id) continue;
+        if (incident.status === "raportat" || incident.status === "rezolvat") continue;
+        const at = [...incident.history].reverse().find((entry) => entry.status === "analizat")?.at ?? incident.history[0].at;
+        if (Date.parse(at) < cutoff) continue;
+        list.push({
+          id: `alert-zone-${incident.id}`,
+          kind: "zone_critical",
+          event: { id: `zone-${incident.id}`, incident_id: incident.id, kind: "message", team_id: null, actor: "Sistem", payload: {}, created_at: at },
+          incident,
+          severity: "critica",
+        });
+      }
+    }
     return list.filter((alert) => !acks.includes(alert.id)).sort((a, b) => RANK[a.severity] - RANK[b.severity] || b.event.created_at.localeCompare(a.event.created_at));
   }, [acks, cutoff, events, incidents, isManager, session, team]);
 
@@ -95,23 +111,38 @@ export function EmergencyAlert() {
   const { prefs } = useNotificationPrefs();
   const announced = useRef(new Set<string>());
   const silent = useRef<ActiveAlert | null>(null);
+  const currentRef = useRef<ActiveAlert | undefined>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
   const current = alerts[0];
 
-  // Deblocăm sunetul la prima atingere a ecranului (regula de autoplay a browserelor).
   useEffect(() => {
+    currentRef.current = current;
+  }, [current]);
+
+  useEffect(() => {
+    // Prima atingere a ecranului deblochează sunetul. Dacă o alertă a sosit „pe mut”, o redăm acum.
     const unlock = async () => {
-      const wasReady = alertsReady();
       await unlockAlerts();
-      // Alerta a venit înainte ca sunetul să fie deblocat: o redăm acum, cu sunet.
       const pending = silent.current;
-      if (!wasReady && pending) {
+      if (pending && pending.id === currentRef.current?.id) {
         silent.current = null;
-        playAlert(pending.severity);
+        if (!(await playAlert(pending.severity))) silent.current = pending;
       }
     };
-    window.addEventListener("pointerdown", unlock, { once: false, passive: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    // Revii în aplicație (ecran deblocat / tab readus în față) cu o alertă neconfirmată: sună din nou.
+    const onVisible = () => {
+      const active = currentRef.current;
+      if (document.visibilityState !== "visible" || !active) return;
+      void playAlert(active.severity).then((ok) => {
+        silent.current = ok ? null : active;
+      });
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -119,8 +150,10 @@ export function EmergencyAlert() {
     announced.current.add(current.id);
     const urgent = current.severity === "critica" || current.severity === "ridicata";
     // Preferințele obișnuite (vibrație oprită) NU dezactivează alertele critice / ridicate.
-    silent.current = alertsReady() ? null : current;
-    playAlert(current.severity, { vibrate: urgent || prefs.vibrate });
+    const active = current;
+    void playAlert(active.severity, { vibrate: urgent || prefs.vibrate }).then((ok) => {
+      silent.current = ok ? null : active;
+    });
     if (document.visibilityState !== "visible") {
       void systemNotify(current.severity, `${SEVERITY_LABEL[current.severity]} · ${current.incident.triage?.type ?? "Incident"}`, zoneName(current.incident.zoneId), current.id);
     }
@@ -161,6 +194,8 @@ export function EmergencyAlert() {
   const title =
     current.kind === "no_crew"
       ? "Nicio echipă eligibilă"
+      : current.kind === "zone_critical"
+        ? "Incident critic în zona ta"
       : current.kind === "manager_auto"
         ? "Dispecerat automat pornit"
         : reinforcement
@@ -242,7 +277,7 @@ export function EmergencyAlert() {
           )}
           <div className={`grid gap-2 ${hasCall ? "grid-cols-2" : "grid-cols-1"}`}>
             <Link
-              href={current.kind === "dispatch" ? "/field/tasks" : "/field/manager"}
+              href={current.kind === "dispatch" ? "/field/tasks" : current.kind === "zone_critical" ? "/field/map" : "/field/manager"}
               onClick={done}
               className="mbtn mbtn--secondary mbtn--block"
             >

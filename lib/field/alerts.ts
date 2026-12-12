@@ -4,20 +4,23 @@ import type { Severity } from "@/lib/types";
 
 // Alerte de urgență pe telefon: sunet + vibrație, mai puternice cu cât incidentul e mai grav.
 //
-// Sunetele sunt SINTETIZATE local (Web Audio API): fără fișiere externe, fără sirene protejate de
-// drepturi de autor, merg și offline. Fiecare nivel are alt tipar, ca să recunoști gravitatea după ureche.
+// Sunetele sunt SINTETIZATE local (generate ca WAV în memorie): fără fișiere externe, fără sirene
+// protejate de drepturi de autor, merg și offline. Fiecare nivel are alt tipar.
+//
+// De ce un singur element <audio> persistent: browserele (mai ales iOS) permit sunet doar după o
+// atingere a ecranului. Elementul e „deblocat” o dată, la prima atingere, și după aceea poate reda
+// alarma oricând, fără altă atingere, inclusiv când alerta vine din rețea.
 //
 // Limite reale (nu le putem ocoli dintr-o aplicație web):
-// - volumul hardware al telefonului NU poate fi ridicat din browser; „maxim” = semnal la nivel maxim
-//   în aplicație, trecut printr-un compresor ca să sune cât mai tare la volumul ales de utilizator;
+// - volumul hardware NU poate fi ridicat din browser; semnalul e generat la nivel maxim pentru „critic”;
 // - modul silențios / Nu deranja / restricțiile sistemului au prioritate;
-// - browserul cere o atingere a ecranului înainte de primul sunet (autoplay): de aceea `unlockAlerts()`;
-// - pe iPhone, vibrația din web NU e suportată, iar în fundal aplicația nu poate reda sunet.
+// - pe iPhone, vibrația din web NU e suportată, iar cu ecranul blocat aplicația nu poate reda sunet
+//   (alerta sună din nou când revii în aplicație, până o confirmi).
 
 export interface AlertLevel {
   label: string;
-  gain: number; // 0..1, înainte de compresor
-  wave: OscillatorType;
+  gain: number; // 0..1
+  wave: "square" | "sawtooth" | "triangle";
   // Tonuri: [frecvență Hz, durată ms]; 0 Hz = pauză.
   pattern: [number, number][];
   repeat: number; // de câte ori se repetă tiparul (până la confirmare)
@@ -30,7 +33,6 @@ export const ALERT_LEVELS: Record<Severity, AlertLevel> = {
     label: "Critic",
     gain: 1,
     wave: "square",
-    // două tonuri alternante rapide, foarte distincte
     pattern: [
       [1480, 140], [988, 140], [1480, 140], [988, 140], [1480, 140], [988, 140], [0, 120], [1760, 380],
     ],
@@ -67,28 +69,81 @@ export const ALERT_LEVELS: Record<Severity, AlertLevel> = {
   },
 };
 
-let context: AudioContext | null = null;
-let output: AudioNode | null = null;
-let playing: { stop: () => void } | null = null;
+const SAMPLE_RATE = 22050;
+const urls = new Map<Severity | "silent", string>();
+let element: HTMLAudioElement | null = null;
+let unlocked = false;
+let vibrationTimer: ReturnType<typeof setTimeout> | null = null;
 
-function ensureContext() {
-  if (typeof window === "undefined") return null;
-  if (!context) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    context = new Ctor();
-    const compressor = context.createDynamicsCompressor();
-    compressor.threshold.value = -24;
-    compressor.knee.value = 6;
-    compressor.ratio.value = 12;
-    compressor.attack.value = 0.002;
-    compressor.release.value = 0.15;
-    const master = context.createGain();
-    master.gain.value = 1;
-    compressor.connect(master).connect(context.destination);
-    output = compressor;
+function sample(wave: AlertLevel["wave"], phase: number) {
+  const x = phase - Math.floor(phase); // 0..1
+  if (wave === "square") return x < 0.5 ? 1 : -1;
+  if (wave === "sawtooth") return 2 * x - 1;
+  return 1 - 4 * Math.abs(x - 0.5); // triunghi
+}
+
+// Construiește WAV-ul (PCM 16 biți, mono) pentru tot tiparul unui nivel, cu toate repetările.
+function renderWav(level: AlertLevel | null): Blob {
+  const segments: { frequency: number; samples: number }[] = [];
+  if (level) {
+    for (let cycle = 0; cycle < level.repeat; cycle++) {
+      for (const [frequency, ms] of level.pattern) segments.push({ frequency, samples: Math.round((ms / 1000) * SAMPLE_RATE) });
+      if (level.gapMs > 0 && cycle < level.repeat - 1) segments.push({ frequency: 0, samples: Math.round((level.gapMs / 1000) * SAMPLE_RATE) });
+    }
+  } else {
+    segments.push({ frequency: 0, samples: Math.round(0.05 * SAMPLE_RATE) });
   }
-  return context;
+  const total = segments.reduce((sum, item) => sum + item.samples, 0);
+  const buffer = new ArrayBuffer(44 + total * 2);
+  const view = new DataView(buffer);
+  const write = (offset: number, text: string) => [...text].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)));
+  write(0, "RIFF");
+  view.setUint32(4, 36 + total * 2, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, SAMPLE_RATE, true);
+  view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, total * 2, true);
+
+  let offset = 44;
+  const fade = Math.round(0.008 * SAMPLE_RATE); // fără pocnituri la capetele tonurilor
+  for (const { frequency, samples } of segments) {
+    for (let i = 0; i < samples; i++) {
+      let value = 0;
+      if (level && frequency > 0) {
+        const envelope = Math.min(1, i / fade, (samples - i) / fade);
+        value = sample(level.wave, (frequency * i) / SAMPLE_RATE) * level.gain * 0.98 * envelope;
+      }
+      view.setInt16(offset, Math.max(-1, Math.min(1, value)) * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+function urlFor(key: Severity | "silent") {
+  let url = urls.get(key);
+  if (!url) {
+    url = URL.createObjectURL(renderWav(key === "silent" ? null : ALERT_LEVELS[key]));
+    urls.set(key, url);
+  }
+  return url;
+}
+
+function audio() {
+  if (typeof window === "undefined") return null;
+  if (!element) {
+    element = new Audio();
+    element.preload = "auto";
+    element.setAttribute("playsinline", "");
+  }
+  return element;
 }
 
 // iOS 17+ (Safari 16.4+): sesiunea „playback” face ca sunetul să se audă și cu butonul de silențios.
@@ -103,84 +158,70 @@ function preferPlaybackSession() {
   }
 }
 
-// Se apelează la prima atingere a ecranului: deblochează sunetul (regula de autoplay a browserelor).
+// Se apelează la o atingere a ecranului: deblochează elementul audio (regula de autoplay a browserelor).
 export async function unlockAlerts() {
   preferPlaybackSession();
-  const ctx = ensureContext();
-  if (!ctx) return false;
-  if (ctx.state !== "running") await ctx.resume().catch(() => undefined);
-  // un sunet mut, ca iOS să considere audio-ul pornit de utilizator
-  const silent = ctx.createBufferSource();
-  silent.buffer = ctx.createBuffer(1, 1, 22050);
-  silent.connect(ctx.destination);
-  silent.start();
-  return ctx.state === "running";
+  const el = audio();
+  if (!el) return false;
+  if (unlocked) return true;
+  try {
+    el.src = urlFor("silent");
+    el.volume = 1;
+    await el.play();
+    el.pause();
+    unlocked = true;
+  } catch {
+    unlocked = false;
+  }
+  return unlocked;
 }
 
 export function alertsReady() {
-  return context?.state === "running";
+  return unlocked;
 }
 
 export const vibrationSupported = () => typeof navigator !== "undefined" && "vibrate" in navigator;
 
 export function stopAlert() {
-  playing?.stop();
-  playing = null;
+  if (element) {
+    element.pause();
+    element.currentTime = 0;
+  }
+  if (vibrationTimer) clearTimeout(vibrationTimer);
+  vibrationTimer = null;
   if (vibrationSupported()) navigator.vibrate(0);
 }
 
-export function playAlert(severity: Severity, { vibrate = true }: { vibrate?: boolean } = {}) {
+// Redă alarma. Întoarce `true` dacă sunetul a pornit (altfel browserul cere întâi o atingere).
+export async function playAlert(severity: Severity, { vibrate = true }: { vibrate?: boolean } = {}) {
   stopAlert();
   const level = ALERT_LEVELS[severity];
-  const ctx = ensureContext();
-  let stopped = false;
-  const timers: ReturnType<typeof setTimeout>[] = [];
-  const nodes: OscillatorNode[] = [];
 
-  const cycleMs = level.pattern.reduce((sum, [, ms]) => sum + ms, 0) + level.gapMs;
-
-  function scheduleCycle(index: number) {
-    if (stopped || index >= level.repeat) return;
-    if (ctx && output && ctx.state === "running") {
-      let t = ctx.currentTime + 0.02;
-      for (const [frequency, ms] of level.pattern) {
-        const duration = ms / 1000;
-        if (frequency > 0) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = level.wave;
-          osc.frequency.setValueAtTime(frequency, t);
-          gain.gain.setValueAtTime(0, t);
-          gain.gain.linearRampToValueAtTime(level.gain, t + 0.01);
-          gain.gain.setValueAtTime(level.gain, t + duration - 0.02);
-          gain.gain.linearRampToValueAtTime(0, t + duration);
-          osc.connect(gain).connect(output);
-          osc.start(t);
-          osc.stop(t + duration + 0.01);
-          nodes.push(osc);
-        }
-        t += duration;
-      }
-    }
-    if (vibrate && vibrationSupported()) navigator.vibrate(level.vibration);
-    timers.push(setTimeout(() => scheduleCycle(index + 1), Math.max(cycleMs, level.vibration.reduce((a, b) => a + b, 0) + 200)));
+  if (vibrate && vibrationSupported()) {
+    const cycle = level.vibration.reduce((a, b) => a + b, 0) + Math.max(level.gapMs, 200);
+    let count = 0;
+    const buzz = () => {
+      navigator.vibrate(level.vibration);
+      count += 1;
+      if (count < level.repeat) vibrationTimer = setTimeout(buzz, cycle);
+    };
+    buzz();
   }
 
-  scheduleCycle(0);
-  playing = {
-    stop: () => {
-      stopped = true;
-      timers.forEach(clearTimeout);
-      for (const node of nodes) {
-        try {
-          node.stop();
-        } catch {
-          // deja oprit
-        }
-      }
-    },
-  };
-  return playing;
+  const el = audio();
+  if (!el) return false;
+  preferPlaybackSession();
+  try {
+    el.src = urlFor(severity);
+    el.currentTime = 0;
+    el.volume = 1;
+    await el.play();
+    unlocked = true;
+    return true;
+  } catch {
+    unlocked = false;
+    return false;
+  }
 }
 
 // Notificare de sistem când aplicația e în fundal (doar dacă utilizatorul a permis notificările

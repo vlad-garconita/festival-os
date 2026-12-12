@@ -84,6 +84,8 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
   const joined = useRef(false);
   const identityRef = useRef(identity);
   const mutedRef = useRef(false);
+  // Ora intrării se fixează o dată la `join`: Mut / reconectare nu resetează durata sau ordinea.
+  const joinedAtRef = useRef<string | null>(null);
   const meter = useRef<{ ctx: AudioContext; analysers: Map<string, AnalyserNode> } | null>(null);
 
   useEffect(() => {
@@ -202,7 +204,8 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
   const track = useCallback(async () => {
     const who = identityRef.current;
     if (!who || !channelRef.current) return;
-    await channelRef.current.track({ ...who, joinedAt: new Date().toISOString(), muted: mutedRef.current } satisfies PresencePayload);
+    joinedAtRef.current ??= new Date().toISOString();
+    await channelRef.current.track({ ...who, joinedAt: joinedAtRef.current, muted: mutedRef.current } satisfies PresencePayload);
   }, []);
 
   // Canalul rămâne deschis cât e deschis ecranul: vezi cine e în apel înainte să intri.
@@ -271,6 +274,7 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
 
   const leave = useCallback(async () => {
     joined.current = false;
+    joinedAtRef.current = null;
     for (const id of [...peers.current.keys()]) closePeer(id);
     localStream.current?.getTracks().forEach((item) => item.stop());
     localStream.current = null;

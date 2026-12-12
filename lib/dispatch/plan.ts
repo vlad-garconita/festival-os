@@ -93,26 +93,61 @@ function pickBest(
   return { teamId: chosen.id, name: chosen.name, departmentId: department, distanceMeters: chosen.distance_meters, reasons };
 }
 
-export function planDispatch(incident: Incident, incidents: Incident[], declinedIds: string[] = []): DispatchPlan | null {
+interface PlanEvent {
+  incident_id: string;
+  kind: string;
+  team_id: string | null;
+  payload: Record<string, unknown>;
+}
+
+// Echipe deja angajate la ALT incident deschis: atribuite, notificate ca sprijin sau care au preluat sprijinul
+// (și nu au refuzat). `buildStaff` vede doar echipa principală (`teamId`), deci sprijinul l-am adăuga dublu.
+export function committedElsewhere(incident: Incident, incidents: Incident[], events: PlanEvent[]) {
+  const open = new Set(
+    incidents.filter((other) => other.id !== incident.id && (other.status === "aprobat" || other.status === "in_lucru")).map((other) => other.id),
+  );
+  const committed = new Set<string>();
+  const declined = new Set<string>();
+  for (const event of events) {
+    if (!open.has(event.incident_id) || !event.team_id) continue;
+    const key = `${event.incident_id}:${event.team_id}`;
+    if (event.kind === "ping" || event.kind === "claim") committed.add(key);
+    if (event.kind === "response") {
+      const answer = event.payload.answer;
+      if (answer === "NU_POT" || answer === "OCUPAT") declined.add(key);
+      else if (answer === "POT") declined.delete(key);
+    }
+  }
+  return [...new Set([...committed].filter((key) => !declined.has(key)).map((key) => key.split(":")[1]))];
+}
+
+export function planDispatch(
+  incident: Incident,
+  incidents: Incident[],
+  declinedIds: string[] = [],
+  events: PlanEvent[] = [],
+  reserved: string[] = [],
+): DispatchPlan | null {
   if (!incident.triage || !needsAutoDispatch(incident)) return null;
   const severity = incident.triage.severity;
-  const staff = buildStaff(incident.zoneId, incident.id, incidents, declinedIds, { metersPerMapUnit: METERS_PER_MAP_UNIT });
-  const staffing = zoneStaffing(staff);
+  const unavailable = [...new Set([...declinedIds, ...committedElsewhere(incident, incidents, events), ...reserved])];
+  const staff = buildStaff(incident.zoneId, incident.id, incidents, unavailable, { metersPerMapUnit: METERS_PER_MAP_UNIT });
   const analysis = readAnalysis(incident.triage);
   const { primary: primaryDepartment, support: supportDepartments } = requiredDepartments(incident);
 
   const taken = new Set<string>();
   const missing: DepartmentId[] = [];
-  const aiPrimary = analysis?.primary_staff?.id ?? null;
+  // Zonele critice se recalculează după fiecare alegere: o echipă plecată nu mai acoperă poarta.
+  const remaining = () => staff.map((member) => (taken.has(member.id) ? { ...member, status: "NU POT" as const } : member));
 
-  const primary = pickBest(staff, primaryDepartment, staffing, severity, taken, aiPrimary, incident.zoneId);
+  const primary = pickBest(staff, primaryDepartment, zoneStaffing(remaining()), severity, taken, analysis?.primary_staff?.id ?? null, incident.zoneId);
   if (primary) taken.add(primary.teamId);
   else missing.push(primaryDepartment);
 
   const support: DispatchPick[] = [];
   for (const department of supportDepartments) {
     const aiSupport = analysis?.ping_staff_ids.find((id) => staff.find((member) => member.id === id)?.department_id === department) ?? null;
-    const pick = pickBest(staff, department, staffing, severity, taken, aiSupport, incident.zoneId);
+    const pick = pickBest(staff, department, zoneStaffing(remaining()), severity, taken, aiSupport, incident.zoneId);
     if (pick) {
       taken.add(pick.teamId);
       support.push({ ...pick, reasons: [`Sprijin ${departmentName(department).toLowerCase()} cerut de tipul incidentului`, ...pick.reasons] });
