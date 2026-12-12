@@ -39,7 +39,11 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
   const { triage } = incident;
   const ranked = rankTeams(incident, TEAMS, ZONES, incidents);
   const recommendation = recommendTeam(incident, TEAMS, ZONES, incidents);
-  const [teamId, setTeamId] = useState(recommendation?.teamId ?? "");
+  // Se reține doar alegerea manuală a managerului. Până la ea, echipa aleasă urmează recomandarea
+  // curentă, care se poate schimba în timp real (analiza sosește, o echipă devine ocupată).
+  const [manualTeamId, setManualTeamId] = useState<string | null>(null);
+  const manualIsValid = manualTeamId !== null && ranked.some((candidate) => candidate.team.id === manualTeamId);
+  const teamId = (manualIsValid ? manualTeamId : null) ?? recommendation?.teamId ?? "";
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -109,7 +113,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
             freeElsewhere={otherDepartments.filter((candidate) => !candidate.busy).length}
           />
 
-          <SelectField label="Echipa care intervine" value={teamId} onChange={setTeamId}>
+          <SelectField label="Echipa care intervine" value={teamId} onChange={setManualTeamId}>
             {!recommendation && (
               <option value="" disabled>
                 Alege echipa
