@@ -6,7 +6,7 @@ import { declinedTeamIds, useOpsEvents, type OpsEvent } from "@/lib/field/events
 import { useIncidents } from "@/lib/incident-store";
 import { departmentName, zoneName } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
-import { autoDispatchEvent, needsAutoDispatch, planDispatch, type DispatchPlan } from "./plan";
+import { autoDispatchEvent, needsAutoDispatch, planDispatch, type DispatchPick, type DispatchPlan } from "./plan";
 
 // Execută dispeceratul automat pentru incidentele RIDICATE și CRITICE, imediat după analiză.
 // Managerul NU mai aprobă înainte; e anunțat și poate interveni după (întăriri, val nou, apel).
@@ -42,7 +42,7 @@ function managerDecided(events: OpsEvent[], incidentId: string) {
   );
 }
 
-function pingMessage(incident: Incident, plan: DispatchPlan) {
+function pingMessage(incident: Incident, plan: DispatchPlan, pick: DispatchPick) {
   const triage = incident.triage!;
   const ai = readAnalysis(triage);
   const base = ai?.ping_message?.trim() || `${triage.type} · ${zoneName(incident.zoneId)}: ${triage.summary}`;
@@ -50,7 +50,8 @@ function pingMessage(incident: Incident, plan: DispatchPlan) {
     triage.severity === "critica"
       ? " Dacă e pusă în pericol viața cuiva, sunați imediat la 112. Nu faceți proceduri medicale pentru care nu sunteți calificați."
       : "";
-  return `${plan.severity === "critica" ? "CRITIC" : "URGENT"} · ${base}${life}`.slice(0, 900);
+  const leaves = pick.leaves.length > 0 ? ` Lasă deocamdată: ${pick.leaves.join(", ")}.` : "";
+  return `${plan.severity === "critica" ? "CRITIC" : "URGENT"} · ${base}${leaves}${life}`.slice(0, 900);
 }
 
 export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: Options) {
@@ -74,6 +75,24 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
         if (!plan) return;
         const severityAI = SEVERITY_TO_AI[plan.severity];
         const where = zoneName(incident.zoneId);
+
+        const ping = (pick: DispatchPick, role: "assigned" | "reinforcement") =>
+          o.add({
+            id: `dispatch-${incident.id}-${pick.teamId}`,
+            incident_id: incident.id,
+            kind: "ping",
+            team_id: pick.teamId,
+            actor: AUTO_DISPATCH_ACTOR,
+            payload: {
+              role,
+              wave: 1,
+              message: pingMessage(incident, plan, pick),
+              alert_intensity: plan.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL",
+              severity: severityAI,
+              auto: true,
+              distance_meters: pick.distanceMeters,
+            },
+          });
 
         if (!plan.primary) {
           // Nu eșuăm în tăcere: alertă explicită pentru manager și director + procedura de escaladare.
@@ -100,6 +119,8 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
                 text: `Nicio echipă eligibilă pentru ${incident.triage!.type} (${where}). Lipsesc: ${plan.missing.map(departmentName).join(", ")}. Managerul sau directorul trebuie să ceară sprijin din alt departament.`,
               },
             });
+            // Sprijinul găsit pleacă oricum: mai bine ajunge cineva decât nimeni.
+            for (const pick of plan.support) await ping(pick, "reinforcement");
           }
           job.next = Date.now() + RETRY_MS; // reîncercăm: o echipă se poate elibera
           return;
@@ -134,22 +155,11 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
           },
         });
 
-        const message = pingMessage(incident, plan);
-        const intensity = plan.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL";
         const picks = [
           { pick: plan.primary, role: "assigned" as const },
           ...plan.support.map((pick) => ({ pick, role: "reinforcement" as const })),
         ];
-        for (const { pick, role } of picks) {
-          await o.add({
-            id: `dispatch-${incident.id}-${pick.teamId}`,
-            incident_id: incident.id,
-            kind: "ping",
-            team_id: pick.teamId,
-            actor: AUTO_DISPATCH_ACTOR,
-            payload: { role, wave: 1, message, alert_intensity: intensity, severity: severityAI, auto: true, distance_meters: pick.distanceMeters },
-          });
-        }
+        for (const { pick, role } of picks) await ping(pick, role);
 
         if (picks.length > 1) {
           await o.add({

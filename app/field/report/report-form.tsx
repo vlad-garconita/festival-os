@@ -135,7 +135,12 @@ export function ReportForm() {
           <p className="mt-3 font-mono text-xs text-muted">REF {result.id.slice(0, 8).toUpperCase()}</p>
         </GlassCard>
         <div className="mt-6 space-y-3">
-          <MagneticButton variant="primary" size="lg" block onClick={reset}>
+          {result.delivered && (
+            <MagneticLink href={`/field/incident/${result.id}`} variant="primary" size="lg" block>
+              Vezi cine vine și ce faci până atunci
+            </MagneticLink>
+          )}
+          <MagneticButton variant={result.delivered ? "secondary" : "primary"} size="lg" block onClick={reset}>
             Raportează altceva
           </MagneticButton>
           <MagneticLink href="/field/reports" variant="ghost" block>

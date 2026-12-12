@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { autoDispatchEvent, dispatchStage, STAGE_LABEL } from "@/lib/dispatch/plan";
-import { rankTeams } from "@/app/command-center/metrics";
+import { comparePriority, rankTeams } from "@/app/command-center/metrics";
 import { useNow } from "@/app/command-center/use-now";
 import type { AIIncidentAnalysis } from "@/lib/ai/schema";
 import { lastAIFailure, latestAnalysis, useAIActions } from "@/lib/field/ai-actions";
@@ -43,7 +43,7 @@ export default function ManagerPage() {
   // Rapoartele neanalizate nu au încă departament, așa că le văd toți managerii.
   const inScope = (incident: Incident) => !incident.triage || incident.triage.departmentId === session?.departmentId;
   const toAnalyze = incidents.filter((incident) => incident.status === "raportat" && inScope(incident));
-  const toApprove = incidents.filter((incident) => incident.status === "analizat" && inScope(incident));
+  const toApprove = incidents.filter((incident) => incident.status === "analizat" && inScope(incident)).sort(comparePriority);
   const autoDispatched = incidents.filter(
     (incident) => (incident.status === "aprobat" || incident.status === "in_lucru") && inScope(incident) && autoDispatchEvent(events, incident.id),
   );
@@ -135,6 +135,9 @@ function IncidentHeader({ incident }: { incident: Incident }) {
         {zoneName(incident.zoneId)} · {formatTime(incident.history[0].at)} · {STATUS_LABEL[incident.status]}
       </p>
       <p className="mt-1 leading-relaxed">{incident.description}</p>
+      <Link href={`/field/incident/${incident.id}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--cyan)]">
+        Vezi locul pe hartă
+      </Link>
       {incident.photoUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={incident.photoUrl} alt="Poza atașată la raport" className="mt-2 max-h-48 w-full rounded-xl object-cover" />

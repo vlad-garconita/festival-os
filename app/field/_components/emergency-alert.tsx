@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SEVERITY_FROM_AI } from "@/lib/ai/triage";
 import { zoneDistanceMeters } from "@/lib/ai/staff-matching";
 import { alertsReady, playAlert, stopAlert, systemNotify, unlockAlerts } from "@/lib/field/alerts";
 import { useOpsEvents, type OpsEvent, type StaffAnswer } from "@/lib/field/events";
 import { createLocalValue } from "@/lib/field/local-value";
-import { useNotificationPrefs } from "@/lib/field/notifications";
+import { concernsDepartment, useNotificationPrefs } from "@/lib/field/notifications";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, formatTime, teamName, zoneName } from "@/lib/labels";
@@ -71,14 +72,13 @@ export function useActiveAlerts() {
       if (Date.parse(event.created_at) < cutoff) continue;
       const incident = byId.get(event.incident_id);
       if (!incident || incident.status === "rezolvat") continue;
-      const department = incident.triage?.departmentId;
       if (event.kind === "ping" && team && event.team_id === team.id) {
         list.push({ id: `alert-${event.id}`, kind: "dispatch", event, incident, severity: severityOf(event, incident) });
       }
-      if (isManager && department === session.departmentId && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
+      if (isManager && concernsDepartment(event, incident, session.departmentId) && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
         list.push({ id: `alert-${event.id}`, kind: "manager_auto", event, incident, severity: severityOf(event, incident) });
       }
-      if (isManager && event.kind === "message" && event.payload.kind === "NO_CREW") {
+      if (isManager && incident.status === "analizat" && event.kind === "message" && event.payload.kind === "NO_CREW") {
         list.push({ id: `alert-${event.id}`, kind: "no_crew", event, incident, severity: "critica" });
       }
     }
@@ -93,6 +93,7 @@ export function EmergencyAlert() {
   const { add, events } = useOpsEvents();
   const { team, session, canRunTasks } = useFieldSession();
   const { prefs } = useNotificationPrefs();
+  const router = useRouter();
   const announced = useRef(new Set<string>());
   const silent = useRef<ActiveAlert | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -156,6 +157,7 @@ export function EmergencyAlert() {
     await add({ incident_id: incident.id, kind: "response", team_id: team.id, actor: session?.name ?? team.name, payload: { answer, note: "din alerta de urgență" } });
     setBusy(null);
     done();
+    if (answer === "POT") router.push(`/field/incident/${incident.id}`);
   }
 
   const title =
@@ -242,7 +244,7 @@ export function EmergencyAlert() {
           )}
           <div className={`grid gap-2 ${hasCall ? "grid-cols-2" : "grid-cols-1"}`}>
             <Link
-              href={current.kind === "dispatch" ? "/field/tasks" : "/field/manager"}
+              href={`/field/incident/${incident.id}`}
               onClick={done}
               className="mbtn mbtn--secondary mbtn--block"
             >

@@ -29,16 +29,24 @@ Trei extensii peste fluxul existent (AI Incident Manager, ierarhia pe 4 roluri, 
 ### Selecția echipelor (`lib/dispatch/plan.ts`)
 Refolosește `StaffMatchingService` (`lib/ai/staff-matching.ts`), aceeași sursă ca AI-ul:
 1. departamentul potrivit tipului (+ departamentele de sprijin cerute, nu toate echipele);
-2. doar echipe **ACTIV** (fără sarcină aprobată/în lucru, fără refuz `NU_POT`/`OCUPAT`);
+2. întâi echipe **ACTIV** (fără sarcină aprobată/în lucru, fără refuz `NU_POT`/`OCUPAT`);
 3. distanța reală pe planul zonelor; recomandarea AI e folosită dacă e eligibilă;
-4. protecția zonelor critice (porți, puncte medicale): nu luăm ultima echipă, decât la incident critic.
+4. dacă nu e nimeni liber, o echipă ținută de ceva mai puțin grav: își lasă deocamdată sarcina și i se spune care (o intervenție deja
+   începută se întrerupe doar pentru un incident critic). Echipele aflate la incidente la fel de grave nu se mută;
+5. protecția zonelor critice (porți, puncte medicale): nu luăm ultima echipă, decât la incident critic.
 
 Date care **nu există încă** și nu sunt inventate: GPS-ul personalului (locația = postul echipei), bateria,
 semnalul, finalul de tură. Planul spune asta explicit în `notes`.
 
+### Pagina incidentului (`/field/incident/[id]`)
+Alertele și notificările duc direct la incidentul lor, pentru orice rol: locul pe hartă, ce s-a raportat, cine vine, butoanele echipei.
+Managerul poate trimite de aici o echipă din departamentul lui, și la incidentul altui departament.
+La incidentele critice apar pași „până ajunge ajutorul” (`lib/emergency-advice.ts`): texte fixe, nu scrise de AI, după
+recomandările Resuscitation Council UK (2025), NHS și St John Ambulance.
+
 ### Fără echipă eligibilă
 Nu eșuează în tăcere: `AUTO_DISPATCH_FAILED` + mesaj urgent `NO_CREW` pentru manageri și director.
-Hook-ul reîncearcă la 15 s (o echipă se poate elibera). Escaladarea existentă rămâne: incidentul critic e la director,
+Sprijinul găsit în alt departament pleacă totuși. Hook-ul reîncearcă la 15 s (o echipă se poate elibera). Escaladarea existentă rămâne: incidentul critic e la director,
 care poate cere sprijin din alt departament. Căutarea nu are rază limitată: e deja cea mai apropiată echipă eligibilă din tot festivalul.
 
 ### Ciclul de viață (derivat, fără coloane noi)
