@@ -17,7 +17,7 @@ const ROLE_BY_DEPARTMENT: Record<DepartmentId, StaffRole> = {
 
 // Zonele care nu au voie să rămână fără personal (porți, acces, punct medical).
 const CRITICAL_ZONE_KINDS = new Set(["intrare"]);
-const CRITICAL_ZONE_IDS = new Set(["medical", "medical-plaja"]);
+const CRITICAL_ZONE_IDS = new Set(["medical", "medical-nord"]);
 const WALKING_SPEED_MPS = 1.2; // viteză de mers prin mulțime, folosită doar pentru o estimare
 
 export interface MatchingConfig {
