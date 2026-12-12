@@ -1,0 +1,75 @@
+"use client";
+
+import { useFieldSession } from "@/lib/field/session";
+import { useIncidents } from "@/lib/incident-store";
+import { DEPARTMENTS, TEAMS } from "@/lib/mock-data";
+import { departmentName, zoneName } from "@/lib/labels";
+import { GlassCard } from "../_components/ui/glass-card";
+import { StatusIndicator } from "../_components/ui/status-indicator";
+
+// Echipa și departamentul. Unitatea de personal în schema actuală e echipa (TEAMS);
+// lista de membri individuali nu există încă în baza de date, deci nu o afișăm inventată.
+export default function TeamPage() {
+  const { team, session, isManager } = useFieldSession();
+  const { incidents } = useIncidents();
+  if (!team) return null;
+
+  const workload = (teamId: string) => {
+    const active = incidents.filter((incident) => incident.teamId === teamId && (incident.status === "aprobat" || incident.status === "in_lucru"));
+    return { active: active.length, inProgress: active.some((incident) => incident.status === "in_lucru") };
+  };
+  const colleagues = TEAMS.filter((item) => item.departmentId === team.departmentId);
+  const mine = workload(team.id);
+
+  return (
+    <main className="stagger space-y-4">
+      <div>
+        <p className="eyebrow">{departmentName(team.departmentId)}</p>
+        <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">Echipa</h1>
+      </div>
+
+      <GlassCard depth="panel" className="p-5">
+        <p className="font-sign text-3xl font-extrabold">{team.name}</p>
+        <p className="text-sm text-muted">
+          Post la {zoneName(team.zoneId)} · {isManager ? "Manager de departament" : "Personal de teren"}: {session?.name}
+        </p>
+        <div className="mt-4">
+          <StatusIndicator
+            live
+            color={mine.inProgress ? "var(--color-high)" : mine.active ? "var(--cyan)" : "var(--color-done)"}
+            label={mine.inProgress ? "În intervenție" : mine.active ? `${mine.active} sarcină(i) de început` : "Disponibilă"}
+            className="text-sm font-semibold"
+          />
+        </div>
+      </GlassCard>
+
+      <section className="space-y-3">
+        <h2 className="font-sign text-2xl font-bold">Echipele departamentului</h2>
+        {colleagues.map((item) => {
+          const load = workload(item.id);
+          return (
+            <GlassCard key={item.id} depth="card" glow={item.id === team.id ? "var(--cyan)" : undefined} className="flex items-center justify-between gap-3 p-4">
+              <div>
+                <p className="font-semibold">
+                  {item.name}
+                  {item.id === team.id && <span className="ml-2 text-xs text-[var(--cyan)]">tu</span>}
+                </p>
+                <p className="text-xs text-muted">{zoneName(item.zoneId)}</p>
+              </div>
+              <StatusIndicator
+                color={load.inProgress ? "var(--color-high)" : load.active ? "var(--cyan)" : "var(--color-done)"}
+                label={load.inProgress ? "Ocupată" : load.active ? "Are sarcini" : "Liberă"}
+                className="text-xs font-semibold"
+              />
+            </GlassCard>
+          );
+        })}
+      </section>
+
+      <GlassCard className="p-4 text-xs leading-relaxed text-muted">
+        Celelalte departamente: {DEPARTMENTS.filter((item) => item.id !== team.departmentId).map((item) => item.name).join(", ")}. Membrii individuali ai echipelor vor apărea aici când
+        evidența personalului există în baza de date.
+      </GlassCard>
+    </main>
+  );
+}

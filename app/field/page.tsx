@@ -2,86 +2,147 @@
 
 import Link from "next/link";
 import { useFieldSession } from "@/lib/field/session";
+import { useNotifications } from "@/lib/field/notifications";
 import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
-import { STATUS_LABEL, departmentName, zoneName } from "@/lib/labels";
+import { HISTORY_LABEL, SEVERITY_COLOR, departmentName, formatTime, zoneName } from "@/lib/labels";
 import { TaskCard } from "./_components/task-card";
+import { GlassCard } from "./_components/ui/glass-card";
+import { MagneticLink } from "./_components/ui/magnetic-button";
+import { StatusIndicator } from "./_components/ui/status-indicator";
 
 function greeting() {
-  const hour = Number(
-    new Intl.DateTimeFormat("ro-RO", { hour: "numeric", hour12: false, timeZone: "Europe/Bucharest" }).format(new Date()),
-  );
+  const hour = Number(new Intl.DateTimeFormat("ro-RO", { hour: "numeric", hour12: false, timeZone: "Europe/Bucharest" }).format(new Date()));
   if (hour < 12) return "Bună dimineața";
   if (hour < 18) return "Bună ziua";
   return "Bună seara";
 }
 
 export default function FieldHome() {
-  const { session, team } = useFieldSession();
+  const { session, team, isManager } = useFieldSession();
+  const { notifications, unreadCount } = useNotifications();
   const { incidents } = useIncidents();
   const { online, pending, myReportIds } = useFieldSync();
 
   const mine = incidents.filter((incident) => incident.teamId === team?.id);
   const active = mine.filter((incident) => incident.status === "aprobat" || incident.status === "in_lucru");
   const done = mine.filter((incident) => incident.status === "rezolvat");
-  const myReports = incidents.filter((incident) => myReportIds.includes(incident.id));
+  const open = incidents.filter((incident) => incident.status !== "rezolvat");
+  const critical = open.filter((incident) => incident.triage?.severity === "critica");
+  // Alerte relevante pentru mine: incidente critice deschise în zona postului meu sau trimise echipei mele.
+  const urgent = critical.filter((incident) => incident.zoneId === team?.zoneId || incident.teamId === team?.id);
+
+  const relevant = incidents.filter((incident) => incident.teamId === team?.id || myReportIds.includes(incident.id));
+  const activity = relevant
+    .flatMap((incident) => incident.history.map((entry) => ({ incident, entry })))
+    .sort((a, b) => b.entry.at.localeCompare(a.entry.at))
+    .slice(0, 5);
 
   return (
-    <main className="space-y-6">
+    <main className="stagger space-y-5">
       <section>
-        <p className="text-sm text-muted">
-          {FESTIVAL.name} · {FESTIVAL.day}
-        </p>
-        <h1 className="mt-1 font-sign text-4xl font-bold leading-tight">
-          {greeting()}, {session?.name.split(" ")[0]}
-        </h1>
+        <p className="eyebrow">{greeting()}</p>
+        <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">{session?.name.split(" ")[0]}</h1>
         {team && (
-          <p className="mt-1 text-sm text-muted">
-            {departmentName(team.departmentId)} · {team.name} · post la {zoneName(team.zoneId)}
+          <p className="mt-2 text-sm text-muted">
+            {departmentName(team.departmentId)} · {team.name} · post la <span className="text-ink">{zoneName(team.zoneId)}</span>
           </p>
         )}
       </section>
 
+      <GlassCard depth="panel" className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="eyebrow">Festival live</p>
+            <p className="mt-1 font-sign text-2xl font-bold">{FESTIVAL.name}</p>
+            <p className="text-sm text-muted">
+              {FESTIVAL.day} · {FESTIVAL.capacity.toLocaleString("ro-RO")} participanți
+            </p>
+          </div>
+          <StatusIndicator
+            live
+            color={online ? "var(--color-done)" : "var(--color-high)"}
+            label={online ? "Conectat" : "Offline"}
+            className="text-xs font-bold uppercase tracking-wider"
+          />
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <Metric value={active.length} label="Sarcinile mele" color="var(--cyan)" />
+          <Metric value={open.length} label="Incidente deschise" color="var(--color-medium)" />
+          <Metric value={critical.length} label="Critice" color="var(--color-critical)" />
+        </div>
+      </GlassCard>
+
       {!online && (
-        <p className="rounded-lg border border-high/40 bg-high/10 px-4 py-3 text-sm leading-relaxed">
-          Ești offline. Poți raporta în continuare: rapoartele rămân pe telefon și pleacă singure când revine
-          conexiunea. Până atunci, centrul de comandă nu le vede.
-        </p>
+        <GlassCard depth="card" glow="var(--color-high)" className="p-4 text-sm leading-relaxed">
+          Ești offline. Poți raporta în continuare: rapoartele rămân pe telefon și pleacă singure când revine conexiunea. Până atunci, centrul de comandă nu le vede.
+        </GlassCard>
       )}
 
-      <Link
-        href="/field/report"
-        className="flex items-center justify-between rounded-lg bg-ink px-5 py-5 text-night shadow-lg transition-transform active:scale-[0.98]"
-      >
-        <span>
-          <span className="block font-sign text-3xl font-extrabold leading-none">Raportează incident</span>
-          <span className="mt-1 block text-sm font-medium opacity-70">Durează sub 30 de secunde, merge și offline</span>
+      <MagneticLink href="/field/report" variant="primary" block strength={0.15} className="neon-ring min-h-24! justify-between! rounded-[24px]! px-6! py-5!">
+        <span className="text-left">
+          <span className="block pt-1 font-sign text-[28px] font-extrabold uppercase leading-[1.05] tracking-wide">Raportează incident</span>
+          <span className="mt-1 block text-sm font-semibold opacity-75">Sub 30 de secunde · merge și offline</span>
         </span>
-        <span aria-hidden className="text-4xl font-light">+</span>
-      </Link>
+        <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-black/20 text-3xl font-light">
+          +
+        </span>
+      </MagneticLink>
 
-      <section className="grid grid-cols-3 gap-3 text-center">
-        <Stat label="Active" value={active.length} />
-        <Stat label="Rezolvate" value={done.length} />
-        <Stat label="Pe telefon" value={pending.length} />
-      </section>
+      <nav aria-label="Acțiuni rapide" className="grid grid-cols-4 gap-2">
+        {[
+          { href: "/field/tasks", label: "Sarcini", value: active.length },
+          { href: "/field/notifications", label: "Alerte", value: unreadCount },
+          { href: "/field/map", label: "Hartă", value: null },
+          isManager ? { href: "/field/manager", label: "Aprobări AI", value: open.filter((item) => item.status === "analizat").length } : { href: "/field/team", label: "Echipa", value: null },
+        ].map((item) => (
+          <Link key={item.href} href={item.href} className="glass-float lift flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-[11px] font-semibold">
+            <span className="font-sign text-2xl font-extrabold leading-none text-[var(--cyan)]">{item.value ?? "→"}</span>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+
+      {notifications.filter((item) => item.urgent).slice(0, 1).map((item) => (
+        <Link key={item.id} href={item.href} className="block">
+          <GlassCard depth="card" glow="var(--color-critical)" className="p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-critical">Notificare urgentă</p>
+            <p className="mt-1 font-semibold">{item.title}</p>
+            <p className="text-sm text-muted">{item.body}</p>
+          </GlassCard>
+        </Link>
+      ))}
+
+      {urgent.length > 0 && (
+        <section aria-label="Alerte urgente" className="space-y-2">
+          {urgent.map((incident) => (
+            <GlassCard key={incident.id} depth="card" glow="var(--color-critical)" className="flex items-center gap-3 p-4">
+              <StatusIndicator live color="var(--color-critical)" label="" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-critical">Alertă critică · {zoneName(incident.zoneId)}</p>
+                <p className="truncate text-sm">{incident.triage?.summary ?? incident.description}</p>
+              </div>
+            </GlassCard>
+          ))}
+        </section>
+      )}
 
       <section>
         <div className="flex items-baseline justify-between">
           <h2 className="font-sign text-2xl font-bold">Sarcini active</h2>
-          <Link href="/field/tasks" className="text-sm font-semibold text-muted">
-            Toate →
+          <Link href="/field/tasks" className="text-sm font-semibold text-[var(--cyan)]">
+            Toate ({active.length + done.length}) →
           </Link>
         </div>
         {active.length === 0 ? (
-          <p className="mt-3 leading-relaxed text-muted">
+          <GlassCard depth="card" className="mt-3 p-5 text-sm leading-relaxed text-muted">
             Nicio sarcină acum. Când managerul aprobă o intervenție pentru echipa ta, apare aici.
-          </p>
+          </GlassCard>
         ) : (
           <div className="mt-3 space-y-3">
             {active.slice(0, 2).map((task) => (
-              <TaskCard key={task.id} task={task} compact />
+              <TaskCard key={task.id} task={task} view="assigned" compact />
             ))}
           </div>
         )}
@@ -89,39 +150,51 @@ export default function FieldHome() {
 
       <section>
         <div className="flex items-baseline justify-between">
-          <h2 className="font-sign text-2xl font-bold">Rapoartele mele</h2>
-          <Link href="/field/reports" className="text-sm font-semibold text-muted">
-            Istoric →
+          <h2 className="font-sign text-2xl font-bold">Activitate recentă</h2>
+          <Link href="/field/reports" className="text-sm font-semibold text-[var(--cyan)]">
+            Rapoartele mele →
           </Link>
         </div>
-        {myReports.length === 0 && pending.length === 0 ? (
-          <p className="mt-3 text-muted">Nu ai raportat nimic în tura asta.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-surface/80">
-            {pending.slice(0, 2).map((item) => (
-              <li key={item.id} className="flex justify-between gap-3 px-4 py-3 text-sm">
-                <span className="truncate">{zoneName(item.zoneId)}</span>
-                <span className="shrink-0 text-high">Salvat pe telefon</span>
-              </li>
-            ))}
-            {myReports.slice(0, 3).map((incident) => (
-              <li key={incident.id} className="flex justify-between gap-3 px-4 py-3 text-sm">
-                <span className="truncate">{incident.triage?.type ?? zoneName(incident.zoneId)}</span>
-                <span className="shrink-0 text-muted">{STATUS_LABEL[incident.status]}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <GlassCard depth="card" className="mt-3 p-2">
+          {activity.length === 0 && pending.length === 0 ? (
+            <p className="p-3 text-sm text-muted">Nimic încă în tura asta.</p>
+          ) : (
+            <ol>
+              {pending.slice(0, 2).map((item) => (
+                <li key={item.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
+                  <span aria-hidden className="status-dot status-dot--live" style={{ ["--dot" as string]: "var(--color-high)" }} />
+                  <span className="min-w-0 flex-1 truncate text-sm">Raport salvat pe telefon · {zoneName(item.zoneId)}</span>
+                  <span className="text-xs text-muted">{formatTime(item.reportedAt)}</span>
+                </li>
+              ))}
+              {activity.map(({ incident, entry }) => (
+                <li key={`${incident.id}-${entry.at}-${entry.status}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
+                  <span
+                    aria-hidden
+                    className="status-dot"
+                    style={{ ["--dot" as string]: incident.triage ? SEVERITY_COLOR[incident.triage.severity] : "var(--color-low)" }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {HISTORY_LABEL[entry.status]} · {incident.triage?.type ?? zoneName(incident.zoneId)}
+                  </span>
+                  <span className="text-xs text-muted">{formatTime(entry.at)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </GlassCard>
       </section>
     </main>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Metric({ value, label, color }: { value: number; label: string; color: string }) {
   return (
-    <div className="rounded-lg border border-line bg-surface/80 px-2 py-3">
-      <p className="font-sign text-3xl font-bold">{value}</p>
-      <p className="text-xs text-muted">{label}</p>
+    <div className="rounded-2xl border border-white/5 bg-black/25 px-3 py-3">
+      <p className="font-sign text-4xl font-extrabold leading-none" style={{ color, textShadow: `0 0 24px ${color}` }}>
+        {value}
+      </p>
+      <p className="mt-1 text-[11px] leading-tight text-muted">{label}</p>
     </div>
   );
 }

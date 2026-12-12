@@ -7,15 +7,20 @@ import { createLocalValue } from "./local-value";
 
 // Sesiune DEMO: angajatul își alege numele și echipa. Nu e autentificare reală.
 // Când există backend (Supabase), aici vine login-ul cu cod de acces validat pe server.
+export type FieldRole = "staff" | "manager";
+
 export interface FieldSession {
   name: string;
   teamId: string;
+  // staff = personal de teren; manager = manager de departament (vede analiza AI și aprobă).
+  role?: FieldRole;
 }
 
 interface FieldSessionStore {
   ready: boolean;
   session: FieldSession | null;
   team: Team | null;
+  isManager: boolean;
   signIn: (session: FieldSession) => void;
   signOut: () => void;
 }
@@ -48,7 +53,7 @@ export function FieldSessionProvider({ children }: { children: ReactNode }) {
   const team = session ? (TEAMS.find((item) => item.id === session.teamId) ?? null) : null;
 
   return (
-    <FieldSessionContext.Provider value={{ ready, session, team, signIn, signOut }}>
+    <FieldSessionContext.Provider value={{ ready, session, team, isManager: session?.role === "manager", signIn, signOut }}>
       {children}
     </FieldSessionContext.Provider>
   );

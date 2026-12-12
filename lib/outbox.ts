@@ -16,6 +16,18 @@ export interface OutboxReport extends IncidentReport {
 const KEY = "festival-os:outbox";
 const EMPTY: OutboxReport[] = [];
 const listeners = new Set<() => void>();
+let paused = false;
+
+// „Simulează offline” din aplicația de teren: rapoartele rămân în coadă, ca fără internet.
+export function isOutboxPaused() {
+  return paused;
+}
+
+export function setOutboxPaused(value: boolean) {
+  paused = value;
+  // La reluare, IncidentProvider trimite imediat coada (ascultă evenimentul `online`).
+  if (!value && typeof window !== "undefined") window.dispatchEvent(new Event("online"));
+}
 let cachedText: string | null = null;
 let cachedReports = EMPTY;
 

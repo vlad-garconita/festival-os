@@ -1,80 +1,124 @@
 # Field App: contractul cu restul aplicației
 
 Aplicația de teren e în `app/field/` (branch `field-app`). Rulează în același proiect Next.js ca centrul de comandă,
-pe aceleași tipuri (`lib/types.ts`), aceleași date demo (`lib/mock-data.ts`) și același store (`lib/incident-store.tsx`).
+pe aceleași tipuri (`lib/types.ts`), aceleași date (`lib/mock-data.ts`) și **același store** (`lib/incident-store.tsx`),
+deci pe același proiect Supabase. Centrul de comandă nu trebuie schimbat ca să vadă ce raportează terenul.
 
-## Ce există acum și ce nu
+## Ce e existent și ce e nou
 
-| Parte | Stare |
-|---|---|
-| Backend / bază de date | **Nu există încă.** Store-ul ține datele în memoria browserului (React context). |
-| Supabase | Nu e configurat în repo (nicio dependență, nicio variabilă de mediu). |
-| Autentificare | **Mod demo**: angajatul își scrie numele și alege echipa. Nu e securizat. |
-| AI triage | Pe branch-ul `ai-incidents` (Vlad). Field App-ul nu face analiză AI: trimite incidentul cu `status: "raportat"` și `triage: null`. |
-| Harta 3D | Pe branch-ul `map-3d` (Dragoș). Field App-ul folosește `FestivalMap` prin `FestivalMapProps`. |
+| Element | Stare | Detalii |
+|---|---|---|
+| Tabela `incidents` | **existentă, nemodificată** | Field App-ul doar inserează (`raportat`) și avansează statusul prin regulile din trigger. |
+| Bucket `incident-photos` | **existent, nemodificat** | Pozele urcă prin `lib/photos.ts` (store-ul comun). |
+| `incidents.triage` | **existent**, folosit cu o cheie în plus | Câmpurile cerute de constrângere rămân identice; analiza AI completă stă în `triage.ai`, override-ul managerului în `triage.override`. Centrul de comandă le poate ignora. |
+| Tabela `incident_events` | **NOUĂ** (migrare `supabase/migrations/20261212130000_incident_events.sql`) | Jurnal append-only: notificări, confirmări de livrare, răspunsuri, preluări, mesaje, decizii, rulări AI. **Încă neaplicată în Supabase** — până atunci Field App-ul folosește automat o copie locală. |
+| `POST /api/ai/incident` | **NOU** | AI Incident Manager, doar pe server. Vezi `docs/AI_INCIDENT_MANAGER.md`. |
+| Autentificare | mod demo, neschimbat | Nume + echipă + rol (personal / manager de departament). Nu e securizat. |
 
-Important pentru demo: fiindcă store-ul e în memorie, **telefonul și laptopul nu își văd datele unul altuia**.
-Fiecare tab de browser are copia lui. Pentru „raportez pe telefon → apare pe dashboard” e nevoie de `backend/data-sync`.
+### Modificări în fișiere comune (mici, compatibile)
 
-## Ce am schimbat în fișiere comune
+1. `lib/outbox.ts`: `isOutboxPaused()` / `setOutboxPaused()` pentru „Simulează offline” din Field App.
+2. `lib/incident-store.tsx`: o linie în `sendReport` — cât timp coada e pusă pe pauză, raportul rămâne în coadă (ca fără internet).
+3. `components/app-header.tsx`: headerul de desktop nu apare pe `/field/*` (hook-ul e apelat înainte de return).
+4. `package.json`: `@anthropic-ai/sdk` și `zod` (pentru AI pe server și validarea răspunsului).
 
-1. `lib/incident-store.tsx`: am adăugat funcția `report(input: NewReport)` și tipul `NewReport`. Nimic existent nu s-a schimbat.
-   - Creează un incident nou cu `status: "raportat"`, `triage: null`, `teamId: null` și o intrare în `history`.
-   - **Idempotentă după `id`**: dacă un incident cu același id există deja, nu se adaugă a doua oară.
-2. `components/app-header.tsx`: headerul de desktop nu se mai afișează pe `/field/*` (aplicația de teren are header și navigație proprii).
-3. `app/manifest.ts`, `public/sw.js`, `public/icons/icon.svg`: PWA (manifest, service worker, iconiță).
+Nimic din `lib/types.ts`, `lib/mock-data.ts`, `components/ui/` sau din schema existentă nu s-a schimbat.
 
-Nu am modificat `lib/types.ts`, `lib/mock-data.ts` sau `components/ui/`.
+## Pentru Vlad (C): de aplicat migrarea
+
+În Supabase → SQL Editor, rulează conținutul `supabase/migrations/20261212130000_incident_events.sql`
+(sau `supabase db push`). Verificare: Profil → „Jurnal operațional” trebuie să arate `Supabase`, nu `Local`.
+Fără ea: notificările, răspunsurile echipelor și escaladarea merg doar în browserul în care au fost create.
 
 ## Fluxul unui raport
 
-1. Angajatul completează: categorie (opțională), zonă (`zoneId`), descriere, poză (opțională).
-2. Categoria intră deocamdată în descriere, ca prefix: `"Medical: Persoană leșinată..."` (nu există câmp separat în `Incident`).
-3. Id-ul e generat pe telefon: `INC-T` + 6 caractere (de ex. `INC-T3FA91C`). Așa reîncercările nu creează duplicate.
-4. **Online**: se apelează imediat `report()` din store.
-5. **Offline**: raportul se salvează în IndexedDB (`festival-os-field` → `pending-reports`), inclusiv poza (JPEG micșorat, max 1280px, ca data URL).
-   Interfața spune clar „Salvat pe telefon”, nu „Trimis”.
-6. Când revine conexiunea (evenimentul `online` sau butonul „Reîncearcă”), coada se trimite în ordinea raportării și fiecare raport trimis e șters din IndexedDB.
-7. Dacă trimiterea eșuează, raportul rămâne în coadă cu `attempts` și `lastError`, iar indicatorul arată „Eroare sincronizare”.
+1. Angajatul completează: titlu, categorie, descriere, severitate estimată, departament sugerat, zonă, poză (opțional).
+2. Formularul cheamă `reportIncident(raport, fisier)` din `useFieldSync()` (`lib/field/sync.tsx`):
+   - `raport: IncidentReport` = `{ title, category, description, severity, departmentId, zoneId }`;
+   - `fisier`: obiectul `File` real (cameră sau galerie) sau `null`.
+3. `reportIncident` validează și apelează **`reportIncident(report, photo)` din store-ul comun** — singurul cod de upload/insert:
+   id generat pe telefon (`newIncidentId`), poza micșorată și ținută în IndexedDB până la trimitere,
+   coadă offline (`lib/outbox.ts`), insert idempotent (cheie duplicată = deja trimis), reîncercare la 5 s și la revenirea internetului.
+4. Titlul, categoria, severitatea și departamentul intră în `description` (max 1000 caractere), fiindcă `incidents` nu are coloane separate.
+5. Interfața spune „Raport trimis” **doar** când store-ul confirmă insert-ul în Supabase. Altfel: „Salvat pe telefon” (în coadă)
+   sau „Salvat local (demo)” (fără Supabase configurat). Dacă poza nu a putut fi urcată, mesajul store-ului apare pe ecranul final.
+6. După ce raportul există în baza de date, telefonul care l-a trimis cere o singură dată analiza AI (`lib/field/auto-triage.ts`)
+   și o salvează în `triage` (`raportat → analizat`). Centrul de comandă vede propunerea exact ca până acum.
 
-Indicatorul de sincronizare (din header): `Online`, `Offline`, `Se sincronizează`, `În așteptare`, `Eroare sincronizare`.
-Din Profil se poate porni **„Simulează offline”**, pentru demo fără să oprești Wi-Fi-ul.
+## Fluxul human-in-the-loop
 
-## Ce face echipa în teren
+| Pas | Cine | Unde se scrie |
+|---|---|---|
+| Raport | teren | `incidents` (insert) |
+| Analiză AI (INITIAL_TRIAGE) | server | `incidents.triage` + `incident_events` (`ai_analysis`) |
+| Aprobă | manager (centrul de comandă sau `/field/manager`) | `incidents` (`analizat → aprobat`, `team_id`) + `incident_events` (`manager_decision`, `ping`) |
+| Modifică / respinge (MANAGER_OVERRIDE) | manager | `incident_events` (`manager_decision`, `ai_analysis`) + `incidents.triage` cât timp e `analizat` |
+| Livrare notificare | telefonul echipei | `incident_events` (`ack`) — abia atunci UI-ul spune „livrat” |
+| Răspuns POT / NU POT / OCUPAT / ÎNTĂRIRI | echipa | `incident_events` (`response`) |
+| Val următor (WAVE_ESCALATION_OR_REROUTE) | manager | `incident_events` (`ai_analysis`, `ping` cu `role: reinforcement`) |
+| Preluare sarcină de sprijin | altă echipă | `incident_events` (`claim`) |
+| Început / rezolvat | echipa atribuită | `incidents` (`aprobat → in_lucru → rezolvat`) |
 
-- Vede sarcinile echipei: incidentele cu `teamId` = echipa ei și `status` `aprobat` sau `in_lucru`.
-- Folosește `setTeamStatus` existent: `aprobat → in_lucru → rezolvat`.
-- Nu poate aproba și nu poate schimba severitatea. Asta rămâne la manager, în centrul de comandă.
+Trigger-ul existent nu permite schimbarea `team_id` după aprobare, așa că escaladarea **adaugă echipe de sprijin**, nu mută sarcina.
 
-## Când vine backend-ul (propunere, de confirmat cu cine face `backend/data-sync`)
+### Structura `incident_events`
 
-- `report()` devine un insert în tabela de incidente, cu `id` ca cheie primară. Un insert cu `on conflict (id) do nothing` păstrează idempotența.
-- Poza merge într-un bucket de storage, iar `photoUrl` devine URL-ul din storage în loc de data URL.
-- Sarcinile și statusurile vin prin realtime, filtrate pe `team_id`.
-- Login-ul demo e înlocuit cu cod de acces validat pe server, care întoarce utilizatorul, echipa și rolul.
-- Câmp propus pentru `Incident`: `category?: string` (acum e prefix în descriere).
+```ts
+{ id: string; incident_id: string; kind: "ai_analysis" | "manager_decision" | "ping" | "ack" | "response" | "claim" | "message";
+  team_id: string | null; actor: string; payload: object; created_at: string }
+```
 
-Singurul loc din Field App care trebuie schimbat pentru backend e funcția `deliver` din `lib/field/sync.tsx`.
+Payload-uri: `ping { role: "assigned" | "reinforcement", wave, message, alert_intensity, severity }`,
+`ack { ping_id }`, `response { answer: "POT" | "NU_POT" | "OCUPAT" | "INTARIRI", note }`,
+`manager_decision { decision: "APPROVE" | "MODIFY" | "REJECT" | "MANUAL_TRIAGE", ... }`,
+`ai_analysis { ok, mode, analysis | reason, corrections }`, `message { text, urgent }` (centrul de comandă poate trimite mesaje echipelor așa).
+
+## Puncte de integrare pentru centrul de comandă
+
+- **Analiza AI**: `incident.triage.ai` (tip `AIIncidentAnalysis`, `lib/ai/schema.ts`); citire sigură cu `readAnalysis(triage)` din `lib/ai/triage.ts`.
+- **Rulare AI din centrul de comandă**: `POST /api/ai/incident` cu `{ mode, incident_id, ... }`, sau hook-ul `useAIActions()` din `lib/field/ai-actions.ts`.
+- **Notificări către echipe**: inserați în `incident_events` un `ping` (echipa vede imediat) sau un `message`.
+- **Stare livrare**: `ack` cu `payload.ping_id`.
+- **Realtime**: `incidents` (existent) și `incident_events` (după migrare) sunt în publicația `supabase_realtime`.
+
+## Stări de sincronizare afișate
+
+`Online`, `Offline`, `Sincronizare` (sunt rapoarte în coadă), `Eroare sync` (eroare raportată de store), `Mod demo local` (fără Supabase).
+Din Profil se poate porni „Simulează offline”: coada se oprește exact ca fără internet, apoi pleacă singură la dezactivare.
 
 ## Rute
 
 | Rută | Ce e |
 |---|---|
-| `/field` | Acasă: salut, echipă, buton mare „Raportează incident”, sarcini active, rapoartele mele |
-| `/field/tasks` | Sarcinile echipei, cu butoane de status |
-| `/field/report` | Formularul de raportare |
-| `/field/reports` | Istoricul rapoartelor mele, inclusiv cele salvate pe telefon |
-| `/field/map` | Harta festivalului (`FestivalMap`) |
-| `/field/profile` | Profil, conexiune, „Simulează offline”, ieșire din tură |
+| `/field` | Dashboard: salut, echipă, festival, acțiuni rapide, alerte urgente, sarcini, activitate |
+| `/field/tasks` | Sarcini: ale mele (atribuite + preluate), disponibile (cereri de întărire), finalizate |
+| `/field/report` | Raportare incident cu cameră / galerie |
+| `/field/reports` | Istoricul rapoartelor mele, inclusiv cele încă pe telefon |
+| `/field/notifications` | Atribuiri, alerte, actualizări, mesaje |
+| `/field/team` | Echipa și echipele departamentului, cu încărcarea lor |
+| `/field/manager` | Manager de departament: analize AI, aprobare / modificare / respingere, triaj manual, escaladare |
+| `/field/map` | Locul rezervat pentru harta 3D (vezi `docs/FESTIVAL_MAP_INTEGRATION.md`) + lista incidentelor pe zone |
+| `/field/profile` | Profil, notificări, conexiune, informații aplicație, ieșire din tură |
 
-## Fișiere
+## Variabile de mediu
 
-```
-app/field/layout.tsx            providers + shell
-app/field/_components/          header, navigație jos, login demo, card de sarcină, indicator sync
-app/field/team-tasks.tsx        lista de sarcini
-app/field/{tasks,report,reports,map,profile}/
-lib/field/session.tsx           sesiunea demo (localStorage)
-lib/field/offline-queue.ts      coada IndexedDB
-lib/field/sync.tsx              conectivitate, trimitere, sincronizare
-```
+Vezi `.env.example`. Obligatorii pentru date live: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+Pentru AI: `ANTHROPIC_API_KEY` (doar server). Opționale: `AI_PROVIDER`, `AI_MODEL`, `AI_EFFORT`, `AI_WAVE_RADII_METERS`,
+`FESTIVAL_METERS_PER_MAP_UNIT`, `FESTIVAL_CONTEXT`.
+
+## Testare pe telefon real (DE FĂCUT — nu a fost încă făcută pe un dispozitiv fizic)
+
+1. Laptopul și telefonul pe aceeași rețea Wi-Fi. IP-ul Mac-ului: System Settings → Wi-Fi → Details.
+2. Pentru cameră pe HTTP e suficient: `npm run dev -- -H 0.0.0.0`, apoi pe telefon `http://IP-MAC:3000/field`.
+   Pentru PWA instalabilă și service worker e nevoie de HTTPS: `npx next dev --experimental-https -H 0.0.0.0`
+   (pe telefon accepți certificatul local) sau un deploy pe Vercel.
+3. Pe iPhone (Safari) și pe Android (Chrome), bifează:
+   - [ ] „Fă o poză” deschide camera din spate (`capture="environment"` e doar un indiciu; pe iOS poate apărea meniul Cameră / Bibliotecă);
+   - [ ] după poză revii în formular și vezi previzualizarea;
+   - [ ] „Refă” și „Șterge” funcționează; „Din galerie” deschide galeria;
+   - [ ] o poză HEIC de pe iPhone se previzualizează și se trimite;
+   - [ ] „Trimite raportul” arată „Raport trimis”; raportul apare în centrul de comandă pe laptop, cu poza;
+   - [ ] în Supabase → Storage → `incident-photos` există `<id>.jpg`;
+   - [ ] cu „Simulează offline” (sau modul avion) apare „Salvat pe telefon”; la revenire raportul ajunge singur;
+   - [ ] după câteva secunde raportul trece în „Așteaptă aprobare” (dacă AI-ul e configurat).
+4. Notează pe ce telefon / browser a mers și ce nu, în lista de bug-uri.

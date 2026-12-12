@@ -1,0 +1,224 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { newIncidentId } from "@/lib/incident-store";
+import { supabase } from "@/lib/supabase";
+
+// Jurnalul operațional (tabela incident_events): notificări, confirmări de livrare, răspunsuri,
+// preluări, mesaje, decizii ale managerului și rulări AI.
+// Dacă tabela nu există încă în Supabase (migrarea 20261212130000 neaplicată) sau nu există Supabase,
+// jurnalul trece AUTOMAT pe o copie locală (localStorage + BroadcastChannel): merge între tab-urile
+// aceluiași browser, nu între telefon și laptop. Interfața spune clar în ce mod e.
+
+export type OpsEventKind = "ai_analysis" | "manager_decision" | "ping" | "ack" | "response" | "claim" | "message";
+export type StaffAnswer = "POT" | "NU_POT" | "OCUPAT" | "INTARIRI";
+
+export interface OpsEvent {
+  id: string;
+  incident_id: string;
+  kind: OpsEventKind;
+  team_id: string | null;
+  actor: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export type EventsMode = "supabase" | "local" | "loading";
+
+interface EventsStore {
+  events: OpsEvent[];
+  mode: EventsMode;
+  pendingWrites: number;
+  add: (event: Omit<OpsEvent, "id" | "created_at"> & { id?: string }) => Promise<OpsEvent>;
+}
+
+const LOCAL_KEY = "festival-os.field.events";
+const OUTBOX_KEY = "festival-os.field.events-outbox";
+const CHANNEL = "festival-os-events";
+const MISSING_TABLE = new Set(["PGRST205", "42P01"]);
+const DUPLICATE_KEY = "23505";
+const RETRY_MS = 5000;
+
+function readList(key: string): OpsEvent[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as OpsEvent[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeList(key: string, list: OpsEvent[]) {
+  localStorage.setItem(key, JSON.stringify(list.slice(-500)));
+}
+
+function merge(current: OpsEvent[], incoming: OpsEvent[]) {
+  const byId = new Map(current.map((event) => [event.id, event]));
+  for (const event of incoming) byId.set(event.id, event);
+  return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+const EventsContext = createContext<EventsStore | null>(null);
+
+export function OpsEventsProvider({ children }: { children: ReactNode }) {
+  const [events, setEvents] = useState<OpsEvent[]>([]);
+  const [mode, setMode] = useState<EventsMode>(supabase ? "loading" : "local");
+  const [pendingWrites, setPendingWrites] = useState(0);
+  const modeRef = useRef(mode);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const switchToLocal = useCallback(() => {
+    modeRef.current = "local";
+    setMode("local");
+    setEvents((current) => merge(current, readList(LOCAL_KEY)));
+  }, []);
+
+  // Trimite înregistrările scrise cât timp nu era internet (id-ul e generat local: fără duplicate).
+  const flush = useCallback(async () => {
+    if (!supabase || modeRef.current !== "supabase") return;
+    const outbox = readList(OUTBOX_KEY);
+    for (const event of outbox) {
+      const { error } = await supabase.from("incident_events").insert(event);
+      if (error && error.code !== DUPLICATE_KEY) break;
+      writeList(
+        OUTBOX_KEY,
+        readList(OUTBOX_KEY).filter((item) => item.id !== event.id),
+      );
+    }
+    setPendingWrites(readList(OUTBOX_KEY).length);
+  }, []);
+
+  useEffect(() => {
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL) : null;
+    channelRef.current = channel;
+    const onLocal = () => {
+      if (modeRef.current === "local") setEvents((current) => merge(current, readList(LOCAL_KEY)));
+    };
+    channel?.addEventListener("message", onLocal);
+    window.addEventListener("storage", onLocal);
+
+    if (!supabase) {
+      // Citim copia locală după montare (localStorage nu există la randarea pe server).
+      void Promise.resolve().then(switchToLocal);
+      return () => {
+        channel?.close();
+        window.removeEventListener("storage", onLocal);
+      };
+    }
+
+    const client = supabase;
+    let cancelled = false;
+    async function load() {
+      const { data, error } = await client
+        .from("incident_events")
+        .select("*")
+        .order("created_at", { ascending: true })
+        .limit(1000)
+        .abortSignal(AbortSignal.timeout(8000));
+      if (cancelled) return;
+      if (error && MISSING_TABLE.has(error.code ?? "")) return switchToLocal();
+      if (error) return; // rețea: reîncercăm la următorul interval
+      setMode("supabase");
+      modeRef.current = "supabase";
+      // Ce s-a scris local înainte (offline) rămâne vizibil până ajunge pe server.
+      setEvents(merge(data as OpsEvent[], readList(OUTBOX_KEY)));
+      void flush();
+    }
+
+    const realtime = client
+      .channel("incident_events")
+      .on<OpsEvent>("postgres_changes", { event: "INSERT", schema: "public", table: "incident_events" }, (payload) => {
+        setEvents((current) => merge(current, [payload.new]));
+      })
+      .subscribe();
+
+    void load();
+    const retry = setInterval(() => {
+      if (modeRef.current === "loading") void load();
+      else void flush();
+    }, RETRY_MS);
+    window.addEventListener("online", flush);
+
+    return () => {
+      cancelled = true;
+      clearInterval(retry);
+      channel?.close();
+      window.removeEventListener("storage", onLocal);
+      window.removeEventListener("online", flush);
+      void client.removeChannel(realtime);
+    };
+  }, [flush, switchToLocal]);
+
+  const add = useCallback<EventsStore["add"]>(
+    async (input) => {
+      const event: OpsEvent = { ...input, id: input.id ?? newIncidentId(), created_at: new Date().toISOString() };
+      setEvents((current) => merge(current, [event]));
+
+      if (modeRef.current !== "supabase" || !supabase) {
+        writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), [event]));
+        channelRef.current?.postMessage("changed");
+        return event;
+      }
+      const { error } = await supabase.from("incident_events").insert(event);
+      if (error && error.code !== DUPLICATE_KEY) {
+        writeList(OUTBOX_KEY, merge(readList(OUTBOX_KEY), [event]));
+        setPendingWrites(readList(OUTBOX_KEY).length);
+      }
+      return event;
+    },
+    [],
+  );
+
+  return <EventsContext.Provider value={{ events, mode, pendingWrites, add }}>{children}</EventsContext.Provider>;
+}
+
+export function useOpsEvents() {
+  const store = useContext(EventsContext);
+  if (!store) throw new Error("useOpsEvents trebuie folosit în interiorul OpsEventsProvider");
+  return store;
+}
+
+// ---------- Derivări folosite de ecrane ----------
+
+export function eventsFor(events: OpsEvent[], incidentId: string) {
+  return events.filter((event) => event.incident_id === incidentId);
+}
+
+export function pingedTeamIds(events: OpsEvent[], incidentId: string) {
+  return [...new Set(eventsFor(events, incidentId).filter((e) => e.kind === "ping" && e.team_id).map((e) => e.team_id!))];
+}
+
+export function lastAnswer(events: OpsEvent[], incidentId: string, teamId: string): StaffAnswer | null {
+  const answers = eventsFor(events, incidentId).filter((e) => e.kind === "response" && e.team_id === teamId);
+  return (answers.at(-1)?.payload.answer as StaffAnswer | undefined) ?? null;
+}
+
+export function declinedTeamIds(events: OpsEvent[], incidentId: string) {
+  const teams = new Set(eventsFor(events, incidentId).filter((e) => e.kind === "response" && e.team_id).map((e) => e.team_id!));
+  return [...teams].filter((teamId) => {
+    const answer = lastAnswer(events, incidentId, teamId);
+    return answer === "NU_POT" || answer === "OCUPAT";
+  });
+}
+
+export function reinforcementsRequested(events: OpsEvent[], incidentId: string) {
+  return eventsFor(events, incidentId).some((e) => e.kind === "response" && e.payload.answer === "INTARIRI");
+}
+
+export function deliveredTo(events: OpsEvent[], pingId: string) {
+  return events.some((e) => e.kind === "ack" && e.payload.ping_id === pingId);
+}
+
+export function claimedBy(events: OpsEvent[], incidentId: string) {
+  return [...new Set(eventsFor(events, incidentId).filter((e) => e.kind === "claim" && e.team_id).map((e) => e.team_id!))];
+}
+
+export function currentWave(events: OpsEvent[], incidentId: string) {
+  const waves = eventsFor(events, incidentId)
+    .filter((e) => e.kind === "ping")
+    .map((e) => Number(e.payload.wave) || 1);
+  return waves.length ? Math.max(...waves) : 0;
+}

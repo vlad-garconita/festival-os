@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { teamName } from "./labels";
 import { DEMO_INCIDENTS, TEAMS } from "./mock-data";
-import { addToOutbox, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
+import { addToOutbox, isOutboxPaused, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
 import { compressPhoto, deletePhoto, readPhoto, savePhoto, uploadPhoto } from "./photos";
 import { supabase } from "./supabase";
 import type { HistoryEntry, Incident, IncidentStatus, Triage } from "./types";
@@ -90,6 +90,7 @@ interface SendResult {
 
 async function sendReport(report: OutboxReport): Promise<SendResult> {
   if (!supabase) return { status: "trimis", photoLost: false };
+  if (isOutboxPaused()) return { status: "reincearca", photoLost: false };
 
   let photoUrl = report.photoUrl;
   let photoLost = false;

@@ -1,29 +1,36 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
-import { useIncidents } from "@/lib/incident-store";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { newIncidentId, useIncidents } from "@/lib/incident-store";
+import { setOutboxPaused } from "@/lib/outbox";
+import type { IncidentReport as OutboxEntry } from "@/lib/outbox";
+import { DEPARTMENTS } from "@/lib/mock-data";
+import { SEVERITY_LABEL } from "@/lib/labels";
+import type { DepartmentId, Severity } from "@/lib/types";
+import { useFieldSession } from "./session";
 import { createLocalValue } from "./local-value";
-import { listPending, removePending, savePending, type PendingReport } from "./offline-queue";
+import { validatePhoto } from "./photo";
 
-export type SyncState = "online" | "offline" | "syncing" | "pending" | "error";
+// Stratul de teren peste store-ul comun (lib/incident-store.tsx).
+// NU are coadă proprie: coada offline, poza în IndexedDB, upload-ul în Supabase Storage
+// și insert-ul idempotent sunt toate în store-ul comun, scris pentru toată echipa.
 
-export interface ReportInput {
+export type SyncState = "online" | "offline" | "syncing" | "pending" | "error" | "local";
+
+// Datele formularului de raportare (`raport` în reportIncident(raport, fisier)).
+export interface IncidentReport {
+  title: string;
+  category: string | null;
   description: string;
+  severity: Severity | null;
+  departmentId: DepartmentId | null;
   zoneId: string;
-  photoUrl: string | null;
-  reportedBy: string;
 }
 
-export type SubmitResult = { id: string; delivered: boolean };
+export type ReportStage = "photo" | "sending";
+
+// delivered = serverul a confirmat insert-ul. local = nu există server configurat (mod demo).
+export type SubmitResult = { id: string; delivered: boolean; local: boolean; warning: string | null };
 
 interface FieldSyncStore {
   online: boolean;
@@ -31,11 +38,13 @@ interface FieldSyncStore {
   simulatedOffline: boolean;
   setSimulatedOffline: (value: boolean) => void;
   state: SyncState;
-  pending: PendingReport[];
+  pending: OutboxEntry[];
   myReportIds: string[];
-  submitReport: (input: ReportInput) => Promise<SubmitResult>;
+  reportIncident: (raport: IncidentReport, fisier: File | null, onStage?: (stage: ReportStage) => void) => Promise<SubmitResult>;
   retry: () => void;
 }
+
+const MAX_DESCRIPTION = 1000; // limita coloanei incidents.description
 
 const myReportsValue = createLocalValue<string[]>("festival-os.field.my-reports", (raw) => {
   try {
@@ -54,118 +63,87 @@ function subscribeNetwork(listener: () => void) {
     window.removeEventListener("offline", listener);
   };
 }
-const FieldSyncContext = createContext<FieldSyncStore | null>(null);
 
-function newReportId() {
-  const random =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID().slice(0, 6)
-      : Math.random().toString(16).slice(2, 8);
-  return `INC-T${random.toUpperCase()}`;
+// Incident nu are câmpuri separate pentru titlu, categorie, severitate estimată și departament sugerat,
+// așa că intră în descriere, lizibil pentru AI și pentru manager.
+export function composeDescription(raport: IncidentReport) {
+  const head = `${raport.title.trim()}${raport.category ? ` [${raport.category}]` : ""}: ${raport.description.trim()}`;
+  const hints = [
+    raport.severity ? `Severitate estimată de raportor: ${SEVERITY_LABEL[raport.severity].toLowerCase()}.` : null,
+    raport.departmentId
+      ? `Departament sugerat: ${DEPARTMENTS.find((item) => item.id === raport.departmentId)?.name ?? raport.departmentId}.`
+      : null,
+  ].filter(Boolean);
+  const tail = hints.length ? ` ${hints.join(" ")}` : "";
+  const room = MAX_DESCRIPTION - tail.length;
+  return (head.length > room ? `${head.slice(0, room - 1)}…` : head) + tail;
 }
 
+const FieldSyncContext = createContext<FieldSyncStore | null>(null);
+
 export function FieldSyncProvider({ children }: { children: ReactNode }) {
-  const { report } = useIncidents();
+  const store = useIncidents();
+  const { session, team } = useFieldSession();
   const networkOnline = useSyncExternalStore(subscribeNetwork, () => navigator.onLine, () => true);
-  const [simulatedOffline, setSimulatedOffline] = useState(false);
-  const [pending, setPending] = useState<PendingReport[]>([]);
-  const [syncing, setSyncing] = useState(false);
+  const [simulatedOffline, setSimulated] = useState(false);
   const myReportIds = myReportsValue.useValue() ?? [];
-  const flushing = useRef(false);
 
-  const online = networkOnline && !simulatedOffline;
+  const online = networkOnline && !simulatedOffline && store.online;
+  const pending = store.pendingReports;
 
-  // Rapoartele rămase pe telefon dintr-o sesiune anterioară.
-  useEffect(() => {
-    listPending().then(setPending, () => setPending([]));
+  const setSimulatedOffline = useCallback((value: boolean) => {
+    setSimulated(value);
+    setOutboxPaused(value);
   }, []);
+
+  // Nu lăsăm coada blocată dacă utilizatorul părăsește aplicația de teren cu simularea pornită.
+  useEffect(() => () => setOutboxPaused(false), []);
 
   const rememberReport = useCallback((id: string) => {
     const current = myReportsValue.getSnapshot();
-    myReportsValue.write([id, ...current.filter((item) => item !== id)].slice(0, 50));
+    myReportsValue.write([id, ...current.filter((item) => item !== id)].slice(0, 100));
   }, []);
 
-  // Trimiterea propriu-zisă. Acum ajunge în store-ul comun al aplicației;
-  // cu Supabase devine un insert idempotent după id (vezi docs/FIELD_APP_INTEGRATION.md).
-  const deliver = useCallback(
-    async (item: PendingReport) => {
-      report({
-        id: item.id,
-        description: item.description,
-        zoneId: item.zoneId,
-        photoUrl: item.photoUrl,
-        reportedBy: item.reportedBy,
-        reportedAt: item.reportedAt,
-      });
+  // Punctul unic de raportare din teren: reportIncident(raport, fisier).
+  // `fisier` e obiectul File real ales de utilizator; îl primește neschimbat store-ul comun,
+  // care îl micșorează, îl ține în IndexedDB până la trimitere și îl urcă în Supabase Storage.
+  const reportIncident = useCallback(
+    async (raport: IncidentReport, fisier: File | null, onStage?: (stage: ReportStage) => void): Promise<SubmitResult> => {
+      if (!raport.title.trim()) throw new Error("Lipsește titlul incidentului.");
+      if (raport.description.trim().length < 3) throw new Error("Descrie situația în câteva cuvinte.");
+      if (fisier) {
+        const problem = validatePhoto(fisier);
+        if (problem) throw new Error(problem);
+      }
+
+      const id = newIncidentId();
+      rememberReport(id);
+      onStage?.(fisier ? "photo" : "sending");
+      const result = await store.reportIncident(
+        {
+          id,
+          description: composeDescription(raport),
+          zoneId: raport.zoneId,
+          reportedBy: `${session?.name ?? "Personal"} (${team?.name ?? "teren"})`.slice(0, 80),
+          reportedAt: new Date().toISOString(),
+          photoUrl: null,
+        },
+        fisier,
+      );
+      if (result === "respins") throw new Error("Serverul a respins raportul. Verifică descrierea și încearcă din nou.");
+      return { id, delivered: result === "trimis" && store.live, local: !store.live, warning: null };
     },
-    [report],
+    [store, session, team, rememberReport],
   );
 
-  const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
-    setSyncing(true);
-    try {
-      const queue = await listPending();
-      for (const item of queue) {
-        try {
-          await deliver(item);
-          await removePending(item.id);
-        } catch (error) {
-          await savePending({
-            ...item,
-            attempts: item.attempts + 1,
-            lastError: error instanceof Error ? error.message : "Eroare necunoscută",
-          });
-        }
-      }
-      setPending(await listPending());
-    } finally {
-      flushing.current = false;
-      setSyncing(false);
-    }
-  }, [deliver]);
-
-  // Când revine conexiunea, coada pleacă automat.
-  useEffect(() => {
-    if (online) flush();
-  }, [online, flush]);
-
-  const submitReport = useCallback(
-    async (input: ReportInput): Promise<SubmitResult> => {
-      const item: PendingReport = {
-        ...input,
-        id: newReportId(),
-        reportedAt: new Date().toISOString(),
-        attempts: 0,
-        lastError: null,
-      };
-      rememberReport(item.id);
-
-      if (online) {
-        try {
-          await deliver(item);
-          return { id: item.id, delivered: true };
-        } catch {
-          // dacă trimiterea eșuează, raportul nu se pierde: intră în coadă
-        }
-      }
-      await savePending(item);
-      setPending(await listPending());
-      return { id: item.id, delivered: false };
-    },
-    [online, deliver, rememberReport],
-  );
-
-  const hasError = pending.some((item) => item.lastError);
-  const state: SyncState = syncing
-    ? "syncing"
-    : hasError
+  const state: SyncState = !store.live
+    ? "local"
+    : store.error
       ? "error"
       : !online
         ? "offline"
         : pending.length > 0
-          ? "pending"
+          ? "syncing"
           : "online";
 
   return (
@@ -178,10 +156,9 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
         state,
         pending,
         myReportIds,
-        submitReport,
-        retry: () => {
-          if (online) void flush();
-        },
+        reportIncident,
+        // Store-ul reîncearcă singur la 5 s; evenimentul `online` îl face să încerce acum.
+        retry: () => window.dispatchEvent(new Event("online")),
       }}
     >
       {children}
