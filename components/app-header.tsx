@@ -14,7 +14,7 @@ const LINKS = [
 
 export function AppHeader() {
   const pathname = usePathname();
-  const { error, live } = useIncidents();
+  const { error, live, online, pendingReports } = useIncidents();
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">
@@ -42,6 +42,18 @@ export function AppHeader() {
       {error && (
         <p role="alert" className="w-full text-sm text-high">
           {error}
+        </p>
+      )}
+      {!online && (
+        <p role="status" className="w-full text-sm text-high">
+          Fără conexiune. Vezi ultimele date primite.
+        </p>
+      )}
+      {pendingReports.length > 0 && (
+        <p role="status" className="w-full text-sm text-muted">
+          {pendingReports.length === 1
+            ? "1 raport salvat pe telefon, se trimite când revine conexiunea."
+            : `${pendingReports.length} rapoarte salvate pe telefon, se trimit când revine conexiunea.`}
         </p>
       )}
       {!live && <p className="w-full text-sm text-muted">Date locale: modificările se văd doar în fereastra asta.</p>}

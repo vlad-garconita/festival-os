@@ -70,7 +70,11 @@ Orice componentă client ia datele din `useIncidents()` (`lib/incident-store.tsx
 | `approve(id, teamId)` | centrul de comandă | aprobă și trimite echipa |
 | `setTeamStatus(id, status)` | aplicația de teren | `in_lucru`, apoi `rezolvat` |
 
-Toate întorc `true` dacă s-a salvat. Un raport retrimis cu același id nu se dublează, deci coada offline poate reîncerca în siguranță.
+`saveTriage`, `approve` și `setTeamStatus` întorc `true` dacă s-a salvat. Altfel, mesajul e în `error`.
+
+`reportIncident` întoarce `trimis`, `in_asteptare` (fără internet, raportul e salvat pe telefon și pleacă singur) sau `respins` (date invalide). Coada (`lib/outbox.ts`) e în `pendingReports`. Un raport retrimis cu același id nu se dublează.
+
+Analiza AI trebuie să respecte tipul `Triage`: severitate și departament din listă, între 1 și 10 acțiuni. Altfel baza de date o refuză.
 
 Baza de date acceptă doar ordinea raportat, analizat, aprobat, în lucru, rezolvat și scrie singură istoricul. Datele demo se resetează cu `supabase/seed.sql`.
 
