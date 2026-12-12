@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { canJoinCall, roomState } from "@/lib/call/access";
 import { committedElsewhere, dispatchStage, dispatchedTeamIds, needsAutoDispatch, planDispatch, requiredDepartments } from "@/lib/dispatch/plan";
+import { adviceFor } from "@/lib/emergency-advice";
 import { escalationOf } from "@/lib/hierarchy";
 import type { DepartmentId, Incident, Severity } from "@/lib/types";
 
@@ -74,6 +75,61 @@ describe("selecția echipelor", () => {
     const plan = planDispatch(incident(), all)!;
     assert.equal(plan.primary, null);
     assert.ok(plan.missing.includes("securitate"));
+  });
+});
+
+describe("echipe ocupate cu lucruri mai puțin grave", () => {
+  const held = (id: string, teamId: string, severity: Severity, status: "aprobat" | "in_lucru" = "aprobat"): Incident => ({
+    ...incident({ id, severity }),
+    status,
+    teamId,
+  });
+  const fight = incident({
+    department: "medical",
+    type: "Leșin la intrare",
+    description: "doua persoane s au batut si unul a cazut pe jos si pare sa fie inconsient",
+  });
+  // Starea reală din baza comună, 12 decembrie: nicio echipă medicală sau de securitate liberă.
+  const everyoneBusy = [
+    held("M1", "med-1", "scazuta"),
+    held("M2a", "med-2", "medie"),
+    held("M2b", "med-2", "critica", "in_lucru"),
+    held("M3", "med-3", "critica"),
+    held("S1", "sec-1", "medie"),
+    held("S2", "sec-2", "ridicata"),
+    held("S3", "sec-3", "ridicata"),
+  ];
+  it("bătaie cu persoană inconștientă, toți ocupați → medical + securitate, de la cele mai mici", () => {
+    const plan = planDispatch(fight, everyoneBusy)!;
+    assert.equal(plan.primary?.teamId, "med-1");
+    assert.deepEqual(plan.support.map((pick) => pick.teamId), ["sec-1"]);
+    assert.deepEqual(plan.missing, []);
+    assert.equal(plan.primary?.leaves.length, 1);
+  });
+  it("echipa liberă are prioritate față de una ocupată", () => {
+    const plan = planDispatch(fight, everyoneBusy.filter((item) => item.teamId !== "med-3"))!;
+    assert.equal(plan.primary?.teamId, "med-3");
+    assert.deepEqual(plan.primary?.leaves, []);
+  });
+  it("cine a refuzat nu e luat de la altă sarcină", () => {
+    assert.equal(planDispatch(fight, everyoneBusy, ["med-1"])!.primary, null);
+  });
+  it("un incident ridicat nu întrerupe o intervenție începută", () => {
+    const high = incident({ severity: "ridicata" });
+    const started = ["sec-1", "sec-2", "sec-3"].map((team) => held(`Z${team}`, team, "medie", "in_lucru"));
+    assert.equal(planDispatch(high, started)!.primary, null);
+  });
+  it("bătaie scrisă „s-au batut”, analizată ca medicală ridicată → cere și securitate", () => {
+    const high = { ...fight, triage: { ...fight.triage!, severity: "ridicata" as const } };
+    assert.deepEqual(requiredDepartments(high).support, ["securitate"]);
+  });
+});
+
+describe("sfaturi până ajunge ajutorul", () => {
+  it("recunoaște „inconștient” și scris greșit", () => {
+    for (const text of ["inconsient", "incosntient", "inconștient"]) {
+      assert.equal(adviceFor(`s-au batut, unul pare ${text}`).title, "Persoană care nu răspunde");
+    }
   });
 });
 

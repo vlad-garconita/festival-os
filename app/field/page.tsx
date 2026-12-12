@@ -140,7 +140,7 @@ export default function FieldHome() {
           </div>
           {active.length === 0 ? (
             <GlassCard depth="card" className="mt-3 p-5 text-sm leading-relaxed text-muted">
-              Nicio sarcină acum. Când managerul aprobă o intervenție pentru echipa ta, apare aici.
+              Nicio sarcină acum. Când echipa ta primește o intervenție, apare aici.
             </GlassCard>
           ) : (
             <div className="mt-3 space-y-3">

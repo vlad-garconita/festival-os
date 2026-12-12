@@ -126,7 +126,7 @@ export function ReportForm() {
           <h1 className="mt-6 font-sign text-4xl font-extrabold">{result.delivered ? "Raport trimis" : result.local ? "Salvat local (demo)" : "Salvat pe telefon"}</h1>
           <p className="mt-3 leading-relaxed text-muted">
             {result.delivered
-              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează și propune ce e de făcut; managerul decide.`
+              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează acum. Dacă e grav, trimite imediat o echipă; altfel decide managerul.`
               : result.local
                 ? "Aplicația rulează fără server (Supabase neconfigurat): raportul există doar în acest browser."
                 : `Nu ai conexiune, așa că raportul${hadPhoto ? " și poza" : ""} au rămas pe telefon. Pleacă automat când revine netul. Până atunci, centrul de comandă nu le vede.`}
@@ -135,7 +135,12 @@ export function ReportForm() {
           <p className="mt-3 font-mono text-xs text-muted">REF {result.id.slice(0, 8).toUpperCase()}</p>
         </GlassCard>
         <div className="mt-6 space-y-3">
-          <MagneticButton variant="primary" size="lg" block onClick={reset}>
+          {result.delivered && (
+            <MagneticLink href={`/field/incident/${result.id}`} variant="primary" size="lg" block>
+              Vezi cine vine și ce faci până atunci
+            </MagneticLink>
+          )}
+          <MagneticButton variant={result.delivered ? "secondary" : "primary"} size="lg" block onClick={reset}>
             Raportează altceva
           </MagneticButton>
           <MagneticLink href="/field/reports" variant="ghost" block>
@@ -275,7 +280,7 @@ export function ReportForm() {
           <MagneticButton type="submit" variant="primary" size="lg" block disabled={submitting} className="neon-ring">
             {submitting ? "Se trimite…" : online ? "Trimite raportul" : "Salvează pe telefon"}
           </MagneticButton>
-          <p className="text-center text-xs leading-relaxed text-muted">AI-ul doar recomandă. Decizia o ia managerul.</p>
+          <p className="text-center text-xs leading-relaxed text-muted">Dacă e grav, cea mai apropiată echipă pleacă imediat. În rest, decide managerul.</p>
         </div>
       </form>
     </main>

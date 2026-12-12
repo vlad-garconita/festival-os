@@ -66,7 +66,7 @@ export function TeamTasks() {
 
       {shown.length === 0 ? (
         <GlassCard depth="card" className="mt-5 p-5 text-sm leading-relaxed text-muted">
-          {filter === "assigned" && "Nicio sarcină activă. Când managerul aprobă o intervenție pentru echipa ta, apare aici."}
+          {filter === "assigned" && "Nicio sarcină activă. Când echipa ta primește o intervenție, apare aici."}
           {filter === "available" && "Nicio cerere de întărire. Când o echipă din apropiere are nevoie de sprijin, o poți prelua de aici."}
           {filter === "done" && "Nicio sarcină finalizată încă în tura asta."}
         </GlassCard>
@@ -79,7 +79,7 @@ export function TeamTasks() {
       )}
 
       <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-        Sarcinile vin după aprobarea managerului. AI-ul doar recomandă ce echipe să fie notificate.
+        Sarcinile grave și critice vin imediat. Celelalte vin după aprobarea managerului.
       </p>
     </main>
   );

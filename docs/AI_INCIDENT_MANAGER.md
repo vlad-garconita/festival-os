@@ -2,7 +2,7 @@
 
 Sistem de sprijin pentru decizie: transformă rapoartele din teren în analiză, severitate recomandată,
 soluție, echipe de notificat, mesaj scurt, recomandări de escaladare și rezumat pentru audit.
-**AI-ul recomandă. Managerul decide.** Nimic nu pleacă la echipe fără aprobare.
+**AI-ul recomandă. Managerul decide.** Excepție: incidentele ridicate și critice pleacă automat, vezi `EMERGENCY_DISPATCH.md`.
 
 ## Arhitectură
 

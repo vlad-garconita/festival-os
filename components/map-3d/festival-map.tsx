@@ -120,7 +120,8 @@ export function FestivalMap({
     },
     [focusZone, routeTarget, exactTarget],
   );
-  const [initialFocus] = useState<MapPoint | null>(() => (focusZone ? [focusZone.x, focusZone.y] : null));
+  // Deschisă cu un incident deja ales, harta pornește de la el, nu de la postul echipei.
+  const [initialFocus] = useState<MapPoint | null>(() => selectedPlaced?.point ?? (focusZone ? [focusZone.x, focusZone.y] : null));
 
   // ---- camera urmează selecția venită din afara hărții (listă, detalii) ----
   const lastSelectedId = useRef(selectedId);

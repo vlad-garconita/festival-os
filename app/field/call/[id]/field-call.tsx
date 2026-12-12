@@ -8,5 +8,5 @@ export function FieldCall({ incidentId }: { incidentId: string }) {
   const identity = session
     ? { name: session.name, role: session.role, teamId: session.teamId, label: team ? `${title} · ${team.name}` : title }
     : null;
-  return <CallScreen incidentId={incidentId} identity={identity} backHref="/field/tasks" />;
+  return <CallScreen incidentId={incidentId} identity={identity} backHref={`/field/incident/${incidentId}`} />;
 }

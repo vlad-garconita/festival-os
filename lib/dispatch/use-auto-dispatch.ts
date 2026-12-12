@@ -28,6 +28,8 @@ const RESERVE_MS = 60_000;
 // Reluarea notificărilor: doar pentru aprobări recente, după ce scriitorul inițial a avut timp să termine.
 const RECOVER_AFTER_MS = 20_000;
 const RECOVER_WINDOW_MS = 10 * 60_000;
+// Incidentele analizate demult rămân la om: altfel, la deschiderea aplicației ar pleca echipe la situații terminate.
+const MAX_AGE_MS = 10 * 60_000;
 
 interface Options {
   // Cine are prioritate: telefonul care a raportat rulează imediat; ceilalți așteaptă `graceMs`
@@ -44,7 +46,14 @@ function enteredAt(incident: Incident, status: Incident["status"]) {
   return entry ? Date.parse(entry.at) : null;
 }
 
-function pingMessage(incident: Incident, plan: DispatchPlan) {
+// Managerul a modificat sau a respins propunerea: decizia e a lui.
+function managerDecided(events: OpsEvent[], incidentId: string) {
+  return events.some(
+    (event) => event.incident_id === incidentId && (event.payload.decision === "MODIFY" || event.payload.decision === "REJECT"),
+  );
+}
+
+function pingMessage(incident: Incident, plan: DispatchPlan, pick: DispatchPick) {
   const triage = incident.triage!;
   const ai = readAnalysis(triage);
   const base = ai?.ping_message?.trim() || `${triage.type} · ${zoneName(incident.zoneId)}: ${triage.summary}`;
@@ -52,7 +61,8 @@ function pingMessage(incident: Incident, plan: DispatchPlan) {
     triage.severity === "critica"
       ? " Dacă e pusă în pericol viața cuiva, sunați imediat la 112. Nu faceți proceduri medicale pentru care nu sunteți calificați."
       : "";
-  return `${plan.severity === "critica" ? "CRITIC" : "URGENT"} · ${base}${life}`.slice(0, 900);
+  const leaves = pick.leaves.length > 0 ? ` Lasă deocamdată: ${pick.leaves.join(", ")}.` : "";
+  return `${plan.severity === "critica" ? "CRITIC" : "URGENT"} · ${base}${leaves}${life}`.slice(0, 900);
 }
 
 function manuallyApproved(events: OpsEvent[], incidentId: string) {
@@ -97,6 +107,25 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
       return data.length > 0 ? "won" : "lost";
     }
 
+    function sendPing(incident: Incident, plan: DispatchPlan, pick: DispatchPick, role: "assigned" | "reinforcement") {
+      return latest.current.ops.add({
+        id: `dispatch-${incident.id}-${pick.teamId}`,
+        incident_id: incident.id,
+        kind: "ping",
+        team_id: pick.teamId,
+        actor: AUTO_DISPATCH_ACTOR,
+        payload: {
+          role,
+          wave: 1,
+          message: pingMessage(incident, plan, pick),
+          alert_intensity: plan.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL",
+          severity: SEVERITY_TO_AI[plan.severity],
+          auto: true,
+          distance_meters: pick.distanceMeters,
+        },
+      });
+    }
+
     // Scrie auditul, notificările și camera de apel. Idempotent (id-uri deterministe).
     async function announce(incident: Incident, plan: DispatchPlan, primary: DispatchPick, resumed: boolean) {
       const { ops: o } = latest.current;
@@ -124,19 +153,8 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
         },
       });
 
-      const message = pingMessage(incident, plan);
-      const intensity = plan.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL";
       const picks = [{ pick: primary, role: "assigned" as const }, ...support.map((pick) => ({ pick, role: "reinforcement" as const }))];
-      for (const { pick, role } of picks) {
-        await o.add({
-          id: `dispatch-${incident.id}-${pick.teamId}`,
-          incident_id: incident.id,
-          kind: "ping",
-          team_id: pick.teamId,
-          actor: AUTO_DISPATCH_ACTOR,
-          payload: { role, wave: 1, message, alert_intensity: intensity, severity: severityAI, auto: true, distance_meters: pick.distanceMeters },
-        });
-      }
+      for (const { pick, role } of picks) await sendPing(incident, plan, pick, role);
       if (picks.length > 1) {
         await o.add({
           id: `call-${incident.id}`,
@@ -180,6 +198,11 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
               text: `Nicio echipă eligibilă pentru ${incident.triage!.type} (${where}). Lipsesc: ${plan.missing.map(departmentName).join(", ")}. Managerul sau directorul trebuie să ceară sprijin din alt departament.`,
             },
           });
+          // Sprijinul găsit pleacă oricum: mai bine ajunge cineva decât nimeni.
+          for (const pick of plan.support) {
+            reserved.current.set(pick.teamId, Date.now() + RESERVE_MS);
+            await sendPing(incident, plan, pick, "reinforcement");
+          }
         }
         job.next = Date.now() + RETRY_MS; // reîncercăm: o echipă se poate elibera
         return;
@@ -208,6 +231,7 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
         departmentId: incident.triage!.departmentId,
         distanceMeters: plan.primary?.teamId === incident.teamId ? plan.primary.distanceMeters : 0,
         reasons: ["Echipa aleasă la dispecerat", "Notificarea a fost reluată automat după o întrerupere a dispozitivului care a trimis-o"],
+        leaves: plan.primary?.teamId === incident.teamId ? plan.primary.leaves : [],
       };
       await announce(incident, plan, primary, true);
     }
@@ -222,6 +246,7 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
         if (!needsAutoDispatch(incident) || autoDispatchEvent(o.events, incident.id)) continue;
 
         if (incident.status === "analizat") {
+          if (now - (enteredAt(incident, "analizat") ?? now) > MAX_AGE_MS || managerDecided(o.events, incident.id)) continue;
           let job = jobs.current.get(incident.id);
           if (!job) {
             const wait = preferred.includes(incident.id) ? 0 : graceMs;

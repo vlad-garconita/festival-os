@@ -1,7 +1,7 @@
 import { buildStaff, leavesCriticalZoneUnderstaffed, zoneStaffing } from "@/lib/ai/staff-matching";
 import { readAnalysis } from "@/lib/ai/triage";
 import type { StaffCandidate } from "@/lib/ai/types";
-import { departmentName } from "@/lib/labels";
+import { departmentName, zoneName } from "@/lib/labels";
 import type { DepartmentId, Incident, Severity } from "@/lib/types";
 
 // Dispecerat automat pentru incidentele cu severitate RIDICATĂ sau CRITICĂ.
@@ -20,6 +20,8 @@ export interface DispatchPick {
   departmentId: DepartmentId;
   distanceMeters: number;
   reasons: string[];
+  // Sarcinile mai puțin grave pe care echipa le lasă deocamdată ca să vină aici.
+  leaves: string[];
 }
 
 export interface DispatchPlan {
@@ -35,9 +37,9 @@ export function needsAutoDispatch(incident: Incident) {
   return Boolean(incident.triage && AUTO_DISPATCH_SEVERITIES.includes(incident.triage.severity));
 }
 
-const INJURY = /r[ăa]nit|s[âa]nger|le[șs]in|inconștient|incon[sș]tient|c[ăa]zut|nu respir|convuls|accident|lovit|ambulan|medic|deshidrat|insola/i;
+const INJURY = /r[ăa]nit|s[âa]nger|le[șs]in|inco[a-zșțăâî]{1,5}ient|c[ăa]zut|nu respir|convuls|accident|lovit|ambulan|medic|deshidrat|insola/i;
 const CROWD = /aglomer|[îi]mbulze|presiune|[îi]mping|strivi|panic|gard|barier|bu[lș]uc/i;
-const CONFLICT = /b[ăa]t[ăa]i|bătaie|conflict|agresi|atac|scandal|lovit|cu[țt]it|arm[ăa]/i;
+const CONFLICT = /b[ăa]t[ăa]i|b[ăa]tut|conflict|agresi|atac|scandal|lovit|cu[țt]it|arm[ăa]/i;
 
 // Ce departamente răspund. Nu trimitem toate echipele la orice incident: doar ce cere tipul incidentului.
 export function requiredDepartments(incident: Incident): { primary: DepartmentId; support: DepartmentId[] } {
@@ -61,6 +63,50 @@ export function requiredDepartments(incident: Incident): { primary: DepartmentId
   }
   support.delete(primary);
   return { primary, support: [...support] };
+}
+
+const RANK: Record<Severity, number> = { critica: 0, ridicata: 1, medie: 2, scazuta: 3 };
+
+// Nicio echipă liberă: o luăm pe cea ținută de cele mai puțin grave sarcini, dacă toate sunt sub incidentul nou.
+// O intervenție deja începută se întrerupe doar pentru un incident critic.
+function pickBusy(
+  candidates: StaffCandidate[],
+  department: DepartmentId,
+  incident: Incident,
+  severity: Severity,
+  incidents: Incident[],
+  exclude: Set<string>,
+): DispatchPick | null {
+  const options = candidates
+    .filter((member) => member.department_id === department && member.status !== "ACTIV" && !exclude.has(member.id))
+    .map((member) => {
+      const tasks = incidents.filter(
+        (other) => other.id !== incident.id && other.teamId === member.id && (other.status === "aprobat" || other.status === "in_lucru"),
+      );
+      return {
+        member,
+        tasks,
+        started: tasks.some((task) => task.status === "in_lucru"),
+        worst: Math.min(...tasks.map((task) => (task.triage ? RANK[task.triage.severity] : 0))),
+      };
+    })
+    .filter(({ tasks, started, worst }) => tasks.length > 0 && worst > RANK[severity] && (!started || severity === "critica"))
+    .sort((a, b) => b.worst - a.worst || Number(a.started) - Number(b.started) || a.member.distance_meters - b.member.distance_meters);
+  const best = options[0];
+  if (!best) return null;
+  const leaves = best.tasks.map((task) => `${task.triage?.type ?? "Incident"} (${zoneName(task.zoneId)})`);
+  return {
+    teamId: best.member.id,
+    name: best.member.name,
+    departmentId: department,
+    distanceMeters: best.member.distance_meters,
+    reasons: [
+      "Nicio echipă liberă în departament: a fost luată de la ceva mai puțin grav",
+      `Lasă deocamdată: ${leaves.join(", ")}`,
+      `~${best.member.distance_meters} m de la postul ei`,
+    ],
+    leaves,
+  };
 }
 
 function pickBest(
@@ -90,7 +136,7 @@ function pickBest(
     "Status ACTIV: nu are altă sarcină aprobată sau în lucru",
   ];
   if (!safe.includes(chosen)) reasons.push("Atenție: lasă o zonă critică fără personal (acceptat doar pentru incident critic)");
-  return { teamId: chosen.id, name: chosen.name, departmentId: department, distanceMeters: chosen.distance_meters, reasons };
+  return { teamId: chosen.id, name: chosen.name, departmentId: department, distanceMeters: chosen.distance_meters, reasons, leaves: [] };
 }
 
 interface PlanEvent {
@@ -135,19 +181,26 @@ export function planDispatch(
   const analysis = readAnalysis(incident.triage);
   const { primary: primaryDepartment, support: supportDepartments } = requiredDepartments(incident);
 
+  // Luată de la altă sarcină: doar echipe care nu au refuzat, nu sunt rezervate și nu sunt deja sprijin în altă parte.
+  const notBorrowable = new Set([...declinedIds, ...reserved, ...committedElsewhere(incident, incidents, events)]);
+  const available = staff.filter((member) => !notBorrowable.has(member.id));
   const taken = new Set<string>();
   const missing: DepartmentId[] = [];
   // Zonele critice se recalculează după fiecare alegere: o echipă plecată nu mai acoperă poarta.
   const remaining = () => staff.map((member) => (taken.has(member.id) ? { ...member, status: "NU POT" as const } : member));
 
-  const primary = pickBest(staff, primaryDepartment, zoneStaffing(remaining()), severity, taken, analysis?.primary_staff?.id ?? null, incident.zoneId);
+  const primary =
+    pickBest(staff, primaryDepartment, zoneStaffing(remaining()), severity, taken, analysis?.primary_staff?.id ?? null, incident.zoneId) ??
+    pickBusy(available, primaryDepartment, incident, severity, incidents, taken);
   if (primary) taken.add(primary.teamId);
   else missing.push(primaryDepartment);
 
   const support: DispatchPick[] = [];
   for (const department of supportDepartments) {
     const aiSupport = analysis?.ping_staff_ids.find((id) => staff.find((member) => member.id === id)?.department_id === department) ?? null;
-    const pick = pickBest(staff, department, zoneStaffing(remaining()), severity, taken, aiSupport, incident.zoneId);
+    const pick =
+      pickBest(staff, department, zoneStaffing(remaining()), severity, taken, aiSupport, incident.zoneId) ??
+      pickBusy(available, department, incident, severity, incidents, taken);
     if (pick) {
       taken.add(pick.teamId);
       support.push({ ...pick, reasons: [`Sprijin ${departmentName(department).toLowerCase()} cerut de tipul incidentului`, ...pick.reasons] });

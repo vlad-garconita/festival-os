@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
+import { autoDispatchEvent } from "@/lib/dispatch/plan";
 import { claimedBy, hasArrived, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
@@ -43,6 +44,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
   const accent = severity ? SEVERITY_COLOR[severity] : undefined;
   const myAnswer = team ? lastAnswer(events, task.id, team.id) : null;
   const arrived = team ? hasArrived(events, task.id, team.id) : false;
+  const auto = autoDispatchEvent(events, task.id) !== undefined;
   const helpers = claimedBy(events, task.id).filter((id) => id !== task.teamId);
   const approvedAt = [...task.history].reverse().find((entry) => entry.status === "aprobat")?.at;
 
@@ -141,7 +143,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
               <dd className="font-semibold">{teamName(task.teamId)}</dd>
             </div>
             <div>
-              <dt className="text-muted">Aprobat</dt>
+              <dt className="text-muted">{auto ? "Trimis automat" : "Aprobat"}</dt>
               <dd className="font-semibold">{approvedAt ? `${formatTime(approvedAt)} · ${since(approvedAt)}` : "—"}</dd>
             </div>
             <div>
@@ -156,7 +158,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
 
           {task.triage && task.triage.actions.length > 0 && (
             <div className="mt-3 rounded-2xl border border-white/5 bg-black/20 p-3">
-              <p className="eyebrow text-[10px]!">{task.triage.source === "manual" ? "Stabilit de manager" : "Recomandat de AI · aprobat de manager"}</p>
+              <p className="eyebrow text-[10px]!">{task.triage.source === "manual" ? "Stabilit de manager" : auto ? "Recomandat de AI · trimis automat" : "Recomandat de AI · aprobat de manager"}</p>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
                 {task.triage.actions.map((action) => (
                   <li key={action} className="flex gap-2">

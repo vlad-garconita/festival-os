@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useIncidents } from "@/lib/incident-store";
 import { HISTORY_LABEL, zoneName } from "@/lib/labels";
 import { TEAMS } from "@/lib/mock-data";
-import { deliveredTo, useOpsEvents } from "./events";
+import type { DepartmentId, Incident } from "@/lib/types";
+import { deliveredTo, useOpsEvents, type OpsEvent } from "./events";
 import { createLocalValue } from "./local-value";
 import { useFieldSession } from "./session";
 import { useFieldSync } from "./sync";
@@ -51,6 +52,13 @@ export function useNotificationPrefs() {
   return { prefs, setPrefs: (next: NotificationPrefs) => prefsValue.write(next) };
 }
 
+// Managerul e anunțat și când incidentul e al altui departament, dar pleacă o echipă de-a lui ca sprijin.
+export function concernsDepartment(event: OpsEvent, incident: Incident | undefined, departmentId: DepartmentId) {
+  if (incident?.triage?.departmentId === departmentId) return true;
+  const support = (event.payload.support as { team_id: string }[] | undefined) ?? [];
+  return support.some((pick) => TEAMS.find((team) => team.id === pick.team_id)?.departmentId === departmentId);
+}
+
 export function useNotifications() {
   const { incidents } = useIncidents();
   const { events } = useOpsEvents();
@@ -78,7 +86,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: event.payload.alert_intensity === "MAX_EMERGENCY_OVERRIDE" || event.payload.severity === "HIGH" || event.payload.severity === "CRITICAL",
-          href: "/field/tasks",
+          href: `/field/incident/${event.incident_id}`,
         });
       }
       if (event.kind === "message" && (event.team_id === team?.id || event.team_id === null)) {
@@ -90,10 +98,10 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: event.payload.urgent === true,
-          href: "/field/tasks",
+          href: `/field/incident/${event.incident_id}`,
         });
       }
-      if (isManager && inDepartment(incident) && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
+      if (isManager && concernsDepartment(event, incident, session.departmentId) && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
         list.push({
           id: `auto-${event.id}`,
           kind: "manager_queue",
@@ -102,7 +110,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: true,
-          href: "/field/manager",
+          href: `/field/incident/${event.incident_id}`,
         });
       }
       if (isManager && inDepartment(incident) && event.kind === "response" && (event.payload.answer === "NU_POT" || event.payload.answer === "OCUPAT" || event.payload.answer === "INTARIRI")) {
@@ -115,7 +123,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: true,
-          href: "/field/manager",
+          href: `/field/incident/${event.incident_id}`,
         });
       }
     }
@@ -132,7 +140,7 @@ export function useNotifications() {
             at: entry.at,
             incidentId: incident.id,
             urgent: false,
-            href: "/field/reports",
+            href: `/field/incident/${incident.id}`,
           });
         }
       }
@@ -141,12 +149,12 @@ export function useNotifications() {
           list.push({
             id: `task-${incident.id}-${entry.status}`,
             kind: "task_update",
-            title: entry.status === "aprobat" ? "Sarcină aprobată de manager" : "Sarcină închisă",
+            title: entry.status === "aprobat" ? (entry.actor.startsWith("Sistem") ? "Sarcină trimisă automat" : "Sarcină aprobată de manager") : "Sarcină închisă",
             body: `${incident.triage?.type ?? "Incident"} · ${where}`,
             at: entry.at,
             incidentId: incident.id,
             urgent: entry.status === "aprobat" && incident.triage?.severity === "critica",
-            href: "/field/tasks",
+            href: `/field/incident/${incident.id}`,
           });
         }
       }
@@ -159,7 +167,7 @@ export function useNotifications() {
           at: incident.history.at(-1)?.at ?? incident.history[0].at,
           incidentId: incident.id,
           urgent: true,
-          href: "/field/map",
+          href: `/field/incident/${incident.id}`,
         });
       }
       if (isManager && inDepartment(incident) && incident.status === "analizat") {
@@ -171,7 +179,7 @@ export function useNotifications() {
           at: incident.history.at(-1)?.at ?? incident.history[0].at,
           incidentId: incident.id,
           urgent: incident.triage?.severity === "critica",
-          href: "/field/manager",
+          href: `/field/incident/${incident.id}`,
         });
       }
     }

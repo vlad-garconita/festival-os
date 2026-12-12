@@ -27,7 +27,7 @@ const TEAM_NAMES = new Set(TEAMS.map((team) => team.name));
 // (ex. „Director operațional”, numele managerului din Field App). Aprobarea și analiza
 // făcută de un om țin mereu de nivelul de decizie, oricum s-ar numi cel care a decis.
 function actorKind({ actor, status }: HistoryEntry): ActorKind {
-  if (actor === "AI" || actor.startsWith("AI ·")) return "ai";
+  if (actor === "AI" || actor.startsWith("AI ·") || actor.startsWith("Sistem ·")) return "ai";
   if (actor === "Manager" || status === "aprobat" || status === "analizat") return "manager";
   if (TEAM_NAMES.has(actor)) return "echipa";
   return "teren";
