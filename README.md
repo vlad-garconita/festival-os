@@ -8,7 +8,7 @@ Construită la **HACKSTAGE 2026** (București, 12–13 decembrie) · provocarea 
 FESTIVAL OS conectează organizatorii, managerii și personalul din teren într-un singur sistem.
 
 - **Incidente cu AI**: angajații raportează o problemă, AI-ul o analizează, alege departamentul și propune acțiuni.
-- **Coordonare echipe**: managerul aprobă, echipa primește sarcina, progresul se vede în timp real.
+- **Coordonare echipe**: managerul aprobă (la cele ridicate și critice, echipa pleacă automat), echipa primește sarcina, progresul se vede în timp real.
 - **Hartă live**: scene, echipe și incidente pe o hartă interactivă a festivalului.
 - **Centru de comandă**: managerii văd situația operațională în timp real.
 - **Offline-first**: personalul raportează fără internet; datele se sincronizează când revine conexiunea.
@@ -57,7 +57,7 @@ Reguli:
 
 - Harta 3D păstrează proprietățile `FestivalMapProps`. Versiunea 2D rămâne ca rezervă.
 - Auriul se folosește doar pentru ce așteaptă decizia managerului.
-- AI-ul recomandă, managerul aprobă. Datele sunt simulate.
+- AI-ul recomandă, managerul aprobă. Excepție: la severitate ridicată sau critică, aplicația trimite imediat cea mai apropiată echipă eligibilă, iar managerul e anunțat ([detalii](docs/EMERGENCY_DISPATCH.md)). Datele sunt simulate.
 
 ## Cum folosești datele
 

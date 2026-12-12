@@ -82,7 +82,7 @@ export function IncidentManager() {
         <header className="flex flex-wrap items-end justify-between gap-4 px-1">
           <div>
             <h1 className="font-sign text-4xl font-bold tracking-wide text-fg">Incidente după prioritate</h1>
-            <p className="mt-2 text-fg-muted">AI-ul recomandă, managerul aprobă din centrul de comandă.</p>
+            <p className="mt-2 text-fg-muted">AI-ul recomandă, managerul aprobă. La cele grave și critice, echipa pleacă imediat.</p>
           </div>
           <dl className="flex gap-2 text-sm">
             <Stat label="Deschise" value={open.length} />

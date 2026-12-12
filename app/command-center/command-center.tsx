@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useBackupTriage } from "@/lib/ai/backup-triage";
+import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
 import { useIncidents } from "@/lib/incident-store";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
@@ -37,6 +38,8 @@ const MAP_TONES =
 export function CommandCenter() {
   const { incidents, loading, live, online } = useIncidents();
   useBackupTriage();
+  // Dispecerat automat (ridicat / critic) dacă niciun telefon nu l-a pornit în 5 s.
+  useAutoDispatch({ graceMs: 5000 });
 
   if (loading) {
     return (

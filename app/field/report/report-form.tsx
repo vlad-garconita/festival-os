@@ -126,7 +126,7 @@ export function ReportForm() {
           <h1 className="mt-6 font-sign text-4xl font-extrabold">{result.delivered ? "Raport trimis" : result.local ? "Salvat local (demo)" : "Salvat pe telefon"}</h1>
           <p className="mt-3 leading-relaxed text-muted">
             {result.delivered
-              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează și propune ce e de făcut; managerul decide.`
+              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează acum. Dacă e grav, trimite imediat o echipă; altfel decide managerul.`
               : result.local
                 ? "Aplicația rulează fără server (Supabase neconfigurat): raportul există doar în acest browser."
                 : `Nu ai conexiune, așa că raportul${hadPhoto ? " și poza" : ""} au rămas pe telefon. Pleacă automat când revine netul. Până atunci, centrul de comandă nu le vede.`}
@@ -275,7 +275,7 @@ export function ReportForm() {
           <MagneticButton type="submit" variant="primary" size="lg" block disabled={submitting} className="neon-ring">
             {submitting ? "Se trimite…" : online ? "Trimite raportul" : "Salvează pe telefon"}
           </MagneticButton>
-          <p className="text-center text-xs leading-relaxed text-muted">AI-ul doar recomandă. Decizia o ia managerul.</p>
+          <p className="text-center text-xs leading-relaxed text-muted">Dacă e grav, cea mai apropiată echipă pleacă imediat. În rest, decide managerul.</p>
         </div>
       </form>
     </main>

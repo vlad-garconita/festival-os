@@ -77,7 +77,7 @@ export function useNotifications() {
           body: String(event.payload.message ?? where),
           at: event.created_at,
           incidentId: event.incident_id,
-          urgent: event.payload.alert_intensity === "MAX_EMERGENCY_OVERRIDE",
+          urgent: event.payload.alert_intensity === "MAX_EMERGENCY_OVERRIDE" || event.payload.severity === "HIGH" || event.payload.severity === "CRITICAL",
           href: "/field/tasks",
         });
       }
@@ -91,6 +91,18 @@ export function useNotifications() {
           incidentId: event.incident_id,
           urgent: event.payload.urgent === true,
           href: "/field/tasks",
+        });
+      }
+      if (isManager && inDepartment(incident) && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
+        list.push({
+          id: `auto-${event.id}`,
+          kind: "manager_queue",
+          title: `Dispecerat automat · ${TEAMS.find((item) => item.id === event.team_id)?.name ?? event.team_id}`,
+          body: `${incident?.triage?.type ?? "Incident"} · ${where}. Trimis fără aprobare; poți interveni.`,
+          at: event.created_at,
+          incidentId: event.incident_id,
+          urgent: true,
+          href: "/field/manager",
         });
       }
       if (isManager && inDepartment(incident) && event.kind === "response" && (event.payload.answer === "NU_POT" || event.payload.answer === "OCUPAT" || event.payload.answer === "INTARIRI")) {
@@ -129,7 +141,7 @@ export function useNotifications() {
           list.push({
             id: `task-${incident.id}-${entry.status}`,
             kind: "task_update",
-            title: entry.status === "aprobat" ? "Sarcină aprobată de manager" : "Sarcină închisă",
+            title: entry.status === "aprobat" ? (entry.actor.startsWith("Sistem") ? "Sarcină trimisă automat" : "Sarcină aprobată de manager") : "Sarcină închisă",
             body: `${incident.triage?.type ?? "Incident"} · ${where}`,
             at: entry.at,
             incidentId: incident.id,
@@ -180,11 +192,10 @@ export function useNotifications() {
 }
 
 // Confirmarea livrării: când telefonul echipei primește un ping, scrie „ack” în jurnal.
-// Doar așa managerul vede „livrat”. Vibrează pentru notificările noi (dacă utilizatorul permite).
+// Doar așa managerul vede „livrat”.
 export function useDeliveryAcks() {
   const { events, add } = useOpsEvents();
   const { team, session } = useFieldSession();
-  const { prefs } = useNotificationPrefs();
   const acked = useRef(new Set<string>());
 
   useEffect(() => {
@@ -203,9 +214,6 @@ export function useDeliveryAcks() {
         payload: { ping_id: ping.id },
       });
     }
-    if (prefs.vibrate && "vibrate" in navigator) {
-      const critical = fresh.some((ping) => ping.payload.alert_intensity === "MAX_EMERGENCY_OVERRIDE");
-      navigator.vibrate(critical ? [200, 80, 200, 80, 400] : [60, 40, 60]);
-    }
-  }, [add, events, prefs.vibrate, session?.name, team]);
+    // Sunetul și vibrația pe nivel de gravitate le face alerta de urgență (emergency-alert.tsx).
+  }, [add, events, session?.name, team]);
 }

@@ -8,6 +8,7 @@ import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 import { departmentName, zoneName } from "@/lib/labels";
+import { AlertSetup } from "../_components/alert-setup";
 import { GlassCard } from "../_components/ui/glass-card";
 import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
 import { StatusIndicator } from "../_components/ui/status-indicator";
@@ -75,11 +76,13 @@ export default function FieldProfilePage() {
         />
         <Toggle
           label="Vibrație la notificări noi"
-          hint="Tipar lung pentru urgențe (unde telefonul permite; iPhone nu suportă vibrația din browser)."
+          hint="Pentru notificările obișnuite. Alertele ridicate și critice vibrează oricum (unde telefonul permite)."
           checked={prefs.vibrate}
           onChange={(value) => setPrefs({ ...prefs, vibrate: value })}
         />
       </GlassCard>
+
+      <AlertSetup />
 
       <GlassCard depth="card" className="p-5">
         <div className="flex items-center justify-between">

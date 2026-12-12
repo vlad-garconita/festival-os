@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { autoDispatchEvent, dispatchStage, STAGE_LABEL } from "@/lib/dispatch/plan";
 import { rankTeams } from "@/app/command-center/metrics";
 import { useNow } from "@/app/command-center/use-now";
 import type { AIIncidentAnalysis } from "@/lib/ai/schema";
@@ -42,6 +44,15 @@ export default function ManagerPage() {
   const inScope = (incident: Incident) => !incident.triage || incident.triage.departmentId === session?.departmentId;
   const toAnalyze = incidents.filter((incident) => incident.status === "raportat" && inScope(incident));
   const toApprove = incidents.filter((incident) => incident.status === "analizat" && inScope(incident));
+  const autoDispatched = incidents.filter(
+    (incident) => (incident.status === "aprobat" || incident.status === "in_lucru") && inScope(incident) && autoDispatchEvent(events, incident.id),
+  );
+  const noCrew = incidents.filter(
+    (incident) =>
+      incident.status === "analizat" &&
+      inScope(incident) &&
+      events.some((event) => event.incident_id === incident.id && event.payload.decision === "AUTO_DISPATCH_FAILED"),
+  );
   const toEscalate = incidents.filter(
     (incident) =>
       (incident.status === "aprobat" || incident.status === "in_lucru") &&
@@ -54,7 +65,7 @@ export default function ManagerPage() {
       <div>
         <p className="eyebrow">{title}</p>
         <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">AI Incident Manager</h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted">AI-ul recomandă. Tu aprobi, modifici sau respingi. Nimic nu pleacă la echipe fără decizia ta.</p>
+        <p className="mt-2 text-sm leading-relaxed text-muted">Incidentele ridicate și critice pleacă automat la cea mai apropiată echipă potrivită: tu ești anunțat și poți interveni oricând. Cele medii și scăzute așteaptă decizia ta.</p>
       </div>
 
       {mode === "local" && (
@@ -77,6 +88,20 @@ export default function ManagerPage() {
             onModify={() => setDrawer({ kind: "modify", incident })}
             onReject={() => setDrawer({ kind: "reject", incident })}
           />
+        ))}
+      </Section>
+
+      <Section title="Dispecerat automat" count={autoDispatched.length + noCrew.length} empty="Niciun incident ridicat sau critic în lucru.">
+        {noCrew.map((incident) => (
+          <GlassCard key={incident.id} depth="card" glow="var(--color-critical)" className="space-y-2 p-4">
+            <IncidentHeader incident={incident} />
+            <p role="alert" className="text-sm font-semibold text-[var(--color-critical)]">
+              Nicio echipă eligibilă găsită automat. Alege manual o echipă la „De aprobat” sau cere sprijin din alt departament. Directorul a fost alertat.
+            </p>
+          </GlassCard>
+        ))}
+        {autoDispatched.map((incident) => (
+          <AutoDispatchCard key={incident.id} incident={incident} onWave={() => setDrawer({ kind: "wave", incident })} />
         ))}
       </Section>
 
@@ -221,6 +246,63 @@ function ApprovalCard({ incident, onModify, onReject }: { incident: Incident; on
         </MagneticButton>
         <MagneticButton variant="danger" block onClick={onReject} disabled={busy}>
           Respinge
+        </MagneticButton>
+      </div>
+    </GlassCard>
+  );
+}
+
+function AutoDispatchCard({ incident, onWave }: { incident: Incident; onWave: () => void }) {
+  const { events } = useOpsEvents();
+  const auto = autoDispatchEvent(events, incident.id);
+  const stage = dispatchStage(incident, events);
+  const reasons = (auto?.payload.reasons as string[] | undefined) ?? [];
+  const support = (auto?.payload.support as { team_id: string }[] | undefined) ?? [];
+  const pings = eventsFor(events, incident.id).filter((event) => event.kind === "ping");
+  const severity = incident.triage?.severity;
+
+  return (
+    <GlassCard depth="card" glow={severity === "critica" ? "var(--color-critical)" : "var(--color-high)"} className="space-y-3 p-4">
+      <IncidentHeader incident={incident} />
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        {severity && <span className="rounded-full border border-white/15 px-2.5 py-1">{SEVERITY_LABEL[severity]}</span>}
+        <StatusIndicator color="var(--cyan)" live={incident.status !== "rezolvat"} label={STAGE_LABEL[stage]} />
+        {auto && <span className="text-muted">trimis la {formatTime(auto.created_at)}, fără aprobare</span>}
+      </div>
+      <div className="rounded-2xl border border-white/5 bg-black/20 p-3 text-sm">
+        <p>
+          Echipa principală: <strong>{teamName(incident.teamId)}</strong>
+        </p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted">
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+        {support.length > 0 && (
+          <p className="mt-2">
+            Sprijin: <strong>{support.map((item) => teamName(item.team_id)).join(", ")}</strong>
+          </p>
+        )}
+      </div>
+      {pings.length > 0 && (
+        <ul className="space-y-1 text-xs">
+          {pings.map((ping) => (
+            <li key={ping.id} className="flex justify-between gap-2">
+              <span>{teamName(ping.team_id)}</span>
+              <StatusIndicator
+                color={deliveredTo(events, ping.id) ? "var(--color-done)" : "var(--color-high)"}
+                label={deliveredTo(events, ping.id) ? "alertă livrată" : "trimisă, neconfirmată"}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Link href={`/field/call/${incident.id}`} className="mbtn mbtn--primary mbtn--block">
+          Intră în apel
+        </Link>
+        <MagneticButton variant="secondary" block onClick={onWave}>
+          Trimite întăriri
         </MagneticButton>
       </div>
     </GlassCard>

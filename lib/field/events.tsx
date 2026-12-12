@@ -11,7 +11,8 @@ import { supabase } from "@/lib/supabase";
 // aceluiași browser, nu între telefon și laptop. Interfața spune clar în ce mod e.
 
 export type OpsEventKind = "ai_analysis" | "manager_decision" | "ping" | "ack" | "response" | "claim" | "message";
-export type StaffAnswer = "POT" | "NU_POT" | "OCUPAT" | "INTARIRI";
+// SOSIT = echipa a ajuns la incident (pasul CREW_ARRIVED din dispecerat).
+export type StaffAnswer = "POT" | "NU_POT" | "OCUPAT" | "INTARIRI" | "SOSIT";
 
 export interface OpsEvent {
   id: string;

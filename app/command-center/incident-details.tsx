@@ -1,5 +1,6 @@
 "use client";
 
+import { IncidentCallPanel } from "@/components/call/incident-call-panel";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
@@ -195,6 +196,8 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
         </p>
       )}
 
+      <IncidentCallPanel incident={incident} />
+
       {incident.status === "analizat" && triage ? (
         <form
           className={`${surfaceClass("card", "accent")} space-y-3 p-4`}
@@ -254,7 +257,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
           <Button type="submit" variant="decision" size="lg" block disabled={!teamId} loading={pending}>
             {pending ? "Se trimite…" : "Aprobă și trimite echipa"}
           </Button>
-          <p className="text-xs text-fg-subtle">Recomandarea nu se aplică singură: echipa pleacă doar după aprobarea ta.</p>
+          <p className="text-xs text-fg-subtle">Echipa pleacă după aprobarea ta. Doar incidentele noi, ridicate sau critice, pleacă automat.</p>
           {failed && (
             <p role="alert" className="text-sm text-high">
               Aprobarea nu s-a salvat. Încearcă din nou.
