@@ -41,7 +41,7 @@ interface PresencePayload extends CallIdentity {
 interface Signal {
   from: string;
   to: string;
-  kind: "offer" | "answer" | "ice";
+  kind: "offer" | "answer" | "ice" | "bye";
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
 }
@@ -181,6 +181,7 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
   const onSignal = useCallback(
     async (signal: Signal) => {
       if (signal.to !== myId || !joined.current) return;
+      if (signal.kind === "bye") return closePeer(signal.from);
       const peer = createPeer(signal.from);
       const { pc } = peer;
       try {
@@ -201,7 +202,7 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
         // o negociere ratată se reface la următoarea sincronizare a prezenței
       }
     },
-    [createPeer, myId, send],
+    [closePeer, createPeer, myId, send],
   );
 
   const track = useCallback(async () => {
@@ -276,7 +277,11 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
 
   const leave = useCallback(async () => {
     joined.current = false;
-    for (const id of [...peers.current.keys()]) closePeer(id);
+    // Fără anunț, cine reintră imediat rămâne legat de conexiunea veche la ceilalți și nu se mai aude.
+    for (const id of [...peers.current.keys()]) {
+      send({ to: id, kind: "bye" });
+      closePeer(id);
+    }
     localStream.current?.getTracks().forEach((item) => item.stop());
     localStream.current = null;
     meter.current?.analysers.clear();
@@ -284,7 +289,7 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
     setStatus("idle");
     setListening(false);
     setSpeaking(null);
-  }, [closePeer]);
+  }, [closePeer, send]);
 
   const connect = useCallback(async () => {
     setStatus("connecting");
