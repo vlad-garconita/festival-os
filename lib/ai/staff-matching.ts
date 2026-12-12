@@ -17,7 +17,7 @@ const ROLE_BY_DEPARTMENT: Record<DepartmentId, StaffRole> = {
 
 // Zonele care nu au voie să rămână fără personal (porți, acces, punct medical).
 const CRITICAL_ZONE_KINDS = new Set(["intrare"]);
-const CRITICAL_ZONE_IDS = new Set(["medical"]);
+const CRITICAL_ZONE_IDS = new Set(["medical", "medical-plaja"]);
 const WALKING_SPEED_MPS = 1.2; // viteză de mers prin mulțime, folosită doar pentru o estimare
 
 export interface MatchingConfig {
@@ -43,7 +43,7 @@ export function estimatedArrivalSeconds(distanceMeters: number) {
 function alertModeForZone(zoneId: string): AlertMode {
   const zone = zoneById(zoneId);
   if (zone?.kind === "scena") return "HIGH_NOISE_STAGE";
-  if (zone?.id === "medical") return "DISCREET_VIBE";
+  if (zone && CRITICAL_ZONE_IDS.has(zone.id)) return "DISCREET_VIBE";
   return "NORMAL";
 }
 

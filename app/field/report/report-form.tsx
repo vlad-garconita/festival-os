@@ -139,7 +139,7 @@ export function ReportForm() {
             label="Titlu"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="ex. Coadă blocată la Poarta A"
+            placeholder="ex. Coadă blocată la Intrarea Principală"
             maxLength={80}
             enterKeyHint="next"
             error={titleError}
