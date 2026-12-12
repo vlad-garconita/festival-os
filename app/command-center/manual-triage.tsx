@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
+import { surfaceClass } from "@/components/ui/surface";
 import { DEPARTMENTS } from "@/lib/mock-data";
 import { SEVERITY_LABEL } from "@/lib/labels";
 import type { DepartmentId, Incident, Severity, Triage } from "@/lib/types";
@@ -31,8 +33,8 @@ export function ManualTriage({ incident }: { incident: Incident }) {
   if (!open) {
     return (
       <div className="space-y-2">
-        <p className="text-sm text-muted">AI-ul analizează raportarea. Dacă durează, o poți analiza tu.</p>
-        <Button variant="action" onClick={() => setOpen(true)} aria-expanded={false}>
+        <p className="text-sm text-fg-muted">AI-ul analizează raportarea. Dacă durează, o poți analiza tu.</p>
+        <Button variant="primary" block onClick={() => setOpen(true)} aria-expanded={false}>
           Analizează manual
         </Button>
       </div>
@@ -77,39 +79,39 @@ function ManualTriageForm({ incident, onCancel }: { incident: Incident; onCancel
   }
 
   return (
-    <form onSubmit={submit} aria-labelledby="manual-triage-title" className="space-y-4 rounded border border-line bg-raised/40 p-4">
+    <form
+      onSubmit={submit}
+      aria-labelledby="manual-triage-title"
+      className={`${surfaceClass("card", "accent")} space-y-4 p-4`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 id="manual-triage-title" className="font-semibold">
+          <h3 id="manual-triage-title" className="font-semibold text-fg">
             Analiză manuală
           </h3>
-          <p className="mt-0.5 text-xs text-muted">Înlocuiește analiza AI. Echipa o aprobi la pasul următor.</p>
+          <p className="mt-0.5 text-xs text-fg-subtle">Înlocuiește analiza AI. Echipa o aprobi la pasul următor.</p>
         </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={pending}
-          aria-expanded
-          className="shrink-0 text-sm font-semibold text-muted hover:text-ink"
-        >
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={pending} aria-expanded className="shrink-0">
           Renunță
-        </button>
+        </Button>
       </div>
 
-      <label className="block text-sm">
-        <span className="text-muted">Tipul incidentului</span>
-        <input
-          value={type}
-          onChange={(event) => setType(event.target.value)}
-          maxLength={MAX_TYPE}
-          required
-          placeholder="ex. Aglomerație"
-          className="mt-1 w-full rounded border border-line bg-raised px-3 py-2.5 text-base text-ink"
-        />
-      </label>
+      <Input
+        label="Tipul incidentului"
+        value={type}
+        onChange={(event) => setType(event.target.value)}
+        maxLength={MAX_TYPE}
+        required
+        placeholder="ex. Aglomerație"
+      />
 
       <div className="grid grid-cols-2 gap-3">
-        <SelectField label="Severitate" value={severity} onChange={(value) => setSeverity(value as Severity)}>
+        <SelectField
+          label="Severitate"
+          value={severity}
+          onChange={(value) => setSeverity(value as Severity)}
+          appearance="glass"
+        >
           {SEVERITIES.map((item) => (
             <option key={item} value={item}>
               {SEVERITY_LABEL[item]}
@@ -120,6 +122,7 @@ function ManualTriageForm({ incident, onCancel }: { incident: Incident; onCancel
           label="Departament"
           value={departmentId}
           onChange={(value) => setDepartmentId(value as DepartmentId)}
+          appearance="glass"
         >
           <option value="" disabled>
             Alege
@@ -132,37 +135,31 @@ function ManualTriageForm({ incident, onCancel }: { incident: Incident; onCancel
         </SelectField>
       </div>
 
-      <label className="block text-sm">
-        <span className="text-muted">Rezumat</span>
-        <textarea
-          value={summary}
-          onChange={(event) => setSummary(event.target.value)}
-          maxLength={MAX_SUMMARY}
-          required
-          rows={3}
-          className="mt-1 w-full rounded border border-line bg-raised px-3 py-2.5 text-base leading-relaxed text-ink"
-        />
-      </label>
+      <Textarea
+        label="Rezumat"
+        value={summary}
+        onChange={(event) => setSummary(event.target.value)}
+        maxLength={MAX_SUMMARY}
+        required
+        rows={3}
+      />
 
-      <label className="block text-sm">
-        <span className="text-muted">Acțiuni, câte una pe rând (maximum {MAX_ACTIONS})</span>
-        <textarea
-          value={actionsText}
-          onChange={(event) => setActionsText(event.target.value)}
-          required
-          rows={3}
-          placeholder={"ex. Trimiteți o echipă la fața locului\nSemnalizați zona"}
-          aria-invalid={tooManyActions}
-          className="mt-1 w-full rounded border border-line bg-raised px-3 py-2.5 text-base leading-relaxed text-ink"
-        />
-      </label>
+      <Textarea
+        label={`Acțiuni, câte una pe rând (maximum ${MAX_ACTIONS})`}
+        value={actionsText}
+        onChange={(event) => setActionsText(event.target.value)}
+        required
+        rows={3}
+        placeholder={"ex. Trimiteți o echipă la fața locului\nSemnalizați zona"}
+        aria-invalid={tooManyActions}
+      />
       {tooManyActions && (
         <p role="alert" className="text-sm text-high">
           Ai {actions.length} acțiuni. Păstrează cel mult {MAX_ACTIONS}.
         </p>
       )}
 
-      <Button type="submit" variant="action" disabled={!complete || pending} aria-busy={pending}>
+      <Button type="submit" variant="primary" block disabled={!complete} loading={pending}>
         {pending ? "Se salvează…" : "Salvează analiza"}
       </Button>
       {failed && (

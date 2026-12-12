@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Design system nou (tokenuri cu nume noi + clase ds-*): nu schimbă paginile existente. */
+@import "./styles/tokens.css";
+@import "./styles/surfaces.css";
 
 @theme {
   --color-night: #0e1320;

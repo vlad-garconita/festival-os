@@ -1,0 +1,60 @@
+/* ============================================================
+   FESTIVAL OS · Design system: tokenuri semantice
+   Nume după rol, nu după culoare. Tokenurile vechi din globals.css
+   (night, surface, gold…) rămân neschimbate pentru paginile existente.
+   ============================================================ */
+
+@theme {
+  /* Fundal și suprafețe (Glass View) */
+  --color-bg: #05070d;
+  --color-bg-deep: #03040a;
+  --color-glass: rgb(14 24 46 / 0.4);
+  --color-glass-strong: rgb(18 30 56 / 0.72);
+  --color-hairline: rgb(160 200 255 / 0.13);
+  --color-hairline-strong: rgb(170 210 255 / 0.24);
+  --color-fg: #eef5ff;
+  --color-fg-muted: #9aa9c4;
+  --color-fg-subtle: #6f7d99;
+
+  /* Accente: cyan pentru interacțiune și „live”, auriu doar pentru decizii */
+  --color-accent: #3ee0ff;
+  --color-accent-strong: #8cefff;
+  --color-accent-ink: #021219;
+  --color-decision: #e8bf6a;
+  --color-decision-strong: #f6d692;
+  --color-decision-ink: #1c1303;
+
+  /* Raze */
+  --radius-panel: 1.125rem;
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+
+  /* Mișcare: doar transform și opacity */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+
+  /* Umbre de adâncime */
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 24px 48px -28px rgb(0 0 0 / 0.9);
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 30px 60px -24px rgb(0 0 0 / 0.95);
+}
+
+/* Variabile care nu generează clase: blur și densitate */
+:root {
+  --ds-blur-1: 14px;
+  --ds-blur-2: 8px;
+  --ds-saturate: 150%;
+}
+
+/* Densitate: console = operațiuni pe desktop, compact; touch = teren, pe telefon */
+[data-density="console"] {
+  --ds-control-h: 2.5rem;
+  --ds-control-h-lg: 3rem;
+  --ds-gap: 0.75rem;
+}
+
+[data-density="touch"] {
+  --ds-control-h: 3rem;
+  --ds-control-h-lg: 3.5rem;
+  --ds-gap: 1rem;
+  --ds-blur-1: 18px;
+}

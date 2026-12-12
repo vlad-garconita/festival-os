@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { SelectField } from "@/components/ui/select-field";
+import { StatusDot } from "@/components/ui/status-dot";
+import { surfaceClass } from "@/components/ui/surface";
 import { TEAMS, ZONES } from "@/lib/mock-data";
 import {
   HISTORY_LABEL,
@@ -62,52 +64,66 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
   }
 
   return (
-    <div className="space-y-6 p-5">
+    <div className="space-y-5 p-5">
       <div>
-        <h2 className="font-sign text-3xl font-bold">{triage?.type ?? "Incident nou"}</h2>
-        <p className="mt-1 text-sm text-muted">
+        <h2 className="font-sign text-3xl font-bold tracking-wide text-fg">{triage?.type ?? "Incident nou"}</h2>
+        <p className="mt-1 text-sm text-fg-muted">
           {zoneName(incident.zoneId)}, raportat de {incident.reportedBy.toLowerCase()}
         </p>
-        <p className="mt-3 leading-relaxed">{incident.description}</p>
-        {incident.photoUrl && <IncidentPhoto url={incident.photoUrl} place={zoneName(incident.zoneId)} />}
+        <p className="mt-3 leading-relaxed text-fg">{incident.description}</p>
+        {incident.photoUrl && (
+          <div className="[&_img]:rounded-[var(--radius-card)] [&_img]:border [&_img]:border-hairline [&_img]:bg-white/[0.03]">
+            <IncidentPhoto url={incident.photoUrl} place={zoneName(incident.zoneId)} />
+          </div>
+        )}
       </div>
 
       {triage ? (
-        <div>
-          <h3 className="font-semibold">{triage.source === "manual" ? "Analiza managerului" : "Recomandarea AI"}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-muted">{triage.summary}</p>
+        <div className={`${surfaceClass("card")} p-4`}>
+          <h3 className="flex items-center gap-2 font-semibold text-fg">
+            <StatusDot tone={triage.source === "manual" ? "decision" : "accent"} />
+            {triage.source === "manual" ? "Analiza managerului" : "Recomandarea AI"}
+          </h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{triage.summary}</p>
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <dt className="text-muted">Severitate</dt>
+            <div className="rounded-[var(--radius-control)] border border-hairline bg-white/[0.03] px-3 py-2">
+              <dt className="text-xs text-fg-subtle">Severitate</dt>
               <dd className="font-semibold" style={{ color: SEVERITY_COLOR[triage.severity] }}>
                 {SEVERITY_LABEL[triage.severity]}
               </dd>
             </div>
-            <div>
-              <dt className="text-muted">Departament</dt>
-              <dd className="font-semibold">{departmentName(triage.departmentId)}</dd>
+            <div className="rounded-[var(--radius-control)] border border-hairline bg-white/[0.03] px-3 py-2">
+              <dt className="text-xs text-fg-subtle">Departament</dt>
+              <dd className="font-semibold text-fg">{departmentName(triage.departmentId)}</dd>
             </div>
           </dl>
-          <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed marker:text-muted">
+          <ul className="mt-4 space-y-1.5 text-sm leading-relaxed text-fg">
             {triage.actions.map((action) => (
-              <li key={action}>{action}</li>
+              <li key={action} className="flex gap-2.5">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--color-accent)]" />
+                <span>{action}</span>
+              </li>
             ))}
           </ul>
         </div>
       ) : incident.status === "raportat" ? (
         <ManualTriage incident={incident} />
       ) : (
-        <p className="text-sm text-muted">Analiza lipsește.</p>
+        <p className="text-sm text-fg-muted">Analiza lipsește.</p>
       )}
 
       {incident.status === "analizat" && triage ? (
         <form
-          className="space-y-3"
+          className={`${surfaceClass("card", "decision")} space-y-3 p-4`}
           onSubmit={(event) => {
             event.preventDefault();
             void handleApprove();
           }}
         >
+          <p className="flex items-center gap-2 text-sm font-semibold text-decision">
+            <StatusDot tone="decision" />
+            Decizia ta
+          </p>
           <TeamRecommendationNote
             recommendation={recommendation}
             candidates={inDepartment}
@@ -116,7 +132,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
             freeElsewhere={otherDepartments.filter((candidate) => !candidate.busy).length}
           />
 
-          <SelectField label="Echipa care intervine" value={teamId} onChange={setManualTeamId}>
+          <SelectField label="Echipa care intervine" value={teamId} onChange={setManualTeamId} appearance="glass">
             {!recommendation && (
               <option value="" disabled>
                 Alege echipa
@@ -143,7 +159,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
           </SelectField>
 
           {chosen && chosen.team.id !== recommendation?.teamId && (
-            <ul role="status" className="space-y-1 text-sm text-muted">
+            <ul role="status" className="space-y-1 text-sm text-fg-muted">
               {recommendation && <li>Ai ales altă echipă decât cea recomandată ({teamName(recommendation.teamId)}).</li>}
               {chosen.busy && <li className="text-high">Echipa aleasă are deja o intervenție în curs.</li>}
               {!chosen.inDepartment && (
@@ -152,10 +168,10 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
             </ul>
           )}
 
-          <Button type="submit" variant="decision" disabled={!teamId || pending} aria-busy={pending}>
+          <Button type="submit" variant="decision" size="lg" block disabled={!teamId} loading={pending}>
             {pending ? "Se trimite…" : "Aprobă și trimite echipa"}
           </Button>
-          <p className="text-xs text-muted">Recomandarea nu se aplică singură: echipa pleacă doar după aprobarea ta.</p>
+          <p className="text-xs text-fg-subtle">Recomandarea nu se aplică singură: echipa pleacă doar după aprobarea ta.</p>
           {failed && (
             <p role="alert" className="text-sm text-high">
               Aprobarea nu s-a salvat. Încearcă din nou.
@@ -164,24 +180,33 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
         </form>
       ) : (
         incident.teamId && (
-          <p className="text-sm">
-            <span className="text-muted">Echipa: </span>
-            <span className="font-semibold">{teamName(incident.teamId)}</span>
+          <p className={`${surfaceClass("card", "accent")} flex items-center gap-2.5 px-4 py-3 text-sm`}>
+            <StatusDot tone="accent" />
+            <span>
+              <span className="text-fg-muted">Echipa: </span>
+              <span className="font-semibold text-fg">{teamName(incident.teamId)}</span>
+            </span>
           </p>
         )
       )}
 
       <div>
-        <h3 className="font-semibold">Istoric</h3>
-        <ol className="mt-2 space-y-1.5 text-sm">
-          {incident.history.map((entry) => (
-            <li key={entry.status} className="flex gap-3">
-              <time dateTime={entry.at} className="tabular-nums text-muted">
+        <h3 className="font-semibold text-fg">Istoric</h3>
+        <ol className="mt-3 space-y-2.5 border-l border-hairline-strong pl-4 text-sm">
+          {incident.history.map((entry, index) => (
+            <li key={entry.status} className="relative flex gap-3">
+              <span
+                aria-hidden
+                className={`absolute -left-[1.3125rem] top-1.5 size-2 rounded-full ring-2 ring-bg ${
+                  index === incident.history.length - 1 ? "bg-accent shadow-[0_0_10px_var(--color-accent)]" : "bg-fg-subtle"
+                }`}
+              />
+              <time dateTime={entry.at} className="tabular-nums text-fg-subtle">
                 {formatTime(entry.at)}
               </time>
-              <span>
+              <span className="text-fg">
                 {HISTORY_LABEL[entry.status]}
-                <span className="text-muted"> de {entry.actor}</span>
+                <span className="text-fg-muted"> de {entry.actor}</span>
               </span>
             </li>
           ))}
@@ -190,6 +215,9 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
     </div>
   );
 }
+
+const NOTE_WARNING =
+  "rounded-[var(--radius-control)] border border-high/40 bg-high/[0.08] p-3 text-sm leading-relaxed shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]";
 
 interface TeamRecommendationNoteProps {
   recommendation: TeamRecommendation | null;
@@ -215,9 +243,9 @@ function TeamRecommendationNote({
 
   if (!recommendation) {
     return (
-      <div role="note" className="rounded border border-high/40 bg-high/10 p-3 text-sm leading-relaxed">
+      <div role="note" className={NOTE_WARNING}>
         <p className="font-semibold text-high">Nicio echipă în departamentul {departmentLabel}</p>
-        <p className="mt-1 text-muted">Alege manual o echipă. {elsewhere}</p>
+        <p className="mt-1 text-fg-muted">Alege manual o echipă. {elsewhere}</p>
       </div>
     );
   }
@@ -229,12 +257,12 @@ function TeamRecommendationNote({
 
   if (recommendation.busy) {
     return (
-      <div role="note" className="rounded border border-high/40 bg-high/10 p-3 text-sm leading-relaxed">
+      <div role="note" className={NOTE_WARNING}>
         <p className="font-semibold text-high">Nicio echipă liberă în {departmentLabel}</p>
-        <p className="mt-1 text-muted">
+        <p className="mt-1 text-fg-muted">
           {candidates.length === 1 ? "Singura echipă" : `Toate cele ${candidates.length} echipe`} din departament{" "}
           {candidates.length === 1 ? "are" : "au"} deja o intervenție. Propunerea este cea mai apropiată,{" "}
-          <span className="font-semibold text-ink">{team?.name}</span> ({where}), care ar prelua încă o sarcină.{" "}
+          <span className="font-semibold text-fg">{team?.name}</span> ({where}), care ar prelua încă o sarcină.{" "}
           {elsewhere}
         </p>
       </div>
@@ -242,12 +270,15 @@ function TeamRecommendationNote({
   }
 
   return (
-    <div role="note" className="rounded border border-line bg-raised/60 p-3 text-sm leading-relaxed">
-      <p className="flex items-center gap-2 font-semibold">
-        <span aria-hidden className="size-2 rounded-full bg-done" />
+    <div
+      role="note"
+      className="rounded-[var(--radius-control)] border border-accent/35 bg-accent/[0.07] p-3 text-sm leading-relaxed shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
+    >
+      <p className="flex items-center gap-2 font-semibold text-fg">
+        <StatusDot tone="done" />
         Recomandată: {team?.name}
       </p>
-      <ul className="mt-1 space-y-0.5 text-muted">
+      <ul className="mt-1 space-y-0.5 text-fg-muted">
         <li>
           <span className="text-done">Liberă</span>
           {free === 1
