@@ -123,6 +123,8 @@ Test și activare: **Profil → Alerte de urgență**.
 
 ### Cerințe și credențiale
 - **HTTPS** pentru microfon pe telefon: Vercel, sau local `npm run dev -- -H 0.0.0.0 --experimental-https`.
+- **Permisiunea pentru microfon** se cere o dată. După un refuz, browserul nu mai arată fereastra și o pagină web nu o poate redeschide: ecranul explică unde se
+  deblochează (`lib/call/microphone.ts`) și oferă „Intră fără microfon, doar asculți”.
 - **TURN** pentru rețele mobile / NAT strict. Opțional, din variabile de server, citite de `GET /api/call/ice`:
   `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`. Fără TURN, apelul merge sigur în aceeași rețea Wi-Fi. Între rețele mobile diferite poate eșua.
 - Pentru grupuri mari sau fiabilitate de producție: un SFU gestionat (LiveKit, Daily etc.) în spatele aceluiași hook.
