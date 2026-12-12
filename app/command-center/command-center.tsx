@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useBackupTriage } from "@/lib/ai/backup-triage";
 import { useIncidents } from "@/lib/incident-store";
 import type { Incident } from "@/lib/types";
 import { FestivalMap } from "@/components/map-3d/festival-map";
@@ -9,6 +10,7 @@ import { IncidentList } from "./incident-list";
 
 export function CommandCenter() {
   const { incidents, loading } = useIncidents();
+  useBackupTriage();
   if (loading) return <main className="p-5 text-muted">Se încarcă incidentele.</main>;
   return <Dashboard incidents={incidents} />;
 }

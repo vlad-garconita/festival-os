@@ -26,7 +26,8 @@ implementează `AIProvider` + o ramură în `getProvider()`. Cheia stă doar pe 
 ## Moduri
 
 - **INITIAL_TRIAGE** — rulează automat după ce raportul ajunge în baza de date (telefonul care l-a trimis cere analiza o dată)
-  sau manual din `/field/manager`. Rezultatul se salvează în `incidents.triage` (`raportat → analizat`).
+  sau manual din `/field/manager`. Dacă telefonul nu apucă, centrul de comandă deschis o cere după circa 30 s
+  (`lib/ai/backup-triage.ts`, cel mult 3 încercări). Rezultatul se salvează în `incidents.triage` (`raportat → analizat`).
 - **MANAGER_OVERRIDE** — managerul modifică sau respinge. Instrucțiunea lui devine `solution_summary`; AI-ul adaptează doar
   echipele și mesajul. `audit_summary` începe cu „OVERRIDE MANAGER:” (validatorul impune asta).
 - **WAVE_ESCALATION_OR_REROUTE** — după NU POT / OCUPAT sau o cerere de întăriri. Raza crește pe valuri
