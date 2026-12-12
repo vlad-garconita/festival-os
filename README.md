@@ -21,23 +21,40 @@ FESTIVAL OS conectează organizatorii, managerii și personalul din teren într-
 4. Echipa de securitate primește sarcina pe telefon și marchează progresul.
 5. Incidentul se închide pe hartă.
 
-## Echipa (6)
+## Pornire
 
-| Nume | Rol |
-|------|-----|
-| Vlad Garconita | TBD |
-| TBD | TBD |
-| TBD | TBD |
-| TBD | TBD |
-| TBD | TBD |
-| TBD | TBD |
+```
+npm install
+npm run dev
+```
+
+Apoi deschide http://localhost:3000. Centrul de comandă e la `/command`, aplicația de teren la `/field`.
+
+## Module și branch-uri
+
+O singură aplicație, aceleași tipuri (`src/lib/types.ts`) și aceleași date demo (`src/lib/festival.ts`).
+
+| Branch | Folder | Responsabil |
+|--------|--------|-------------|
+| `backend/ai-incidents` | `src/modules/ai`, `src/app/api` | Vlad Garconita |
+| `backend/data-sync` | `src/modules/data` | TBD |
+| `mobile/field-app` | `src/modules/field` | TBD |
+| `dashboard/command-center` | `src/modules/command`, `src/modules/map` (harta 3D: Dragoș) | TBD |
+| `docs/product-demo` | `docs` | TBD |
+| `docs/pitch` | `docs` | TBD |
+
+Reguli:
+
+- Schimbările din `src/lib` se anunță în echipă, pentru că afectează toate modulele.
+- Harta 3D păstrează proprietățile `FestivalMapProps`. Versiunea 2D rămâne ca rezervă.
+- Auriul se folosește doar pentru ce așteaptă decizia managerului.
+- AI-ul recomandă, managerul aprobă. Datele sunt simulate.
 
 ## Status
 
-Construcția începe sâmbătă 12.12, ora 10:00 și se termină duminică 13.12, ora 10:00.
-Regulament: tot codul se scrie în timpul hackathonului, așa că până la 10:00 repo-ul conține doar ideea, planul și cercetarea.
+Faza 1 (structură, design, navigație, tipuri, date demo). Datele stau deocamdată în memoria browserului, iar recomandările AI sunt date demo până la conectarea modulelor.
 
-- [Plan și împărțirea pe roluri](docs/PLAN.md)
+- [Plan inițial](docs/PLAN.md)
 - [Rezumatul regulamentului](docs/RULES.md)
 
 ## Transparență (cerută de Art. 5.2)
@@ -46,4 +63,7 @@ Lista se completează pe parcurs: biblioteci, componente open-source, seturi de 
 
 | Ce | Pentru ce | Generat/asistat de AI? |
 |----|-----------|------------------------|
-| | | |
+| Next.js, React, TypeScript, Tailwind CSS, ESLint | aplicația web | Nu (open-source) |
+| Schibsted Grotesk, Big Shoulders (Google Fonts) | fonturi | Nu (open-source) |
+| Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, documentația | Da, generat de AI |
+| NOVA Fest 2027: zone, echipe, incidente | date demo inventate | Da, generat de AI |
