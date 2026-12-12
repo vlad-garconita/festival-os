@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 
 const LINKS = [
@@ -13,6 +14,7 @@ const LINKS = [
 
 export function AppHeader() {
   const pathname = usePathname();
+  const { error, live } = useIncidents();
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">
@@ -37,6 +39,12 @@ export function AppHeader() {
           );
         })}
       </nav>
+      {error && (
+        <p role="alert" className="w-full text-sm text-high">
+          {error}
+        </p>
+      )}
+      {!live && <p className="w-full text-sm text-muted">Date locale: modificările se văd doar în fereastra asta.</p>}
     </header>
   );
 }
