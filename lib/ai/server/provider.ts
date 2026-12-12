@@ -75,7 +75,7 @@ export function getProvider(): AIProvider | null {
   if (provider === "none") return null;
   if (provider === "groq") {
     const models = [process.env.AI_MODEL || "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-    return new GroqProvider([...new Set(models)], effort === "medium" || effort === "high" ? effort : "low");
+    return new GroqProvider([...new Set(models)], effort === "low" || effort === "high" ? effort : "medium");
   }
   if (provider === "anthropic") {
     // Fără ANTHROPIC_API_KEY, SDK-ul folosește și un profil `ant auth login`, dacă există pe server.
