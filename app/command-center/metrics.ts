@@ -261,6 +261,50 @@ export function zoneDistance(zones: readonly Zone[], fromZoneId: string, toZoneI
   return Math.hypot(from.x - to.x, from.y - to.y);
 }
 
+export interface TeamCandidate {
+  team: Team;
+  /** are alt incident aprobat sau în lucru */
+  busy: boolean;
+  /** distanța până la zona incidentului, în unitățile hărții; `null` dacă o zonă lipsește */
+  distance: number | null;
+  /** face parte din departamentul propus de analiza AI */
+  inDepartment: boolean;
+}
+
+/**
+ * Toate echipele, ordonate pentru alocarea la un incident: întâi departamentul propus de AI,
+ * apoi echipele libere, apoi cele mai apropiate (distanță necunoscută la final), apoi ordinea
+ * din `teams`. Echipa deja alocată incidentului nu contează ca ocupată pentru el.
+ * Fără analiză AI, niciun candidat nu e `inDepartment`.
+ */
+export function rankTeams(
+  incident: Incident,
+  teams: readonly Team[],
+  zones: readonly Zone[],
+  incidents: readonly Incident[],
+): TeamCandidate[] {
+  const department = incident.triage?.departmentId ?? null;
+  const busy = busyTeamIds(incidents.filter((other) => other.id !== incident.id));
+  return teams
+    .map((team, index) => ({
+      index,
+      candidate: {
+        team,
+        busy: busy.has(team.id),
+        distance: zoneDistance(zones, team.zoneId, incident.zoneId),
+        inDepartment: department !== null && team.departmentId === department,
+      },
+    }))
+    .sort(
+      ({ candidate: a, index: ia }, { candidate: b, index: ib }) =>
+        Number(b.inDepartment) - Number(a.inDepartment) ||
+        Number(a.busy) - Number(b.busy) ||
+        (a.distance ?? Infinity) - (b.distance ?? Infinity) ||
+        ia - ib,
+    )
+    .map(({ candidate }) => candidate);
+}
+
 export interface TeamRecommendation {
   teamId: string;
   /** distanța până la zona incidentului, `null` dacă nu se poate calcula */
@@ -270,10 +314,8 @@ export interface TeamRecommendation {
 }
 
 /**
- * Echipa recomandată pentru un incident analizat: din departamentul propus de AI,
- * întâi echipele libere, apoi cea mai apropiată; la egalitate, ordinea din `teams`.
- * Echipa deja alocată incidentului nu contează ca ocupată pentru el.
- * `null` dacă incidentul nu are analiză sau departamentul nu are echipe.
+ * Echipa recomandată pentru un incident analizat: primul candidat din `rankTeams`, dacă e din
+ * departamentul propus de AI. `null` dacă incidentul nu are analiză sau departamentul nu are echipe.
  */
 export function recommendTeam(
   incident: Incident,
@@ -282,26 +324,8 @@ export function recommendTeam(
   incidents: readonly Incident[],
 ): TeamRecommendation | null {
   if (!incident.triage) return null;
-  const department = incident.triage.departmentId;
-  const busy = busyTeamIds(incidents.filter((other) => other.id !== incident.id));
-
-  const candidates = teams
-    .map((team, index) => ({
-      team,
-      index,
-      busy: busy.has(team.id),
-      distance: zoneDistance(zones, team.zoneId, incident.zoneId),
-    }))
-    .filter((candidate) => candidate.team.departmentId === department);
-  if (candidates.length === 0) return null;
-
-  candidates.sort(
-    (a, b) =>
-      Number(a.busy) - Number(b.busy) ||
-      (a.distance ?? Infinity) - (b.distance ?? Infinity) ||
-      a.index - b.index,
-  );
-  const best = candidates[0];
+  const best = rankTeams(incident, teams, zones, incidents)[0];
+  if (!best?.inDepartment) return null;
   return {
     teamId: best.team.id,
     distance: best.distance,
