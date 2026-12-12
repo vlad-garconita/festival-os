@@ -281,7 +281,8 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       const incident = incidents.find((item) => item.id === incidentId);
       if (incident?.status !== from) return false;
       const teamId = fields.teamId ?? incident.teamId;
-      const actor = to === "analizat" ? "AI" : to === "aprobat" ? "Manager" : teamName(teamId);
+      const analyst = fields.triage?.source === "manual" ? "Manager" : "AI";
+      const actor = to === "analizat" ? analyst : to === "aprobat" ? "Manager" : teamName(teamId);
       apply({
         type: "save",
         incident: {
