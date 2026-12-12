@@ -70,8 +70,8 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
       value: formatDuration(summary.avgTimeToApproval),
       detail:
         summary.avgTimeToResolution === null
-          ? "Raportare → echipă trimisă"
-          : `Până la rezolvare: ${formatDuration(summary.avgTimeToResolution)}`,
+          ? "Raportare → echipă trimisă, ultimele 24 h"
+          : `Rezolvare: ${formatDuration(summary.avgTimeToResolution)} (ultimele 24 h)`,
       tone: "neutral",
     },
     {

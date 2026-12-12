@@ -17,6 +17,9 @@ export const SEVERITIES: readonly Severity[] = ["critica", "ridicata", "medie", 
 /** Statusuri în care echipa alocată este ocupată. */
 const ACTIVE_STATUSES: readonly IncidentStatus[] = ["aprobat", "in_lucru"];
 
+/** Perioada din care se calculează timpii medii. */
+const AVERAGE_WINDOW_MS = 24 * 60 * 60_000;
+
 const SEVERITY_RANK: Record<Severity, number> = { critica: 0, ridicata: 1, medie: 2, scazuta: 3 };
 /** Incidentele încă neanalizate se ordonează după cele cu severitate cunoscută. */
 const UNKNOWN_SEVERITY_RANK = SEVERITIES.length;
@@ -163,9 +166,9 @@ export interface CommandCenterSummary {
   resolved: number;
   /** deschise cu severitate critică */
   openCritical: number;
-  /** media raportat → aprobat, ms (doar incidentele care au fost aprobate) */
+  /** media raportat → aprobat, ms (incidentele aprobate, raportate în ultimele 24 h) */
   avgTimeToApproval: number | null;
-  /** media raportat → rezolvat, ms (doar incidentele rezolvate) */
+  /** media raportat → rezolvat, ms (incidentele rezolvate, raportate în ultimele 24 h) */
   avgTimeToResolution: number | null;
   /** cel mai vechi incident care așteaptă decizia, ms de la raportare */
   oldestAwaitingDecision: number | null;
@@ -177,7 +180,12 @@ export interface CommandCenterSummary {
 /** Toți indicatorii pentru banda de KPI. Sigur pentru liste goale. */
 export function summarize(incidents: readonly Incident[], teams: readonly Team[], now: number): CommandCenterSummary {
   const byStatus = countByStatus(incidents);
-  const durations = incidents.map(incidentDurations);
+  // Doar ultimele 24 h: un incident vechi închis azi ar strica media zilei.
+  const recent = incidents.filter((incident) => {
+    const age = elapsedSinceReport(incident, now);
+    return age !== null && age <= AVERAGE_WINDOW_MS;
+  });
+  const durations = recent.map(incidentDurations);
   const busy = busyTeamIds(incidents);
   const teamsBusy = teams.filter((team) => busy.has(team.id)).length;
 
