@@ -23,9 +23,12 @@ const ACTOR_FILTERS: ("toate" | ActorKind)[] = ["toate", "ai", "manager", "echip
 
 const TEAM_NAMES = new Set(TEAMS.map((team) => team.name));
 
-function actorKind(actor: string): ActorKind {
-  if (actor === "AI") return "ai";
-  if (actor === "Manager") return "manager";
+// Baza de date scrie „AI” sau „Manager”; istoricul poate înlocui „Manager” cu cine a decis
+// (ex. „Director operațional”, numele managerului din Field App). Aprobarea și analiza
+// făcută de un om țin mereu de nivelul de decizie, oricum s-ar numi cel care a decis.
+function actorKind({ actor, status }: HistoryEntry): ActorKind {
+  if (actor === "AI" || actor.startsWith("AI ·")) return "ai";
+  if (actor === "Manager" || status === "aprobat" || status === "analizat") return "manager";
   if (TEAM_NAMES.has(actor)) return "echipa";
   return "teren";
 }
@@ -39,7 +42,7 @@ export function AuditLog() {
   const [filter, setFilter] = useState<"toate" | ActorKind>("toate");
 
   const entries: Entry[] = incidents
-    .flatMap((incident) => incident.history.map((entry) => ({ ...entry, incident, kind: actorKind(entry.actor) })))
+    .flatMap((incident) => incident.history.map((entry) => ({ ...entry, incident, kind: actorKind(entry) })))
     .reverse()
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const visible = filter === "toate" ? entries : entries.filter((entry) => entry.kind === filter);

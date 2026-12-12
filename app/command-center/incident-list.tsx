@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { FilterChip } from "@/components/ui/filter-chips";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, formatTime, zoneName } from "@/lib/labels";
+import { escalationOf } from "@/lib/hierarchy";
+import { useOpsEvents } from "@/lib/field/events";
 import type { Incident } from "@/lib/types";
 import {
   countByFilter,
@@ -42,6 +44,7 @@ const EMPTY_MESSAGE: Record<IncidentFilter, string> = {
 
 export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: IncidentListProps) {
   const [filter, setFilter] = useState<IncidentFilter>("toate");
+  const { events } = useOpsEvents();
   const counts = countByFilter(incidents);
   const open = incidents.length - counts.rezolvate;
   const visible = sortByPriority(filterIncidents(incidents, filter));
@@ -83,6 +86,7 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: I
               incident={incident}
               selected={incident.id === selectedId}
               isNew={newIds.has(incident.id)}
+              escalated={now !== null && escalationOf(incident, incidents, events, now) !== null}
               now={now}
               onSelect={onSelect}
             />
@@ -97,11 +101,12 @@ interface IncidentRowProps {
   incident: Incident;
   selected: boolean;
   isNew: boolean;
+  escalated: boolean;
   now: number | null;
   onSelect: (incidentId: string) => void;
 }
 
-function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowProps) {
+function IncidentRow({ incident, selected, isNew, escalated, now, onSelect }: IncidentRowProps) {
   const done = incident.status === "rezolvat";
   const awaiting = incident.status === "analizat";
   const severity = incident.triage?.severity ?? null;
@@ -148,6 +153,7 @@ function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowPr
             <span className={awaiting ? "font-semibold text-accent" : done ? "text-done" : "text-fg-muted"}>
               {STATUS_LABEL[incident.status]}
             </span>
+            {escalated && <Badge tone="high">Urcat la director</Badge>}
           </span>
         </span>
       </button>

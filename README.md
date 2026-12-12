@@ -17,7 +17,7 @@ FESTIVAL OS conectează organizatorii, managerii și personalul din teren într-
 
 1. Un angajat raportează *aglomerație la intrarea principală*.
 2. AI-ul clasifică incidentul (severitate, tip), recomandă departamentul responsabil (Securitate) și propune acțiuni.
-3. Managerul aprobă din centrul de comandă.
+3. Managerul departamentului aprobă. Dacă e critic sau nu răspunde în 2 minute, decide directorul ([ierarhia](docs/HIERARCHY.md)).
 4. Echipa de securitate primește sarcina pe telefon și marchează progresul.
 5. Incidentul se închide pe hartă.
 
@@ -107,5 +107,6 @@ Lista se completează pe parcurs: biblioteci, componente open-source, seturi de 
 | Next.js, React, TypeScript, Tailwind CSS, ESLint | aplicația web | Nu (open-source) |
 | Supabase (Postgres, Realtime, supabase-js) | baza de date și actualizările live | Nu; schema e generată de AI |
 | Schibsted Grotesk, Big Shoulders (licență OFL, în `app/fonts`) | fonturi | Nu (open-source) |
+| Groq API (modelele open-weight gpt-oss-120b și gpt-oss-20b) | analiza incidentelor | Nu (serviciu extern); promptul e asistat de AI |
 | Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, backend-ul, documentația | Da, generat de AI |
 | NOVA Festival (festival demonstrativ fictiv): zone, echipe, incidente | date demo inventate, nu reprezintă niciun festival real | Da, generat de AI |

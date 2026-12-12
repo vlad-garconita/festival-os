@@ -1,212 +1,256 @@
 "use client";
 
-import Link from "next/link";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useFieldSession } from "@/lib/field/session";
-import { useFieldSync, type SubmitResult } from "@/lib/field/sync";
-import { ZONES } from "@/lib/mock-data";
-import { zoneName } from "@/lib/labels";
+import { useIncidents } from "@/lib/incident-store";
+import { useFieldSync, type IncidentReport, type ReportStage, type SubmitResult } from "@/lib/field/sync";
+import { DEPARTMENTS, ZONES } from "@/lib/mock-data";
+import { SEVERITY_COLOR, SEVERITY_LABEL } from "@/lib/labels";
+import type { DepartmentId, Severity } from "@/lib/types";
+import { GlassCard } from "../_components/ui/glass-card";
+import { FuturisticInput, FuturisticSelect, FuturisticTextarea } from "../_components/ui/fields";
+import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
+import { AnimatedProgressBar } from "../_components/ui/progress";
+import { StatusIndicator } from "../_components/ui/status-indicator";
+import { PhotoCapture } from "./photo-capture";
 
-// Categoria e doar un indiciu pentru AI și pentru manager; clasificarea finală o face AI-ul,
-// iar decizia o ia managerul. Până există câmp separat în tipuri, intră în descriere.
-const CATEGORIES = [
-  "Securitate",
-  "Medical",
-  "Aglomerație",
-  "Tehnic",
-  "Infrastructură",
-  "Logistică",
-  "Acces și bilete",
-  "Curățenie",
-  "Vreme",
-  "Altceva",
-];
+// Categoria și severitatea sunt indicii pentru AI și pentru manager.
+// Clasificarea finală o face AI-ul, decizia o ia managerul.
+const CATEGORIES = ["Securitate", "Medical", "Aglomerație", "Tehnic", "Infrastructură", "Logistică", "Acces și bilete", "Curățenie", "Vreme", "Altceva"];
+const SEVERITIES: Severity[] = ["scazuta", "medie", "ridicata", "critica"];
 
-const MIN_DESCRIPTION = 3;
-const MAX_DESCRIPTION = 900;
+type Phase = { kind: "editing" } | { kind: "submitting"; stage: ReportStage } | { kind: "done"; result: SubmitResult; hadPhoto: boolean } | { kind: "failed"; message: string };
+
+function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
+  return (
+    <GlassCard depth="card" className="p-5">
+      <p className="eyebrow">
+        <span className="text-[var(--cyan)]">0{index}</span> · {title}
+      </p>
+      <div className="mt-4 space-y-5">{children}</div>
+    </GlassCard>
+  );
+}
 
 export function ReportForm() {
-  const { session, team } = useFieldSession();
-  const { submitReport, online } = useFieldSync();
+  const { team } = useFieldSession();
+  const { reportIncident, online } = useFieldSync();
+  const { error: storeError } = useIncidents();
+
+  const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string | null>(null);
-  const [zoneId, setZoneId] = useState(team?.zoneId ?? ZONES[0].id);
   const [description, setDescription] = useState("");
-  const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<SubmitResult | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const canSend = description.trim().length >= MIN_DESCRIPTION;
+  const [severity, setSeverity] = useState<Severity | null>(null);
+  const [departmentId, setDepartmentId] = useState<DepartmentId | "">("");
+  const [zoneId, setZoneId] = useState(team?.zoneId ?? ZONES[0].id);
+  const [fisier, setFisier] = useState<File | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [phase, setPhase] = useState<Phase>({ kind: "editing" });
 
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setPhotoError(null);
-    replacePhoto(file);
-  }
+  const submitting = phase.kind === "submitting";
+  const titleError = touched && !title.trim() ? "Scrie pe scurt ce s-a întâmplat." : null;
+  const descriptionError = touched && !description.trim() ? "Descrie situația în câteva cuvinte." : null;
 
-  function replacePhoto(file: File | null) {
-    if (photo) URL.revokeObjectURL(photo.preview);
-    setPhoto(file ? { file, preview: URL.createObjectURL(file) } : null);
-  }
-
-  function rejectPhoto() {
-    replacePhoto(null);
-    setPhotoError("Poza nu a putut fi încărcată. Încearcă alta.");
-  }
-
-  async function submit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!canSend || sending) return;
-    setSending(true);
+    setTouched(true);
+    if (!title.trim() || !description.trim() || submitting) return;
+
+    const raport: IncidentReport = {
+      title,
+      category,
+      description,
+      severity,
+      departmentId: departmentId || null,
+      zoneId,
+    };
+
+    setPhase({ kind: "submitting", stage: fisier ? "photo" : "sending" });
     try {
-      const text = description.trim();
-      const submitted = await submitReport({
-        description: category ? `${category}: ${text}` : text,
-        zoneId,
-        photo: photo?.file ?? null,
-        reportedBy: `${session?.name ?? "Personal"} (${team?.name ?? "teren"})`,
-      });
-      if (submitted) setResult(submitted);
-    } finally {
-      setSending(false);
+      const result = await reportIncident(raport, fisier, (stage) => setPhase({ kind: "submitting", stage }));
+      setPhase({ kind: "done", result, hadPhoto: fisier !== null });
+    } catch (error) {
+      setPhase({ kind: "failed", message: error instanceof Error ? error.message : "Raportul nu a putut fi trimis." });
     }
   }
 
   function reset() {
-    setResult(null);
+    setTitle("");
     setCategory(null);
     setDescription("");
-    replacePhoto(null);
+    setSeverity(null);
+    setDepartmentId("");
+    setFisier(null);
+    setTouched(false);
+    setPhase({ kind: "editing" });
   }
 
-  if (result) {
+  if (phase.kind === "done") {
+    const { result, hadPhoto } = phase;
+    const color = result.delivered ? "var(--color-done)" : result.local ? "var(--color-medium)" : "var(--color-high)";
     return (
-      <main className="flex min-h-[60dvh] flex-col justify-center" aria-live="polite">
-        <div
-          className="grid size-16 place-items-center rounded-full text-3xl font-bold text-night"
-          style={{ background: result.delivered ? "var(--color-done)" : "var(--color-high)" }}
-          aria-hidden
-        >
-          {result.delivered ? "✓" : "↓"}
-        </div>
-        <h1 className="mt-5 font-sign text-4xl font-bold leading-tight">
-          {result.delivered ? "Raport trimis" : "Salvat pe telefon"}
-        </h1>
-        <p className="mt-3 leading-relaxed text-muted">
-          {result.delivered
-            ? "A ajuns în centrul de comandă. AI-ul îl analizează și propune ce e de făcut, iar managerul decide."
-            : "Nu ai conexiune, așa că raportul a rămas pe telefon. Pleacă singur când revine netul. Până atunci, centrul de comandă nu îl vede."}
-        </p>
-        <p className="mt-2 text-sm text-muted">Referință: {result.id}</p>
-        <div className="mt-8 space-y-3">
-          <Button variant="action" onClick={reset}>
+      <main className="page-enter flex min-h-[70dvh] flex-col justify-center" aria-live="polite">
+        <GlassCard depth="panel" className="p-6 text-center">
+          <div
+            className="pop-in mx-auto grid size-20 place-items-center rounded-full text-4xl font-bold text-night"
+            style={{ background: color, boxShadow: `0 0 50px -6px ${color}` }}
+            aria-hidden
+          >
+            {result.delivered ? "✓" : result.local ? "•" : "↓"}
+          </div>
+          <h1 className="mt-6 font-sign text-4xl font-extrabold">{result.delivered ? "Raport trimis" : result.local ? "Salvat local (demo)" : "Salvat pe telefon"}</h1>
+          <p className="mt-3 leading-relaxed text-muted">
+            {result.delivered
+              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează și propune ce e de făcut; managerul decide.`
+              : result.local
+                ? "Aplicația rulează fără server (Supabase neconfigurat): raportul există doar în acest browser."
+                : `Nu ai conexiune, așa că raportul${hadPhoto ? " și poza" : ""} au rămas pe telefon. Pleacă automat când revine netul. Până atunci, centrul de comandă nu le vede.`}
+          </p>
+          {storeError && <p role="alert" className="mt-3 text-sm text-high">{storeError}</p>}
+          <p className="mt-3 font-mono text-xs text-muted">REF {result.id.slice(0, 8).toUpperCase()}</p>
+        </GlassCard>
+        <div className="mt-6 space-y-3">
+          <MagneticButton variant="primary" size="lg" block onClick={reset}>
             Raportează altceva
-          </Button>
-          <Link href="/field/reports" className="block py-3 text-center font-semibold text-muted">
+          </MagneticButton>
+          <MagneticLink href="/field/reports" variant="ghost" block>
             Vezi rapoartele mele
-          </Link>
+          </MagneticLink>
         </div>
       </main>
     );
   }
 
   return (
-    <main>
-      <h1 className="font-sign text-4xl font-bold">Raportează incident</h1>
-      <p className="mt-1 text-sm text-muted">
-        {online ? "Se trimite imediat la centrul de comandă." : "Ești offline: raportul rămâne pe telefon până revine netul."}
-      </p>
+    <main className="page-enter">
+      <p className="eyebrow">Incident nou</p>
+      <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">Raportează</h1>
+      <div className="mt-3 text-sm text-muted">
+        <StatusIndicator
+          live
+          color={online ? "var(--color-done)" : "var(--color-high)"}
+          label={online ? "Se trimite imediat la centrul de comandă" : "Offline: raportul rămâne pe telefon până revine netul"}
+        />
+      </div>
 
-      <form onSubmit={submit} className="mt-6 space-y-6">
-        <fieldset>
-          <legend className="text-sm text-muted">Ce s-a întâmplat? (opțional)</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {CATEGORIES.map((item) => {
-              const selected = category === item;
-              return (
+      <form onSubmit={handleSubmit} noValidate className="stagger mt-6 space-y-4">
+        <Section index={1} title="Ce s-a întâmplat">
+          <FuturisticInput
+            label="Titlu"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="ex. Coadă blocată la Intrarea Principală"
+            maxLength={80}
+            enterKeyHint="next"
+            error={titleError}
+            disabled={submitting}
+          />
+          <fieldset>
+            <legend className="flex w-full items-baseline justify-between text-sm font-semibold">
+              Categorie <span className="text-xs font-normal text-muted">opțional</span>
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {CATEGORIES.map((item) => (
                 <button
                   key={item}
                   type="button"
-                  aria-pressed={selected}
-                  onClick={() => setCategory(selected ? null : item)}
-                  className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors active:scale-95 ${
-                    selected ? "border-ink bg-ink text-night" : "border-line bg-surface text-ink"
-                  }`}
+                  className="chip"
+                  aria-pressed={category === item}
+                  disabled={submitting}
+                  onClick={() => setCategory(category === item ? null : item)}
                 >
                   {item}
                 </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <SelectField label="Unde?" value={zoneId} onChange={setZoneId}>
-          {ZONES.map((zone) => (
-            <option key={zone.id} value={zone.id}>
-              {zone.name}
-              {zone.id === team?.zoneId ? " (postul tău)" : ""}
-            </option>
-          ))}
-        </SelectField>
-
-        <label className="block text-sm">
-          <span className="text-muted">Descriere</span>
-          <textarea
+              ))}
+            </div>
+          </fieldset>
+          <FuturisticTextarea
+            label="Descriere"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            required
-            maxLength={MAX_DESCRIPTION}
             rows={4}
             placeholder="Ce vezi, câți oameni sunt implicați, e cineva rănit?"
-            className="mt-1 w-full rounded border border-line bg-raised px-3 py-3 text-base leading-relaxed text-ink"
+            error={descriptionError}
+            disabled={submitting}
           />
-        </label>
+        </Section>
 
-        <div>
-          <p className="text-sm text-muted">Poză (opțional)</p>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            onChange={choosePhoto}
-            className="sr-only"
-            aria-label="Fă o poză sau alege din galerie"
-          />
-          {photo ? (
-            <div className="mt-2 flex items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- poza e locală (blob), nu are sens next/image */}
-              <img src={photo.preview} onError={rejectPhoto} alt="Poza atașată raportului" className="size-24 rounded object-cover" />
-              <div className="space-y-2 text-sm font-semibold">
-                <button type="button" onClick={() => fileInput.current?.click()} className="block text-ink">
-                  Schimbă poza
-                </button>
-                <button type="button" onClick={() => replacePhoto(null)} className="block text-critical">
-                  Șterge poza
-                </button>
-              </div>
+        <Section index={2} title="Cât de grav și cine se ocupă">
+          <fieldset>
+            <legend className="flex w-full items-baseline justify-between text-sm font-semibold">
+              Severitate estimată <span className="text-xs font-normal text-muted">opțional · AI-ul o reevaluează</span>
+            </legend>
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              {SEVERITIES.map((item) => {
+                const selected = severity === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={submitting}
+                    onClick={() => setSeverity(selected ? null : item)}
+                    className="chip px-1! text-xs"
+                    style={
+                      selected
+                        ? { borderColor: SEVERITY_COLOR[item], color: SEVERITY_COLOR[item], background: `color-mix(in oklab, ${SEVERITY_COLOR[item]} 15%, transparent)`, boxShadow: `0 0 20px -6px ${SEVERITY_COLOR[item]}` }
+                        : undefined
+                    }
+                  >
+                    {SEVERITY_LABEL[item]}
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              className="mt-2 flex min-h-14 w-full items-center justify-center gap-2 rounded border border-dashed border-line bg-surface font-semibold"
-            >
-              📷 Fă o poză sau alege din galerie
-            </button>
-          )}
-          {photoError && <p className="mt-2 text-sm text-critical">{photoError}</p>}
-        </div>
+          </fieldset>
+          <FuturisticSelect
+            label="Departament sugerat"
+            optional
+            value={departmentId}
+            onChange={(event) => setDepartmentId(event.target.value as DepartmentId | "")}
+            disabled={submitting}
+          >
+            <option value="">Las AI-ul să aleagă</option>
+            {DEPARTMENTS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </FuturisticSelect>
+        </Section>
 
-        <Button type="submit" variant="action" disabled={!canSend || sending}>
-          {sending ? "Se trimite…" : online ? "Trimite raportul" : "Salvează pe telefon"}
-        </Button>
-        <p className="text-center text-xs leading-relaxed text-muted">
-          Locația raportului: {zoneName(zoneId)}. AI-ul doar recomandă; decizia o ia managerul.
-        </p>
+        <Section index={3} title="Unde">
+          <FuturisticSelect label="Zona" value={zoneId} onChange={(event) => setZoneId(event.target.value)} disabled={submitting}>
+            {ZONES.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name}
+                {zone.id === team?.zoneId ? " · postul tău" : ""}
+              </option>
+            ))}
+          </FuturisticSelect>
+        </Section>
+
+        <Section index={4} title="Poză">
+          <PhotoCapture file={fisier} onChange={setFisier} disabled={submitting} />
+        </Section>
+
+        <div className="space-y-3 pt-2">
+          {submitting && (
+            <div aria-live="polite" className="space-y-2">
+              <AnimatedProgressBar value={null} label="Se trimite raportul" />
+              <p className="text-center text-sm text-muted">{phase.stage === "photo" ? "Se pregătește poza…" : online ? "Se trimite…" : "Se salvează pe telefon…"}</p>
+            </div>
+          )}
+          {phase.kind === "failed" && (
+            <p role="alert" className="rounded-2xl border border-critical/40 bg-critical/10 px-4 py-3 text-sm">
+              Nu s-a trimis: {phase.message}
+            </p>
+          )}
+          <MagneticButton type="submit" variant="primary" size="lg" block disabled={submitting} className="neon-ring">
+            {submitting ? "Se trimite…" : online ? "Trimite raportul" : "Salvează pe telefon"}
+          </MagneticButton>
+          <p className="text-center text-xs leading-relaxed text-muted">AI-ul doar recomandă. Decizia o ia managerul.</p>
+        </div>
       </form>
     </main>
   );

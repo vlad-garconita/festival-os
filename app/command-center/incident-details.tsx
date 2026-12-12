@@ -16,10 +16,13 @@ import {
   teamName,
   zoneName,
 } from "@/lib/labels";
+import { MANAGER_TITLE, ROLE_LABEL, escalationOf, managerTimeLeft } from "@/lib/hierarchy";
+import { currentWave, declinedTeamIds, pingedTeamIds, useOpsEvents } from "@/lib/field/events";
 import type { Incident } from "@/lib/types";
 import { useIncidents } from "@/lib/incident-store";
 import { ManualTriage } from "./manual-triage";
 import { rankTeams, recommendTeam, type TeamCandidate, type TeamRecommendation } from "./metrics";
+import { useNow } from "./use-now";
 
 /** Distanța în unitățile hărții, rotunjită; textul nu pretinde metri. */
 function distanceText(distance: number | null, short = false): string | null {
@@ -37,8 +40,63 @@ function optionLabel(candidate: TeamCandidate, recommendedId: string | null): st
   return candidate.team.id === recommendedId ? `${label} (recomandată)` : label;
 }
 
+// Directorul cere sprijin unei echipe din alt departament. Șeful ei răspunde din „Disponibile”.
+function ReinforcementForm({ incident, candidates }: { incident: Incident; candidates: TeamCandidate[] }) {
+  const { events, add } = useOpsEvents();
+  const [teamId, setTeamId] = useState("");
+  const pinged = pingedTeamIds(events, incident.id);
+  const declined = declinedTeamIds(events, incident.id);
+  const waiting = pinged.filter((id) => id !== incident.teamId && !declined.includes(id));
+  const free = candidates.filter((candidate) => !candidate.busy && !pinged.includes(candidate.team.id));
+  const selected = free.some((candidate) => candidate.team.id === teamId) ? teamId : (free[0]?.team.id ?? "");
+
+  async function send() {
+    if (!selected) return;
+    await add({
+      incident_id: incident.id,
+      kind: "ping",
+      team_id: selected,
+      actor: ROLE_LABEL.director,
+      payload: {
+        role: "reinforcement",
+        wave: currentWave(events, incident.id) + 1,
+        message: `${incident.triage?.type ?? "Incident"}, ${zoneName(incident.zoneId)}. Directorul cere sprijinul echipei tale.`,
+        alert_intensity: incident.triage?.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL",
+      },
+    });
+  }
+
+  return (
+    <div className="mt-3 space-y-3">
+      {waiting.length > 0 && (
+        <p>Sprijin cerut, se așteaptă răspunsul: {waiting.map((id) => teamName(id)).join(", ")}.</p>
+      )}
+      {free.length === 0 ? (
+        <p>Nu mai există echipe libere în alte departamente.</p>
+      ) : (
+        <>
+          <SelectField label="Echipă din alt departament" value={selected} onChange={setTeamId}>
+            {free.map((candidate) => (
+              <option key={candidate.team.id} value={candidate.team.id}>
+                {`${optionLabel(candidate, null)} · ${departmentName(candidate.team.departmentId)}`}
+              </option>
+            ))}
+          </SelectField>
+          <Button variant="decision" onClick={() => void send()}>
+            Cere sprijin
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function IncidentDetails({ incident }: { incident: Incident }) {
   const { approve, incidents } = useIncidents();
+  const { events, add } = useOpsEvents();
+  const now = useNow();
+  const escalation = now === null ? null : escalationOf(incident, incidents, events, now);
+  const timeLeft = now === null ? null : managerTimeLeft(incident, now);
   const { triage } = incident;
   // Violetul marchează doar ce vine de la AI; analiza managerului rămâne neutră.
   const fromAI = triage?.source !== "manual";
@@ -61,6 +119,15 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
     setPending(true);
     setFailed(false);
     const saved = await approve(incident.id, teamId);
+    if (saved) {
+      await add({
+        incident_id: incident.id,
+        kind: "manager_decision",
+        team_id: teamId,
+        actor: ROLE_LABEL.director,
+        payload: { decision: "APPROVE", team_id: teamId, escalation: escalation?.reason ?? null },
+      });
+    }
     setPending(false);
     if (!saved) setFailed(true);
   }
@@ -112,6 +179,19 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
         <ManualTriage incident={incident} />
       ) : (
         <p className="text-sm text-fg-muted">Analiza lipsește.</p>
+      )}
+
+      {escalation && (
+        <div role="status" className="rounded-lg border border-high/40 bg-high/10 p-3 text-sm leading-relaxed">
+          <p className="font-semibold text-high">Urcat la director</p>
+          <p className="mt-1 text-fg-muted">{escalation.label}.</p>
+          {escalation.reason === "fara_echipe" && <ReinforcementForm incident={incident} candidates={otherDepartments} />}
+        </div>
+      )}
+      {!escalation && triage && timeLeft !== null && (
+        <p className="text-sm text-muted">
+          Decide {MANAGER_TITLE[triage.departmentId]}. Urcă la tine în {Math.ceil(timeLeft / 1000)} s, dar poți aproba și acum.
+        </p>
       )}
 
       {incident.status === "analizat" && triage ? (

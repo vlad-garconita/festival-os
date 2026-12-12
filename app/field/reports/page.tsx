@@ -2,7 +2,10 @@
 
 import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
-import { HISTORY_LABEL, STATUS_LABEL, formatTime, teamName, zoneName } from "@/lib/labels";
+import { HISTORY_LABEL, SEVERITY_COLOR, STATUS_LABEL, formatTime, teamName, zoneName } from "@/lib/labels";
+import { GlassCard } from "../_components/ui/glass-card";
+import { MagneticButton } from "../_components/ui/magnetic-button";
+import { StatusIndicator } from "../_components/ui/status-indicator";
 
 export default function FieldReportsPage() {
   const { incidents } = useIncidents();
@@ -11,60 +14,76 @@ export default function FieldReportsPage() {
 
   return (
     <main>
-      <h1 className="font-sign text-4xl font-bold">Rapoartele mele</h1>
+      <p className="eyebrow">Istoric</p>
+      <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">Rapoartele mele</h1>
 
       {pending.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-high">Pe telefon, netrimise ({pending.length})</h2>
+          <StatusIndicator live color="var(--color-high)" label={`Pe telefon, netrimise · ${pending.length}`} className="text-sm font-bold text-high" />
           <p className="mt-1 text-sm leading-relaxed text-muted">
             {online ? "Se trimit acum." : "Pleacă automat când revine conexiunea. Centrul de comandă nu le vede încă."}
           </p>
-          <ul className="mt-3 space-y-3">
+          <div className="stagger mt-3 space-y-3">
             {pending.map((item) => (
-              <li key={item.id} className="rounded-lg border border-high/40 bg-surface/80 p-4">
-                <p className="text-sm text-muted">
+              <GlassCard key={item.id} depth="card" glow="var(--color-high)" className="p-4">
+                <p className="text-xs text-muted">
                   {zoneName(item.zoneId)} · salvat la {formatTime(item.reportedAt)} · {item.id}
+                  {item.photoUrl && " · cu poză"}
                 </p>
-                <p className="mt-1 leading-relaxed">{item.description}</p>
-              </li>
+                <p className="mt-1 text-sm leading-relaxed">{item.description}</p>
+              </GlassCard>
             ))}
-          </ul>
+          </div>
           {online && (
-            <button type="button" onClick={retry} className="mt-3 text-sm font-semibold text-ink">
+            <MagneticButton variant="secondary" block className="mt-3" onClick={retry}>
               Reîncearcă trimiterea
-            </button>
+            </MagneticButton>
           )}
         </section>
       )}
 
       <section className="mt-6">
-        {sent.length === 0 && pending.length === 0 && <p className="text-muted">Nu ai trimis niciun raport încă.</p>}
-        <ul className="space-y-3">
-          {sent.map((incident) => (
-            <li key={incident.id} className="rounded-lg border border-line bg-surface/80 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-semibold">{incident.triage?.type ?? "În analiză"}</h2>
-                  <p className="text-sm text-muted">
-                    {zoneName(incident.zoneId)} · {incident.id}
-                  </p>
+        {sent.length === 0 && pending.length === 0 && (
+          <GlassCard depth="card" className="p-5 text-sm text-muted">
+            Nu ai trimis niciun raport în sesiunea asta.
+          </GlassCard>
+        )}
+        <div className="stagger space-y-3">
+          {sent.map((incident) => {
+            const accent = incident.triage ? SEVERITY_COLOR[incident.triage.severity] : "var(--cyan)";
+            return (
+              <GlassCard key={incident.id} depth="card" lift glow={accent} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="font-bold">{incident.triage?.type ?? "În analiză"}</h2>
+                    <p className="text-xs text-muted">
+                      {zoneName(incident.zoneId)} · {incident.id}
+                    </p>
+                  </div>
+                  <StatusIndicator
+                    live={incident.status !== "rezolvat"}
+                    color={incident.status === "rezolvat" ? "var(--color-done)" : "var(--cyan)"}
+                    label={STATUS_LABEL[incident.status]}
+                    className="shrink-0 text-xs font-bold"
+                  />
                 </div>
-                <span className={`shrink-0 text-sm font-semibold ${incident.status === "rezolvat" ? "text-done" : "text-ink"}`}>
-                  {STATUS_LABEL[incident.status]}
-                </span>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed">{incident.description}</p>
-              {incident.teamId && <p className="mt-2 text-sm text-muted">Echipă: {teamName(incident.teamId)}</p>}
-              <ol className="mt-3 space-y-1 border-l border-line pl-3 text-xs text-muted">
-                {incident.history.map((entry) => (
-                  <li key={`${entry.at}-${entry.status}`}>
-                    {formatTime(entry.at)} · {HISTORY_LABEL[entry.status]} · {entry.actor}
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ul>
+                {incident.photoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- poza raportului e un data URL local
+                  <img src={incident.photoUrl} alt="Poza raportului" className="mt-3 max-h-40 w-full rounded-xl object-cover" />
+                )}
+                <p className="mt-3 text-sm leading-relaxed">{incident.description}</p>
+                {incident.teamId && <p className="mt-2 text-xs text-muted">Echipă: {teamName(incident.teamId)}</p>}
+                <ol className="mt-3 space-y-1.5 border-l border-[rgb(57_230_255/0.25)] pl-3 text-xs text-muted">
+                  {incident.history.map((entry) => (
+                    <li key={`${entry.at}-${entry.status}`}>
+                      <span className="text-ink">{formatTime(entry.at)}</span> · {HISTORY_LABEL[entry.status]} · {entry.actor}
+                    </li>
+                  ))}
+                </ol>
+              </GlassCard>
+            );
+          })}
+        </div>
       </section>
     </main>
   );

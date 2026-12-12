@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useIncidents } from "@/lib/incident-store";
+import { useAutoTriage } from "@/lib/field/auto-triage";
+import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
 import { useFieldSession } from "@/lib/field/session";
 import { BottomNav } from "./bottom-nav";
 import { SignIn } from "./sign-in";
 import { SyncBadge } from "./sync-badge";
+import { LoadingScreen } from "./ui/loading-screen";
 
 function useServiceWorker() {
   useEffect(() => {
@@ -18,39 +22,76 @@ function useServiceWorker() {
   }, []);
 }
 
+// Rulează doar cu sesiune activă: confirmări de livrare + analiza AI după sincronizare.
+function SessionEffects() {
+  useDeliveryAcks();
+  useAutoTriage();
+  return null;
+}
+
+function HeaderActions() {
+  const { unreadCount } = useNotifications();
+  const { isManager } = useFieldSession();
+  return (
+    <div className="flex items-center gap-2">
+      {isManager && (
+        <Link
+          href="/field/manager"
+          className="grid h-10 place-items-center rounded-xl border border-[rgb(155_107_255/0.45)] bg-[rgb(155_107_255/0.12)] px-3 text-[11px] font-extrabold uppercase tracking-wider text-[#d4c2ff] shadow-[0_0_18px_-8px_var(--violet)]"
+        >
+          AI
+        </Link>
+      )}
+      <Link
+        href="/field/notifications"
+        aria-label={unreadCount ? `Notificări, ${unreadCount} necitite` : "Notificări"}
+        className="relative grid size-10 place-items-center rounded-xl border border-white/10 bg-black/30"
+      >
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 01-3.4 0" />
+        </svg>
+        {unreadCount > 0 && <span className="bell-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+      </Link>
+    </div>
+  );
+}
+
 export function FieldShell({ children }: { children: ReactNode }) {
-  const { ready, session, team } = useFieldSession();
+  const { ready, session, team, title } = useFieldSession();
+  const pathname = usePathname();
   const { error, live } = useIncidents();
   useServiceWorker();
 
-  if (!ready) {
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <p className="animate-pulse font-sign text-3xl font-bold">FESTIVAL OS</p>
-      </div>
-    );
-  }
-
+  if (!ready) return <LoadingScreen />;
   if (!session) return <SignIn />;
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-line bg-night/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-3 px-5 py-3">
-          <Link href="/field" className="leading-tight">
-            <span className="block font-sign text-xl font-extrabold">FESTIVAL OS</span>
-            <span className="block text-xs text-muted">{team?.name}</span>
+      <header className="sticky top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+        <div className="glass-float mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
+          <Link href="/field" className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--cyan)] to-[var(--violet)] font-sign text-sm font-extrabold text-night shadow-[0_0_20px_-4px_var(--cyan)]">
+              OS
+            </span>
+            <span className="leading-tight">
+              <span className="block font-sign text-lg font-extrabold tracking-wide">FESTIVAL OS</span>
+              <span className="block text-[11px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
+            </span>
           </Link>
+          <HeaderActions />
+        </div>
+        <div className="mx-auto mt-2 flex max-w-md justify-end">
           <SyncBadge />
         </div>
         {error && (
-          <p role="alert" className="mx-auto max-w-md px-5 pb-3 text-sm text-high">
+          <p role="alert" className="mx-auto mt-2 max-w-md px-2 text-sm text-high">
             {error}
           </p>
         )}
-        {!live && <p className="mx-auto max-w-md px-5 pb-3 text-xs text-muted">Date locale: centrul de comandă nu vede acest telefon.</p>}
+        {!live && <p className="mx-auto mt-1 max-w-md px-2 text-xs text-muted">Date locale: centrul de comandă nu vede acest telefon.</p>}
       </header>
-      <div className="mx-auto w-full max-w-md flex-1 px-5 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      <SessionEffects />
+      <div key={pathname} className="page-enter mx-auto w-full max-w-md flex-1 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
         {children}
       </div>
       <BottomNav />

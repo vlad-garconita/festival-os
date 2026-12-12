@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useBackupTriage } from "@/lib/ai/backup-triage";
 import { useIncidents } from "@/lib/incident-store";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
@@ -35,6 +36,7 @@ const MAP_TONES =
 
 export function CommandCenter() {
   const { incidents, loading, live, online } = useIncidents();
+  useBackupTriage();
 
   if (loading) {
     return (
