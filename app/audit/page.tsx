@@ -1,5 +1,5 @@
-import { AuditLog } from "./audit-log";
+import { History } from "./history";
 
-export default function AuditPage() {
-  return <AuditLog />;
+export default function HistoryPage() {
+  return <History />;
 }
