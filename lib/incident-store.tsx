@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { teamName } from "./labels";
 import { DEMO_INCIDENTS, TEAMS } from "./mock-data";
-import { addToOutbox, readOutbox, removeFromOutbox, useOutbox, type IncidentReport } from "./outbox";
+import { addToOutbox, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
+import { compressPhoto, deletePhoto, readPhoto, savePhoto, uploadPhoto } from "./photos";
 import { supabase } from "./supabase";
 import type { HistoryEntry, Incident, IncidentStatus, Triage } from "./types";
 
@@ -17,7 +18,7 @@ interface IncidentStore {
   online: boolean;
   error: string | null;
   live: boolean;
-  reportIncident: (report: IncidentReport) => Promise<ReportResult>;
+  reportIncident: (report: IncidentReport, photo?: Blob | null) => Promise<ReportResult>;
   saveTriage: (incidentId: string, triage: Triage) => Promise<boolean>;
   approve: (incidentId: string, teamId: string) => Promise<boolean>;
   setTeamStatus: (incidentId: string, status: "in_lucru" | "rezolvat") => Promise<boolean>;
@@ -82,21 +83,37 @@ function applyChange(incidents: Incident[], change: Change) {
   return [...incidents, incident].sort((a, b) => reportedAt(b) - reportedAt(a));
 }
 
-async function sendReport(report: IncidentReport): Promise<"trimis" | "reincearca" | "respins"> {
-  if (!supabase) return "trimis";
+interface SendResult {
+  status: "trimis" | "reincearca" | "respins";
+  photoLost: boolean;
+}
+
+async function sendReport(report: OutboxReport): Promise<SendResult> {
+  if (!supabase) return { status: "trimis", photoLost: false };
+
+  let photoUrl = report.photoUrl;
+  let photoLost = false;
+  if (report.hasPhoto) {
+    const photo = await readPhoto(report.id).catch(() => null);
+    const upload = photo ? await uploadPhoto(report.id, photo) : null;
+    if (upload?.status === "reincearca") return { status: "reincearca", photoLost: false };
+    if (upload?.status === "trimisa") photoUrl = upload.url;
+    else photoLost = true;
+  }
+
   const { error } = await supabase
     .from("incidents")
     .insert({
       id: report.id,
       description: report.description,
       zone_id: report.zoneId,
-      photo_url: report.photoUrl,
+      photo_url: photoUrl,
       reported_by: report.reportedBy,
       reported_at: report.reportedAt,
     })
     .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
-  if (!error || error.code === DUPLICATE_KEY) return "trimis";
-  return INVALID_DATA.test(error.code ?? "") ? "respins" : "reincearca";
+  if (!error || error.code === DUPLICATE_KEY) return { status: "trimis", photoLost };
+  return { status: INVALID_DATA.test(error.code ?? "") ? "respins" : "reincearca", photoLost };
 }
 
 export function IncidentProvider({ children }: { children: ReactNode }) {
@@ -146,13 +163,15 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     async function send() {
       let next = readOutbox()[0];
       while (next) {
-        const result = await sendReport(next);
-        if (result === "reincearca") return;
-        if (result === "respins") {
+        const { status, photoLost } = await sendReport(next);
+        if (status === "reincearca") return;
+        if (status === "trimis" && photoLost) setError("Raportul s-a trimis, dar fără poză.");
+        if (status === "respins") {
           rejected.current.add(next.id);
           setError("Un raport nu a fost acceptat. Verifică descrierea și trimite-l din nou.");
         }
         removeFromOutbox(next.id);
+        if (next.hasPhoto) await deletePhoto(next.id).catch(() => undefined);
         next = readOutbox()[0];
       }
     }
@@ -276,8 +295,11 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     return false;
   }
 
-  async function reportIncident(report: IncidentReport): Promise<ReportResult> {
+  async function reportIncident(report: IncidentReport, photo?: Blob | null): Promise<ReportResult> {
     setError(null);
+    const compressed = photo ? await compressPhoto(photo).catch(() => null) : null;
+    if (photo && !compressed) setError("Poza nu a putut fi citită. Raportul pleacă fără ea.");
+
     if (!supabase) {
       apply({
         type: "save",
@@ -285,7 +307,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
           id: report.id,
           description: report.description,
           zoneId: report.zoneId,
-          photoUrl: report.photoUrl,
+          photoUrl: compressed ? URL.createObjectURL(compressed) : report.photoUrl,
           reportedBy: report.reportedBy,
           status: "raportat",
           triage: null,
@@ -296,7 +318,14 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       return "trimis";
     }
 
-    addToOutbox(report);
+    const hasPhoto = compressed
+      ? await savePhoto(report.id, compressed).then(
+          () => true,
+          () => false,
+        )
+      : false;
+    if (compressed && !hasPhoto) setError("Poza nu a putut fi salvată. Raportul pleacă fără ea.");
+    addToOutbox({ ...report, hasPhoto });
     await sendPending();
     if (rejected.current.has(report.id)) return "respins";
     return readOutbox().some((item) => item.id === report.id) ? "in_asteptare" : "trimis";

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { SelectField } from "@/components/ui/select-field";
 import { TEAMS } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
@@ -49,6 +50,7 @@ export function TeamTasks() {
               </p>
             </div>
             <p className="leading-relaxed">{task.description}</p>
+            {task.photoUrl && <IncidentPhoto url={task.photoUrl} place={zoneName(task.zoneId)} />}
             {task.triage && (
               <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted">
                 {task.triage.actions.map((action) => (
