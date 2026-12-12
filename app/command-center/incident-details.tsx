@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { SelectField } from "@/components/ui/select-field";
 import { TEAMS, ZONES } from "@/lib/mock-data";
 import {
@@ -63,6 +64,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
           {zoneName(incident.zoneId)}, raportat de {incident.reportedBy.toLowerCase()}
         </p>
         <p className="mt-3 leading-relaxed">{incident.description}</p>
+        {incident.photoUrl && <IncidentPhoto url={incident.photoUrl} place={zoneName(incident.zoneId)} />}
       </div>
 
       {triage ? (

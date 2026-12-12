@@ -65,7 +65,7 @@ Orice componentă client ia datele din `useIncidents()` (`lib/incident-store.tsx
 
 | Funcție | Cine o folosește | Ce face |
 |---------|------------------|---------|
-| `reportIncident(report)` | aplicația de teren | trimite un raport nou; id-ul vine din `newIncidentId()` |
+| `reportIncident(report, poza)` | aplicația de teren | trimite un raport nou; id-ul vine din `newIncidentId()`, poza e opțională |
 | `saveTriage(id, triage)` | AI | salvează analiza și cere aprobarea managerului |
 | `approve(id, teamId)` | centrul de comandă | aprobă și trimite echipa |
 | `setTeamStatus(id, status)` | aplicația de teren | `in_lucru`, apoi `rezolvat` |
@@ -73,6 +73,10 @@ Orice componentă client ia datele din `useIncidents()` (`lib/incident-store.tsx
 `saveTriage`, `approve` și `setTeamStatus` întorc `true` dacă s-a salvat. Altfel, mesajul e în `error`.
 
 `reportIncident` întoarce `trimis`, `in_asteptare` (fără internet, raportul e salvat pe telefon și pleacă singur) sau `respins` (date invalide). Coada (`lib/outbox.ts`) e în `pendingReports`. Un raport retrimis cu același id nu se dublează.
+
+Pentru poză, dă direct fișierul din `<input type="file" accept="image/*" capture="environment">`. E micșorată pe telefon, fără datele de localizare, și așteaptă în coadă dacă nu e internet. Dacă poza nu poate fi trimisă, raportul pleacă fără ea. Linkul ajunge în `incident.photoUrl`, iar `IncidentPhoto` din `components/ui` o afișează.
+
+Pozele sunt publice pentru cine are linkul. La demo folosiți doar poze făcute de voi, fără persoane reale rănite sau recognoscibile.
 
 Analiza AI trebuie să respecte tipul `Triage`: severitate și departament din listă, între 1 și 10 acțiuni. Altfel baza de date o refuză.
 
@@ -96,6 +100,6 @@ Lista se completează pe parcurs: biblioteci, componente open-source, seturi de 
 |----|-----------|------------------------|
 | Next.js, React, TypeScript, Tailwind CSS, ESLint | aplicația web | Nu (open-source) |
 | Supabase (Postgres, Realtime, supabase-js) | baza de date și actualizările live | Nu; schema e generată de AI |
-| Schibsted Grotesk, Big Shoulders (Google Fonts) | fonturi | Nu (open-source) |
+| Schibsted Grotesk, Big Shoulders (licență OFL, în `app/fonts`) | fonturi | Nu (open-source) |
 | Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, backend-ul, documentația | Da, generat de AI |
 | NOVA Fest 2027: zone, echipe, incidente | date demo inventate | Da, generat de AI |

@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
-import { Big_Shoulders, Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
 import { IncidentProvider } from "@/lib/incident-store";
 import "./globals.css";
 
-const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin", "latin-ext"] });
-const bigShoulders = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin", "latin-ext"] });
+const schibsted = localFont({
+  src: "./fonts/schibsted-grotesk.woff2",
+  variable: "--font-schibsted",
+  weight: "400 900",
+});
+const bigShoulders = localFont({
+  src: "./fonts/big-shoulders.woff2",
+  variable: "--font-big-shoulders",
+  weight: "100 900",
+});
 
 export const metadata: Metadata = {
   title: "FESTIVAL OS",

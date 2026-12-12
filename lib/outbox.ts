@@ -9,18 +9,22 @@ export interface IncidentReport {
   photoUrl: string | null;
 }
 
+export interface OutboxReport extends IncidentReport {
+  hasPhoto?: boolean;
+}
+
 const KEY = "festival-os:outbox";
-const EMPTY: IncidentReport[] = [];
+const EMPTY: OutboxReport[] = [];
 const listeners = new Set<() => void>();
 let cachedText: string | null = null;
 let cachedReports = EMPTY;
 
-export function readOutbox(): IncidentReport[] {
+export function readOutbox(): OutboxReport[] {
   const text = localStorage.getItem(KEY);
   if (text !== cachedText) {
     cachedText = text;
     try {
-      cachedReports = text ? (JSON.parse(text) as IncidentReport[]) : EMPTY;
+      cachedReports = text ? (JSON.parse(text) as OutboxReport[]) : EMPTY;
     } catch {
       cachedReports = EMPTY;
     }
@@ -28,12 +32,12 @@ export function readOutbox(): IncidentReport[] {
   return cachedReports;
 }
 
-function writeOutbox(reports: IncidentReport[]) {
+function writeOutbox(reports: OutboxReport[]) {
   localStorage.setItem(KEY, JSON.stringify(reports));
   listeners.forEach((listener) => listener());
 }
 
-export function addToOutbox(report: IncidentReport) {
+export function addToOutbox(report: OutboxReport) {
   const reports = readOutbox();
   if (reports.some((item) => item.id === report.id)) return;
   writeOutbox([...reports, report]);
