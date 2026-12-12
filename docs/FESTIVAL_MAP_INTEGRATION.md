@@ -32,7 +32,9 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
   Supabase Realtime. Harta nu deschide alt canal; un incident nou sau schimbat apare fără refresh.
   Incidentele `rezolvat` nu sunt afișate. Culoarea = `SEVERITY_COLOR[triage.severity]`, fără triage = `--color-low`.
   Severitatea critică are puls animat (oprit la `prefers-reduced-motion`).
-- **Localizare**: schema are doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
+- **Locul exact**: `incident.position` (`pos_x`, `pos_y` în bază, unități `MAP_SIZE`), opțional. Îl pune raportorul cu
+  pinul din `/field/report` sau îl aduce un cod QR cu linkul `/field/report?x=50&y=58`. Zona se deduce cu `nearestZone()`.
+- **Fără pin** știm doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
   afișare, nu ca locație reală. Un incident cu `zoneId` care nu există în `ZONES` **nu primește coordonate**: apare
   în lista „incidente fără zonă pe hartă”.
 - **Echipe**: `TEAMS` (`lib/mock-data.ts`), desenate la **postul alocat** (`Team.zoneId`). Ocupat/disponibil vine din

@@ -79,9 +79,10 @@ export function MapLabels({
           </div>
         </Anchor>
       )}
-      {incidentLabels.map(({ incident, zone, point }) => {
+      {incidentLabels.map((item) => {
+        const { incident, point } = item;
         const severity = incident.triage?.severity ?? null;
-        const height = markerHeight(zone) + incidentMarkerSize(severity, incident.id === selectedId) + 1.6;
+        const height = markerHeight(item) + incidentMarkerSize(severity, incident.id === selectedId) + 1.6;
         return (
           <Anchor key={incident.id} at={toWorld(point[0], point[1], height)}>
             <div className={CHIP}>

@@ -1,11 +1,11 @@
 import { MAP_SIZE, TEAMS, ZONES } from "@/lib/mock-data";
-import type { Incident, Severity, Team, Zone } from "@/lib/types";
+import type { Incident, MapPosition, Severity, Team, Zone } from "@/lib/types";
 
 // =====================================================================================
 // Geometria fictivă a festivalului, derivată din ZONES (lib/mock-data.ts).
 // Spațiul hărții: x ∈ [0, 100] de la vest la est, y ∈ [0, 66] de la nord (marea) la sud.
 // Spațiul 3D: x_lume = x − 50, z_lume = y − 33, y_lume = înălțimea. Marea e la −z.
-// Nimic de aici nu e o coordonată reală: incidentele sunt localizate doar la nivel de zonă.
+// Un incident cu `position` stă exact unde a pus raportorul pinul; restul sunt localizate doar la nivel de zonă.
 // =====================================================================================
 
 export type MapPoint = readonly [x: number, y: number];
@@ -178,14 +178,22 @@ export function routeLength(points: readonly MapPoint[]) {
 export interface PlacedIncident {
   incident: Incident;
   zone: Zone;
-  /** punct ales în interiorul zonei, doar pentru afișare (nu e o locație reală) */
+  /** pinul raportorului dacă `exact`, altfel un punct din zonă, doar pentru afișare */
   point: MapPoint;
+  exact: boolean;
 }
 
 export interface PlacedTeam {
   team: Team;
   zone: Zone;
   point: MapPoint;
+}
+
+/** Zona în care cade un punct sau, pe alei, cea mai apropiată. */
+export function nearestZone({ x, y }: MapPosition): Zone {
+  const gap = (zone: Zone) =>
+    Math.hypot(Math.max(0, Math.abs(x - zone.x) - zone.width / 2), Math.max(0, Math.abs(y - zone.y) - zone.depth / 2));
+  return ZONES.reduce((best, zone) => (gap(zone) < gap(best) ? zone : best));
 }
 
 /** Răsfiră n marcaje într-o grilă centrată în zonă, fără să iasă din ea. */
@@ -213,11 +221,15 @@ export function placeIncidents(incidents: readonly Incident[]) {
     else byZone.set(incident.zoneId, [...(byZone.get(incident.zoneId) ?? []), incident]);
   }
   const placed: PlacedIncident[] = [];
-  for (const [zoneId, items] of byZone) {
+  for (const [zoneId, all] of byZone) {
     const zone = ZONE_BY_ID.get(zoneId)!;
+    const items = all.filter((incident) => !incident.position);
+    for (const incident of all) {
+      if (incident.position) placed.push({ incident, zone, point: [incident.position.x, incident.position.y], exact: true });
+    }
     // ordine stabilă, ca marcajele să nu sară când se schimbă statusul
     const sorted = [...items].sort((a, b) => a.id.localeCompare(b.id));
-    sorted.forEach((incident, index) => placed.push({ incident, zone, point: spread(zone, sorted.length, index) }));
+    sorted.forEach((incident, index) => placed.push({ incident, zone, point: spread(zone, sorted.length, index), exact: false }));
   }
   return { placed, unlocated };
 }
@@ -238,8 +250,9 @@ export function placeTeams(teams: readonly Team[] = TEAMS): PlacedTeam[] {
   return placed;
 }
 
-/** Înălțimea la care plutește un marcaj deasupra zonei. */
-export function markerHeight(zone: Zone) {
+/** Înălțimea la care plutește un marcaj deasupra zonei, sau aproape de sol dacă pinul e în afara ei. */
+export function markerHeight({ zone, point }: PlacedIncident) {
+  if (!zoneContains(zone, point[0], point[1], 1)) return 3;
   return zone.kind === "scena" ? zone.height + 3 : zone.height + 2.2;
 }
 

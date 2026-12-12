@@ -34,6 +34,8 @@ interface IncidentRow {
   id: string;
   description: string;
   zone_id: string;
+  pos_x: number | null;
+  pos_y: number | null;
   photo_url: string | null;
   reported_by: string;
   status: IncidentStatus;
@@ -44,7 +46,7 @@ interface IncidentRow {
 
 type Change = { type: "save"; incident: Incident } | { type: "delete"; id: string };
 
-const COLUMNS = "id, description, zone_id, photo_url, reported_by, status, triage, team_id, history";
+const COLUMNS = "id, description, zone_id, pos_x, pos_y, photo_url, reported_by, status, triage, team_id, history";
 const REQUEST_TIMEOUT = 8000;
 const RETRY_INTERVAL = 5000;
 const DUPLICATE_KEY = "23505";
@@ -57,6 +59,7 @@ function fromRow(row: IncidentRow): Incident {
     id: row.id,
     description: row.description,
     zoneId: row.zone_id,
+    position: row.pos_x == null || row.pos_y == null ? null : { x: row.pos_x, y: row.pos_y },
     photoUrl: row.photo_url,
     reportedBy: row.reported_by,
     status: row.status,
@@ -108,6 +111,8 @@ async function sendReport(report: OutboxReport): Promise<SendResult> {
       id: report.id,
       description: report.description,
       zone_id: report.zoneId,
+      pos_x: report.position?.x ?? null,
+      pos_y: report.position?.y ?? null,
       photo_url: photoUrl,
       reported_by: report.reportedBy,
       reported_at: report.reportedAt,
@@ -123,6 +128,7 @@ async function toLocalIncident(report: OutboxReport): Promise<Incident> {
     id: report.id,
     description: report.description,
     zoneId: report.zoneId,
+    position: report.position ?? null,
     photoUrl: photo ? URL.createObjectURL(photo) : report.photoUrl,
     reportedBy: report.reportedBy,
     status: "raportat",

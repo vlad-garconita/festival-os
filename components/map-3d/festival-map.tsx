@@ -107,9 +107,14 @@ export function FestivalMap({
   const selectedPlaced = placed.find((item) => item.incident.id === selectedId) ?? null;
 
   const routeTarget = selectedZone?.id ?? selectedTeam?.zoneId ?? selectedPlaced?.zone.id ?? null;
+  const exactTarget = !selectedZone && !selectedTeam && selectedPlaced?.exact ? selectedPlaced.point : null;
   const route = useMemo<MapPoint[] | null>(
-    () => (focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null),
-    [focusZone, routeTarget],
+    () => {
+      const path = focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null;
+      // Ultimul segment duce până la pin, nu doar până la intrarea în zonă.
+      return path && exactTarget ? [...path, exactTarget] : path;
+    },
+    [focusZone, routeTarget, exactTarget],
   );
   const [initialFocus] = useState<MapPoint | null>(() => (focusZone ? [focusZone.x, focusZone.y] : null));
 

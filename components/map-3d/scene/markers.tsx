@@ -47,11 +47,11 @@ interface IncidentMarkerProps {
 }
 
 const IncidentMarker = memo(function IncidentMarker({ item, palette, selected, animate, touch, onSelect, onHover }: IncidentMarkerProps) {
-  const { incident, zone, point } = item;
+  const { incident, point } = item;
   const severity = incident.triage?.severity ?? null;
   const critical = severity === "critica";
   const color = severityColor(palette, severity);
-  const height = markerHeight(zone);
+  const height = markerHeight(item);
   const [x, , z] = toWorld(point[0], point[1]);
   const hover = useHover("incident", incident.id, onHover);
 

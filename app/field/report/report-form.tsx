@@ -4,20 +4,32 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { useFieldSync, type IncidentReport, type ReportStage, type SubmitResult } from "@/lib/field/sync";
-import { DEPARTMENTS, ZONES } from "@/lib/mock-data";
+import { nearestZone } from "@/components/map-3d/layout";
+import { DEPARTMENTS, MAP_SIZE, ZONES } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL } from "@/lib/labels";
-import type { DepartmentId, Severity } from "@/lib/types";
+import type { DepartmentId, MapPosition, Severity } from "@/lib/types";
 import { GlassCard } from "../_components/ui/glass-card";
 import { FuturisticInput, FuturisticSelect, FuturisticTextarea } from "../_components/ui/fields";
 import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
 import { AnimatedProgressBar } from "../_components/ui/progress";
 import { StatusIndicator } from "../_components/ui/status-indicator";
+import { LocationPicker } from "./location-picker";
 import { PhotoCapture } from "./photo-capture";
 
 // Categoria și severitatea sunt indicii pentru AI și pentru manager.
 // Clasificarea finală o face AI-ul, decizia o ia managerul.
 const CATEGORIES = ["Securitate", "Medical", "Aglomerație", "Tehnic", "Infrastructură", "Logistică", "Acces și bilete", "Curățenie", "Vreme", "Altceva"];
 const SEVERITIES: Severity[] = ["scazuta", "medie", "ridicata", "critica"];
+
+// Codul QR lipit într-un loc deschide /field/report?x=50&y=58, cu pinul deja pus.
+function positionFromLink(): MapPosition | null {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.get("x") || !params.get("y")) return null;
+  const x = Number(params.get("x"));
+  const y = Number(params.get("y"));
+  return x >= 0 && x <= MAP_SIZE.width && y >= 0 && y <= MAP_SIZE.depth ? { x, y } : null;
+}
 
 type Phase = { kind: "editing" } | { kind: "submitting"; stage: ReportStage } | { kind: "done"; result: SubmitResult; hadPhoto: boolean } | { kind: "failed"; message: string };
 
@@ -42,7 +54,8 @@ export function ReportForm() {
   const [description, setDescription] = useState("");
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [departmentId, setDepartmentId] = useState<DepartmentId | "">("");
-  const [zoneId, setZoneId] = useState(team?.zoneId ?? ZONES[0].id);
+  const [position, setPosition] = useState(positionFromLink);
+  const [zoneId, setZoneId] = useState(position ? nearestZone(position).id : (team?.zoneId ?? ZONES[0].id));
   const [fisier, setFisier] = useState<File | null>(null);
   const [touched, setTouched] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "editing" });
@@ -50,6 +63,16 @@ export function ReportForm() {
   const submitting = phase.kind === "submitting";
   const titleError = touched && !title.trim() ? "Scrie pe scurt ce s-a întâmplat." : null;
   const descriptionError = touched && !description.trim() ? "Descrie situația în câteva cuvinte." : null;
+
+  function choosePosition(next: MapPosition | null) {
+    setPosition(next);
+    if (next) setZoneId(nearestZone(next).id);
+  }
+
+  function chooseZone(next: string) {
+    setZoneId(next);
+    setPosition(null);
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -63,6 +86,7 @@ export function ReportForm() {
       severity,
       departmentId: departmentId || null,
       zoneId,
+      position,
     };
 
     setPhase({ kind: "submitting", stage: fisier ? "photo" : "sending" });
@@ -80,6 +104,7 @@ export function ReportForm() {
     setDescription("");
     setSeverity(null);
     setDepartmentId("");
+    setPosition(null);
     setFisier(null);
     setTouched(false);
     setPhase({ kind: "editing" });
@@ -220,7 +245,7 @@ export function ReportForm() {
         </Section>
 
         <Section index={3} title="Unde">
-          <FuturisticSelect label="Zona" value={zoneId} onChange={(event) => setZoneId(event.target.value)} disabled={submitting}>
+          <FuturisticSelect label="Zona" value={zoneId} onChange={(event) => chooseZone(event.target.value)} disabled={submitting}>
             {ZONES.map((zone) => (
               <option key={zone.id} value={zone.id}>
                 {zone.name}
@@ -228,6 +253,7 @@ export function ReportForm() {
               </option>
             ))}
           </FuturisticSelect>
+          <LocationPicker zoneId={zoneId} position={position} onChange={choosePosition} disabled={submitting} />
         </Section>
 
         <Section index={4} title="Poză">
