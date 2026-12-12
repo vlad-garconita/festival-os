@@ -1,17 +1,16 @@
 import type { Department, Incident, Team, Zone } from "./types";
 
 /**
- * Scenariu demo: Beach, Please! — DATE FICTIVE.
+ * Scenariu demo: NOVA Festival — festival FICTIV, cu DATE FICTIVE.
  *
- * Amplasamentul, zonele, echipele, persoanele și incidentele sunt inventate, doar inspirate
- * de un festival mare pe litoral. Nu provin din datele, hărțile sau sistemele reale ale
- * festivalului Beach, Please! și nu le reprezintă.
+ * Amplasamentul, zonele, echipele, persoanele și incidentele sunt inventate și nu reprezintă
+ * niciun festival real. FESTIVAL OS nu depinde de acest scenariu: numele și datele vin doar
+ * din acest fișier (sau din baza de date), deci se pot înlocui pentru orice festival.
  *
- * Partea de sus a hărții (y mic) este țărmul: Scena Principală e pe plajă, cu marea în spate.
- * ID-urile zonelor, echipelor și incidentelor sunt păstrate din versiunea anterioară, pentru că
- * sunt salvate și în baza de date (`zone_id`, `team_id`, istoric) și în `supabase/seed.sql`.
+ * ID-urile zonelor, echipelor și incidentelor sunt generice și stabile, pentru că sunt salvate
+ * și în baza de date (`zone_id`, `team_id`, istoric) și în `supabase/seed.sql`.
  */
-export const FESTIVAL = { name: "Beach, Please!", day: "Ziua 2 din 4 · date demo", capacity: 55000 };
+export const FESTIVAL = { name: "NOVA Festival", day: "Ziua 2 din 4 · date demo", capacity: 40000 };
 
 export const MAP_SIZE = { width: 100, depth: 66 };
 
@@ -24,19 +23,19 @@ export const DEPARTMENTS: Department[] = [
 ];
 
 export const ZONES: Zone[] = [
-  // Plaja și scenele
+  // Scenele și zona artiștilor
   { id: "main-stage", name: "Scena Principală", kind: "scena", x: 50, y: 11, width: 26, depth: 10, height: 12 },
   { id: "sunset-stage", name: "Scena Sunset", kind: "scena", x: 14, y: 25, width: 14, depth: 10, height: 8 },
   { id: "tech-stage", name: "Scena Arena", kind: "scena", x: 86, y: 25, width: 14, depth: 10, height: 8 },
   { id: "backstage", name: "Backstage & Artiști", kind: "zona", x: 78, y: 9, width: 14, depth: 7, height: 3 },
-  { id: "medical-plaja", name: "Medical Plajă", kind: "zona", x: 26, y: 10, width: 10, depth: 6, height: 3 },
-  { id: "beach-bar", name: "Beach Bar", kind: "zona", x: 68, y: 22, width: 12, depth: 6, height: 3 },
-  // Promenada și serviciile
-  { id: "food-court", name: "Food Court Promenadă", kind: "zona", x: 66, y: 41, width: 18, depth: 9, height: 3 },
+  { id: "medical-nord", name: "Punct Medical Nord", kind: "zona", x: 26, y: 10, width: 10, depth: 6, height: 3 },
+  { id: "bar-central", name: "Bar Central", kind: "zona", x: 68, y: 22, width: 12, depth: 6, height: 3 },
+  // Servicii
+  { id: "food-court", name: "Food Court", kind: "zona", x: 66, y: 41, width: 18, depth: 9, height: 3 },
   { id: "medical", name: "Punct Medical Central", kind: "zona", x: 36, y: 41, width: 13, depth: 7, height: 3 },
   { id: "pc-securitate", name: "PC Securitate", kind: "zona", x: 37, y: 55, width: 10, depth: 5, height: 3 },
   { id: "toalete-est", name: "Toalete Est", kind: "zona", x: 80, y: 57, width: 10, depth: 5, height: 3 },
-  { id: "camping", name: "Camping Dune", kind: "zona", x: 12, y: 46, width: 16, depth: 12, height: 2 },
+  { id: "camping", name: "Camping", kind: "zona", x: 12, y: 46, width: 16, depth: 12, height: 2 },
   // Intrări
   { id: "poarta-a", name: "Intrarea Principală", kind: "intrare", x: 50, y: 58, width: 12, depth: 5, height: 4 },
   { id: "poarta-b", name: "Intrarea Est", kind: "intrare", x: 93, y: 46, width: 10, depth: 5, height: 4 },
@@ -46,16 +45,16 @@ export const ZONES: Zone[] = [
 export const TEAMS: Team[] = [
   { id: "sec-1", name: "Securitate Intrări", departmentId: "securitate", zoneId: "poarta-a" },
   { id: "sec-2", name: "Securitate Front-of-Stage", departmentId: "securitate", zoneId: "main-stage" },
-  { id: "sec-3", name: "Patrulă Plajă", departmentId: "securitate", zoneId: "sunset-stage" },
+  { id: "sec-3", name: "Patrulă Mobilă", departmentId: "securitate", zoneId: "sunset-stage" },
   { id: "med-1", name: "Medical Central", departmentId: "medical", zoneId: "medical" },
   { id: "med-2", name: "Medical Front-of-Stage", departmentId: "medical", zoneId: "main-stage" },
-  { id: "med-3", name: "Salvamar Plajă", departmentId: "medical", zoneId: "medical-plaja" },
+  { id: "med-3", name: "Medical Nord", departmentId: "medical", zoneId: "medical-nord" },
   { id: "teh-1", name: "Tehnic Energie & Sunet", departmentId: "tehnic", zoneId: "backstage" },
   { id: "teh-2", name: "Tehnic Scene", departmentId: "tehnic", zoneId: "tech-stage" },
   { id: "log-1", name: "Logistică Acces", departmentId: "logistica", zoneId: "poarta-b" },
   { id: "log-2", name: "Logistică Aprovizionare", departmentId: "logistica", zoneId: "food-court" },
   { id: "cur-1", name: "Curățenie Camping", departmentId: "curatenie", zoneId: "camping" },
-  { id: "cur-2", name: "Curățenie Plajă", departmentId: "curatenie", zoneId: "sunset-stage" },
+  { id: "cur-2", name: "Curățenie Scene", departmentId: "curatenie", zoneId: "sunset-stage" },
 ];
 
 /** Numele echipei pentru istoricul demo, ca actorii să rămână sincronizați cu `TEAMS`. */
@@ -101,7 +100,7 @@ export const DEMO_INCIDENTS: Incident[] = [
       type: "Urgență medicală",
       severity: "critica",
       departmentId: "medical",
-      summary: "Persoană inconștientă în zona din față a scenei de pe plajă.",
+      summary: "Persoană inconștientă în zona din fața scenei.",
       actions: [
         "Trimiteți echipa medicală cea mai apropiată",
         "Eliberați culoarul din stânga scenei",
@@ -118,7 +117,7 @@ export const DEMO_INCIDENTS: Incident[] = [
   },
   {
     id: "INC-102",
-    description: "A căzut curentul la patru standuri din Food Court Promenadă.",
+    description: "A căzut curentul la patru standuri din Food Court.",
     zoneId: "food-court",
     photoUrl: null,
     reportedBy: "Personal food court",
@@ -140,7 +139,7 @@ export const DEMO_INCIDENTS: Incident[] = [
   },
   {
     id: "INC-101",
-    description: "Nisip ud și apă vărsată pe pasarela de lemn de lângă Scena Sunset, se alunecă.",
+    description: "Apă vărsată pe pasarela de lângă Scena Sunset, se alunecă.",
     zoneId: "sunset-stage",
     photoUrl: null,
     reportedBy: "Voluntar",
@@ -150,7 +149,7 @@ export const DEMO_INCIDENTS: Incident[] = [
       type: "Pericol de alunecare",
       severity: "medie",
       departmentId: "curatenie",
-      summary: "Suprafață udă pe o zonă de trecere de pe plajă.",
+      summary: "Suprafață udă pe o zonă de trecere.",
       actions: ["Semnalizați zona", "Curățați și uscați pasarela"],
       source: "demo",
     },
