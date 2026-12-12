@@ -1,6 +1,6 @@
 # Ierarhia
 
-Regulile sunt în `lib/hierarchy.ts`. Sunt un model general de festival, nu organigrama oficială Beach, Please!.
+Regulile sunt în `lib/hierarchy.ts`. Sunt un model general de festival, nu organigrama unui festival real.
 
 | Nivel | Ce alege la intrare | Ce poate face |
 |---|---|---|
