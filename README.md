@@ -80,6 +80,12 @@ Pozele sunt publice pentru cine are linkul. La demo folosiți doar poze făcute 
 
 Analiza AI trebuie să respecte tipul `Triage`: severitate și departament din listă, între 1 și 10 acțiuni. Altfel baza de date o refuză.
 
+**Testele automate nu rulează pe baza comună.** Porniți-le cu variabilele goale, ca să folosească datele locale (în Git Bash pe Windows sau în terminalul de Linux/Mac):
+
+```
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run dev
+```
+
 Baza de date acceptă doar ordinea raportat, analizat, aprobat, în lucru, rezolvat și scrie singură istoricul. Datele demo se resetează cu `supabase/seed.sql`.
 
 Demo-ul nu are conturi: oricine are linkul poate raporta și aproba.
