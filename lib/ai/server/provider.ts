@@ -1,13 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { AIIncidentAnalysisSchema } from "../schema";
+import { GroqProvider } from "./groq";
 
 // AIProvider: abstracția de furnizor. Restul aplicației nu știe ce model rulează.
 // Pentru alt furnizor: o clasă nouă care implementează AIProvider + o ramură în getProvider().
 // Cheile API stau DOAR pe server (variabile de mediu fără prefixul NEXT_PUBLIC_).
 
 // Sub maxDuration (60 s) din route.ts, cu tot cu reîncercare: altfel Vercel oprește funcția fără răspuns JSON.
-const TOTAL_TIMEOUT_MS = 50_000;
+export const TOTAL_TIMEOUT_MS = 50_000;
 
 export interface AIProviderResult {
   output: unknown; // JSON-ul brut; validarea o face IncidentAIValidator
@@ -69,11 +70,15 @@ class AnthropicProvider implements AIProvider {
 }
 
 export function getProvider(): AIProvider | null {
-  const provider = (process.env.AI_PROVIDER ?? "anthropic").toLowerCase();
+  const provider = (process.env.AI_PROVIDER || "groq").toLowerCase();
+  const effort = process.env.AI_EFFORT;
   if (provider === "none") return null;
+  if (provider === "groq") {
+    const models = [process.env.AI_MODEL || "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+    return new GroqProvider([...new Set(models)], effort === "medium" || effort === "high" ? effort : "low");
+  }
   if (provider === "anthropic") {
     // Fără ANTHROPIC_API_KEY, SDK-ul folosește și un profil `ant auth login`, dacă există pe server.
-    const effort = process.env.AI_EFFORT;
     return new AnthropicProvider(
       process.env.AI_MODEL || "claude-opus-5-5",
       effort === "low" || effort === "high" ? effort : "medium",

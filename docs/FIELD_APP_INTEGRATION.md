@@ -101,7 +101,7 @@ Din Profil se poate porni „Simulează offline”: oprește trimiterea, primire
 ## Variabile de mediu
 
 Vezi `.env.example`. Obligatorii pentru date live: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-Pentru AI: `ANTHROPIC_API_KEY` (doar server). Opționale: `AI_PROVIDER`, `AI_MODEL`, `AI_EFFORT`, `AI_WAVE_RADII_METERS`,
+Pentru AI: `GROQ_API_KEY` (doar server). Opționale: `AI_PROVIDER`, `AI_MODEL`, `AI_EFFORT`, `AI_WAVE_RADII_METERS`,
 `FESTIVAL_METERS_PER_MAP_UNIT`, `FESTIVAL_CONTEXT`.
 
 ## Testare pe telefon real (DE FĂCUT — nu a fost încă făcută pe un dispozitiv fizic)

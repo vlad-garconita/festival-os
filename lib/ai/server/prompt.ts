@@ -47,5 +47,5 @@ OTHER FIELDS
 - reasoning: brief justification, max 4 sentences.`;
 
 export function buildUserContent(input: IncidentAIInput) {
-  return `Analyse this incident. Mode: ${input.mode}. Wave ${input.ping_wave} (radius ${input.max_radius_meters} m).\n\n<input>\n${JSON.stringify(input, null, 2)}\n</input>`;
+  return `Analyse this incident. Mode: ${input.mode}. Wave ${input.ping_wave} (radius ${input.max_radius_meters} m).\n\n<input>\n${JSON.stringify(input)}\n</input>`;
 }

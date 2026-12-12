@@ -19,8 +19,10 @@ soluție, echipe de notificat, mesaj scurt, recomandări de escaladare și rezum
 | Legătura cu `incidents.triage` | `lib/ai/triage.ts` |
 | Flux client (aprobare, override, valuri) + `NotificationService` + `AuditService` | `lib/field/ai-actions.ts`, `lib/field/events.tsx` |
 
-Furnizorul implicit e Claude (`claude-opus-5-5`, structured outputs cu schema Zod, `effort` configurabil,
-fallback de model la refuz activat prin `fallbacks: "default"`). Pentru alt furnizor: o clasă care
+Furnizorul implicit e Groq, pe planul gratuit (`lib/ai/server/groq.ts`): modelul `openai/gpt-oss-120b`, cu
+`openai/gpt-oss-20b` ca rezervă când primul e la limită. Limitele gratuite sunt mici (aproximativ 8.000 de tokeni pe minut
+de model), deci cam o analiză pe minut de model. Claude rămâne disponibil cu `AI_PROVIDER=anthropic`, cu plată.
+Pentru alt furnizor: o clasă care
 implementează `AIProvider` + o ramură în `getProvider()`. Cheia stă doar pe server.
 
 ## Moduri
