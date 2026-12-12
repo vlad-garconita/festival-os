@@ -115,7 +115,7 @@ export function escalationOf(incident: Incident, incidents: Incident[], events: 
 export function withDecisionNames(incident: Incident, events: (Event & { actor: string })[]): Incident {
   const decisions = events.filter((event) => event.incident_id === incident.id && event.kind === "manager_decision");
   if (decisions.length === 0) return incident;
-  const approved = decisions.find((event) => event.payload.decision === "APPROVE")?.actor;
+  const approved = decisions.find((event) => event.payload.decision === "APPROVE" || event.payload.decision === "AUTO_DISPATCH")?.actor;
   const analyzed = decisions.find((event) => event.payload.decision === "MANUAL_TRIAGE")?.actor;
   return {
     ...incident,

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { claimedBy, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
@@ -93,6 +94,12 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
       await respond("INTARIRI");
       return true;
     }, { title: "Întăriri cerute", description: "Managerul primește cererea și poate trimite valul următor." });
+
+  const arrive = () =>
+    run("sosit", async () => {
+      await respond("SOSIT");
+      return true;
+    }, { title: "Ai ajuns", description: "Managerul și centrul de comandă văd că echipa e la incident." });
 
   const claim = () =>
     run("claim", async () => {
@@ -193,6 +200,11 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
               </div>
             </>
           )}
+          {view === "assigned" && task.status === "in_lucru" && myAnswer !== "SOSIT" && (
+            <MagneticButton variant="secondary" block onClick={arrive} disabled={busy !== null}>
+              {busy === "sosit" ? "Se salvează…" : "Am ajuns la incident"}
+            </MagneticButton>
+          )}
           {view === "assigned" && task.status === "in_lucru" && (
             <div className="grid grid-cols-[2fr_1fr] gap-2">
               <MagneticButton variant="success" block onClick={complete} disabled={busy !== null}>
@@ -204,6 +216,11 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
             </div>
           )}
         </div>
+      )}
+      {(task.status === "aprobat" || task.status === "in_lucru") && view !== "done" && !compact && (
+        <Link href={`/field/call/${task.id}`} className="mbtn mbtn--ghost mbtn--block mt-2">
+          Apel cu echipele trimise
+        </Link>
       )}
     </GlassCard>
   );

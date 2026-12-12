@@ -1,5 +1,6 @@
 "use client";
 
+import { IncidentCallPanel } from "@/components/call/incident-call-panel";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
@@ -193,6 +194,8 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
           Decide {MANAGER_TITLE[triage.departmentId]}. Urcă la tine în {Math.ceil(timeLeft / 1000)} s, dar poți aproba și acum.
         </p>
       )}
+
+      <IncidentCallPanel incident={incident} />
 
       {incident.status === "analizat" && triage ? (
         <form

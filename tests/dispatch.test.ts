@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { canJoinCall, roomState } from "@/lib/call/access";
+import { dispatchStage, dispatchedTeamIds, needsAutoDispatch, planDispatch, requiredDepartments } from "@/lib/dispatch/plan";
+import type { DepartmentId, Incident, Severity } from "@/lib/types";
+
+function incident(over: Partial<Incident> & { severity?: Severity; department?: DepartmentId; type?: string } = {}): Incident {
+  const { severity = "critica", department = "securitate", type = "Aglomerație", ...rest } = over;
+  return {
+    id: "INC-T1",
+    description: "Lumea împinge la gard, presiune mare.",
+    zoneId: "poarta-a",
+    photoUrl: null,
+    reportedBy: "Test",
+    status: "analizat",
+    triage: { type, severity, departmentId: department, summary: "Presiune în mulțime.", actions: ["Deschideți culoarul"], source: "ai" },
+    teamId: null,
+    history: [
+      { at: "2026-12-12T10:00:00Z", status: "raportat", actor: "Test" },
+      { at: "2026-12-12T10:00:05Z", status: "analizat", actor: "AI" },
+    ],
+    ...rest,
+  };
+}
+
+const busy = (id: string, teamId: string): Incident => ({ ...incident({ id }), id, status: "in_lucru", teamId });
+
+describe("reguli de severitate", () => {
+  it("scăzută și medie NU pornesc dispecerat automat (rămân la aprobarea managerului)", () => {
+    assert.equal(needsAutoDispatch(incident({ severity: "scazuta" })), false);
+    assert.equal(needsAutoDispatch(incident({ severity: "medie" })), false);
+    assert.equal(planDispatch(incident({ severity: "medie" }), []), null);
+  });
+  it("ridicată și critică pornesc dispecerat automat", () => {
+    assert.equal(needsAutoDispatch(incident({ severity: "ridicata" })), true);
+    assert.equal(needsAutoDispatch(incident({ severity: "critica" })), true);
+  });
+});
+
+describe("selecția echipelor", () => {
+  it("critic de aglomerație → securitate + medical, cele mai apropiate", () => {
+    const plan = planDispatch(incident(), [])!;
+    assert.equal(plan.primary?.departmentId, "securitate");
+    assert.equal(plan.primary?.teamId, "sec-1"); // postul ei e chiar la Intrarea Principală
+    assert.deepEqual(plan.support.map((pick) => pick.departmentId), ["medical"]);
+  });
+  it("bătaie ridicată fără rănit → doar securitate", () => {
+    const fight = incident({ severity: "ridicata", type: "Conflict", description: "Doi bărbați se ceartă și se îmbrâncesc." });
+    fight.triage!.summary = "Conflict verbal care escaladează.";
+    assert.deepEqual(requiredDepartments(fight).support, []);
+  });
+  it("bătaie cu rănit → securitate + medical", () => {
+    const fight = incident({ severity: "ridicata", type: "Bătaie", description: "Bătaie, un om e rănit la cap." });
+    assert.deepEqual(requiredDepartments(fight).support, ["medical"]);
+  });
+  it("urgență medicală critică → medical + securitate pentru culoar", () => {
+    const med = incident({ department: "medical", type: "Persoană leșinată", zoneId: "main-stage", description: "Un om a leșinat în față la scenă." });
+    const plan = planDispatch(med, [])!;
+    assert.equal(plan.primary?.departmentId, "medical");
+    assert.equal(plan.primary?.teamId, "med-2"); // Medical Front-of-Stage, la Scena Principală
+    assert.deepEqual(plan.support.map((pick) => pick.departmentId), ["securitate"]);
+  });
+  it("echipele ocupate sunt excluse", () => {
+    const plan = planDispatch(incident(), [busy("X1", "sec-1")])!;
+    assert.notEqual(plan.primary?.teamId, "sec-1");
+  });
+  it("echipele care au refuzat sunt excluse", () => {
+    const plan = planDispatch(incident(), [], ["sec-1"])!;
+    assert.notEqual(plan.primary?.teamId, "sec-1");
+  });
+  it("fără echipă eligibilă → primary null + departamentul lipsă raportat (nu eșuează în tăcere)", () => {
+    const all = ["sec-1", "sec-2", "sec-3"].map((team, index) => busy(`B${index}`, team));
+    const plan = planDispatch(incident(), all)!;
+    assert.equal(plan.primary, null);
+    assert.ok(plan.missing.includes("securitate"));
+  });
+});
+
+describe("ciclul de viață", () => {
+  const dispatched = { ...incident(), status: "aprobat" as const, teamId: "sec-1" };
+  const ping = { incident_id: "INC-T1", kind: "ping", team_id: "sec-1", payload: {} };
+  const accept = { incident_id: "INC-T1", kind: "response", team_id: "sec-1", payload: { answer: "POT" } };
+  const arrived = { incident_id: "INC-T1", kind: "response", team_id: "sec-1", payload: { answer: "SOSIT" } };
+  it("trece prin pașii ceruți", () => {
+    assert.equal(dispatchStage(incident({ status: "raportat" }), []), "INCIDENT_RECEIVED");
+    assert.equal(dispatchStage(incident(), []), "AI_ANALYSIS");
+    assert.equal(dispatchStage(dispatched, []), "AUTO_DISPATCH_INITIATED");
+    assert.equal(dispatchStage(dispatched, [ping]), "CREW_NOTIFIED");
+    assert.equal(dispatchStage(dispatched, [ping, accept]), "CREW_ACCEPTED");
+    assert.equal(dispatchStage({ ...dispatched, status: "in_lucru" }, [ping, accept]), "CREW_EN_ROUTE");
+    assert.equal(dispatchStage({ ...dispatched, status: "in_lucru" }, [ping, accept, arrived]), "INTERVENTION_IN_PROGRESS");
+    assert.equal(dispatchStage({ ...dispatched, status: "rezolvat" }, []), "RESOLVED");
+  });
+});
+
+describe("accesul la apel", () => {
+  const active = { ...incident(), status: "in_lucru" as const, teamId: "sec-1" };
+  const events = [{ incident_id: "INC-T1", kind: "ping", team_id: "med-1", payload: {} }];
+  it("directorul și managerul intră în orice apel activ, fără invitație", () => {
+    assert.equal(canJoinCall("director", null, active, []), true);
+    assert.equal(canJoinCall("manager", null, active, []), true);
+  });
+  it("echipele trimise intră; celelalte nu", () => {
+    assert.deepEqual(dispatchedTeamIds(events, active).sort(), ["med-1", "sec-1"]);
+    assert.equal(canJoinCall("team_lead", "sec-1", active, events), true);
+    assert.equal(canJoinCall("staff", "med-1", active, events), true);
+    assert.equal(canJoinCall("staff", "teh-1", active, events), false);
+  });
+  it("după rezolvare apelul se închide pentru toți", () => {
+    assert.equal(canJoinCall("director", null, { ...active, status: "rezolvat" }, events), false);
+    assert.equal(roomState({ ...active, status: "rezolvat" }, events, 3), "ENDED");
+  });
+  it("starea camerei", () => {
+    assert.equal(roomState(active, [{ incident_id: "INC-T1", kind: "manager_decision", team_id: null, payload: { decision: "CALL_ROOM_CREATED" } }], 0), "CREATED");
+    assert.equal(roomState(active, events, 1), "WAITING_FOR_PARTICIPANTS");
+    assert.equal(roomState(active, events, 2), "ACTIVE");
+  });
+});

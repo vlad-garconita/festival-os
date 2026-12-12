@@ -4,10 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useIncidents } from "@/lib/incident-store";
+import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
 import { useAutoTriage } from "@/lib/field/auto-triage";
 import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
 import { useFieldSession } from "@/lib/field/session";
+import { useFieldSync } from "@/lib/field/sync";
 import { BottomNav } from "./bottom-nav";
+import { EmergencyAlert } from "./emergency-alert";
 import { SignIn } from "./sign-in";
 import { SyncBadge } from "./sync-badge";
 import { LoadingScreen } from "./ui/loading-screen";
@@ -24,8 +27,13 @@ function useServiceWorker() {
 
 // Rulează doar cu sesiune activă: confirmări de livrare + analiza AI după sincronizare.
 function SessionEffects() {
+  const { isManager } = useFieldSession();
+  const { myReportIds } = useFieldSync();
   useDeliveryAcks();
   useAutoTriage();
+  // Dispecerat automat pentru incidente ridicate / critice: telefonul care a raportat pornește primul,
+  // managerii preiau după 3 s, restul telefoanelor după 8 s (dacă nimeni n-a făcut-o încă).
+  useAutoDispatch({ graceMs: isManager ? 3000 : 8000, preferredIds: myReportIds });
   return null;
 }
 
@@ -91,6 +99,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
         {!live && <p className="mx-auto mt-1 max-w-md px-2 text-xs text-muted">Date locale: centrul de comandă nu vede acest telefon.</p>}
       </header>
       <SessionEffects />
+      <EmergencyAlert />
       <div key={pathname} className="page-enter mx-auto w-full max-w-md flex-1 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
         {children}
       </div>
