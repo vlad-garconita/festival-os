@@ -96,6 +96,6 @@ Lista se completează pe parcurs: biblioteci, componente open-source, seturi de 
 |----|-----------|------------------------|
 | Next.js, React, TypeScript, Tailwind CSS, ESLint | aplicația web | Nu (open-source) |
 | Supabase (Postgres, Realtime, supabase-js) | baza de date și actualizările live | Nu; schema e generată de AI |
-| Schibsted Grotesk, Big Shoulders (Google Fonts) | fonturi | Nu (open-source) |
+| Schibsted Grotesk, Big Shoulders (licență OFL, în `app/fonts`) | fonturi | Nu (open-source) |
 | Claude Code (Claude Opus 5.5) | structura, designul și codul din Faza 1, backend-ul, documentația | Da, generat de AI |
 | NOVA Fest 2027: zone, echipe, incidente | date demo inventate | Da, generat de AI |
