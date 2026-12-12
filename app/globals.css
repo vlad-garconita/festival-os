@@ -18,6 +18,13 @@
   --font-sign: var(--font-big-shoulders), sans-serif;
 }
 
+/* Accente secundare ale Command Center (harta 3D: elemente tehnice selectate, echipe).
+   Field App le suprascrie în .field-app (field.css). */
+:root {
+  --cyan: #6fd0dc;
+  --violet: #a993e6;
+}
+
 body {
   background: var(--color-night);
   color: var(--color-ink);

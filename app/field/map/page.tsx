@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { FestivalMap } from "@/components/map-3d/festival-map";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL, ZONES } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
-import { FestivalMapSlot, type MapIncidentRef } from "../_components/festival-map-slot";
 import { GlassCard } from "../_components/ui/glass-card";
 import { AnimatedBadge, StatusIndicator } from "../_components/ui/status-indicator";
 
@@ -14,18 +14,6 @@ export default function FieldMapPage() {
   const { team } = useFieldSession();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const mapIncidents = useMemo<MapIncidentRef[]>(
-    () =>
-      incidents.map((incident) => ({
-        id: incident.id,
-        zoneId: incident.zoneId,
-        status: incident.status,
-        severity: incident.triage?.severity ?? null,
-        label: incident.triage?.type ?? "În analiză",
-        reportedAt: incident.history[0]?.at ?? "",
-      })),
-    [incidents],
-  );
   const open = incidents.filter((incident) => incident.status !== "rezolvat");
   const byZone = ZONES.map((zone) => ({ zone, items: open.filter((incident) => incident.zoneId === zone.id) })).filter((group) => group.items.length > 0);
 
@@ -39,14 +27,15 @@ export default function FieldMapPage() {
         </p>
       </div>
 
-      <FestivalMapSlot
-        festivalId="nova-fest-2027"
-        zones={ZONES.map(({ id, name, kind }) => ({ id, name, kind }))}
-        incidents={mapIncidents}
-        selectedIncidentId={selectedId}
-        focusZoneId={team?.zoneId ?? null}
-        onSelectIncident={setSelectedId}
-      />
+      <div className="glass-panel relative aspect-[4/5] overflow-hidden sm:aspect-[4/3]">
+        <FestivalMap
+          incidents={incidents}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          focusZoneId={team?.zoneId ?? null}
+          variant="mobile"
+        />
+      </div>
 
       <section aria-label="Incidente deschise pe zone" className="space-y-3">
         <h2 className="font-sign text-2xl font-bold">Pe zone</h2>

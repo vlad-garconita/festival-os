@@ -1,87 +1,444 @@
 "use client";
 
-import { MAP_SIZE, ZONES } from "@/lib/mock-data";
-import { SEVERITY_COLOR } from "@/lib/labels";
+import dynamic from "next/dynamic";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { teamWorkload } from "@/app/command-center/metrics";
+import { zoneName } from "@/lib/labels";
+import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
+import { createSimulatedCrowdSource } from "./crowd-density";
+import { FestivalMap2D } from "./festival-map-2d";
+import type { MapLayers } from "./festival-scene";
+import { placeIncidents, placeTeams, routeBetweenZones, ZONE_BY_ID, type MapPoint } from "./layout";
+import {
+  CameraControls,
+  LayerToolbar,
+  MapLegend,
+  MapSearch,
+  TeamPanel,
+  UnlocatedIncidents,
+  ZonePanel,
+  type SearchResult,
+} from "./map-overlay";
+import { MapLabels } from "./map-labels";
+import type { CameraCommands, ViewMode } from "./scene/camera-rig";
+import type { HoverTarget } from "./scene/markers";
+import { readTheme, type MapTheme } from "./theme";
+
+// =====================================================================================
+// Harta 3D a festivalului, o singură componentă montată în Command Center (desktop)
+// și în Field App (mobile). Primește incidentele live din `useIncidents()` prin props;
+// nu deschide alt canal Realtime și nu are date proprii despre incidente sau echipe.
+// =====================================================================================
 
 export interface FestivalMapProps {
+  /** din lib/types.ts, vin live din Supabase prin `useIncidents()` */
   incidents: Incident[];
   selectedId: string | null;
   onSelect: (incidentId: string) => void;
+  /** zona echipei: camera se centrează acolo, iar traseele pornesc de acolo */
+  focusZoneId?: string | null;
+  onSelectZone?: (zoneId: string) => void;
+  /** "mobile" = controale touch, mai puține detalii */
+  variant?: "desktop" | "mobile";
+  className?: string;
 }
 
-export function FestivalMap({ incidents, selectedId, onSelect }: FestivalMapProps) {
-  const open = incidents.filter((incident) => incident.status !== "rezolvat");
+const FestivalScene = dynamic(() => import("./festival-scene").then((module) => module.FestivalScene), {
+  ssr: false,
+  loading: () => <MapLoading />,
+});
+
+type Selection = { kind: "zone"; id: string } | { kind: "team"; id: string } | null;
+
+const DEFAULT_LAYERS: MapLayers = { incidents: true, teams: true, labels: true, crowd: false };
+
+export function FestivalMap({
+  incidents,
+  selectedId,
+  onSelect,
+  focusZoneId = null,
+  onSelectZone,
+  variant = "desktop",
+  className = "",
+}: FestivalMapProps) {
+  const compact = variant === "mobile";
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const commandsRef = useRef<CameraCommands>(null);
+  const compassRef = useRef<HTMLSpanElement>(null);
+  const labelLayerRef = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<HoverTarget>(null);
+
+  // Tema se citește o dată de pe elementul hărții, ca să prindă culorile paginii (auriu / cyan).
+  const [theme, setTheme] = useState<MapTheme | null>(null);
+  // Legenda pornește deschisă doar dacă harta are loc pentru ea fără să acopere festivalul.
+  const [roomyMap, setRoomyMap] = useState(false);
+  const attachRoot = useCallback((element: HTMLDivElement | null) => {
+    rootRef.current = element;
+    if (!element) return;
+    setTheme((current) => current ?? readTheme(element));
+    setRoomyMap(element.clientHeight >= 520 && element.clientWidth >= 720);
+  }, []);
+
+  const webgl = useSyncExternalStore(subscribeNothing, detectWebGL, () => null);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
+  const canFullscreen = useSyncExternalStore(subscribeNothing, () => document.fullscreenEnabled === true, () => false);
+  const fullscreen = useSyncExternalStore(
+    subscribeFullscreen,
+    () => document.fullscreenElement !== null && document.fullscreenElement === rootRef.current,
+    () => false,
+  );
+
+  const [mode, setMode] = useState<ViewMode>("3d");
+  const [layers, setLayers] = useState<MapLayers>(DEFAULT_LAYERS);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const crowdSource = useMemo(() => createSimulatedCrowdSource(), []);
+
+  // ---- date derivate (incidentele reale → marcaje; echipele → postul alocat) ----
+  const { placed, unlocated } = useMemo(() => placeIncidents(incidents), [incidents]);
+  const placedTeams = useMemo(() => placeTeams(TEAMS), []);
+  const workload = useMemo(() => teamWorkload(TEAMS, incidents), [incidents]);
+  const busyTeamIds = useMemo(() => new Set(workload.filter((item) => item.busy).map((item) => item.team.id)), [workload]);
+
+  const focusZone = (focusZoneId && ZONE_BY_ID.get(focusZoneId)) || null;
+  const selectedZone = selection?.kind === "zone" ? (ZONE_BY_ID.get(selection.id) ?? null) : null;
+  const selectedTeam = selection?.kind === "team" ? (TEAMS.find((team) => team.id === selection.id) ?? null) : null;
+  const selectedPlaced = placed.find((item) => item.incident.id === selectedId) ?? null;
+
+  const routeTarget = selectedZone?.id ?? selectedTeam?.zoneId ?? selectedPlaced?.zone.id ?? null;
+  const route = useMemo<MapPoint[] | null>(
+    () => (focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null),
+    [focusZone, routeTarget],
+  );
+  const [initialFocus] = useState<MapPoint | null>(() => (focusZone ? [focusZone.x, focusZone.y] : null));
+
+  // ---- camera urmează selecția venită din afara hărții (listă, detalii) ----
+  const lastSelectedId = useRef(selectedId);
+  useEffect(() => {
+    if (selectedId === lastSelectedId.current) return;
+    lastSelectedId.current = selectedId;
+    const target = placed.find((item) => item.incident.id === selectedId);
+    if (target) commandsRef.current?.flyTo(target.point, 2.2);
+  }, [selectedId, placed]);
+
+  const lastFocusId = useRef(focusZoneId);
+  useEffect(() => {
+    if (focusZoneId === lastFocusId.current) return;
+    lastFocusId.current = focusZoneId;
+    const zone = focusZoneId ? ZONE_BY_ID.get(focusZoneId) : null;
+    if (zone) commandsRef.current?.flyTo([zone.x, zone.y], 2.4);
+  }, [focusZoneId]);
+
+  // ---- acțiuni ----
+  const selectIncident = useCallback(
+    (id: string) => {
+      setSelection(null);
+      onSelect(id);
+    },
+    [onSelect],
+  );
+  const selectZone = useCallback(
+    (id: string) => {
+      setSelection({ kind: "zone", id });
+      onSelectZone?.(id);
+    },
+    [onSelectZone],
+  );
+  const selectTeam = useCallback((id: string) => setSelection({ kind: "team", id }), []);
+  const clearSelection = useCallback(() => setSelection(null), []);
+
+  function pickSearchResult(result: SearchResult) {
+    if (result.kind === "zone") {
+      selectZone(result.id);
+      const zone = ZONE_BY_ID.get(result.id);
+      if (zone) commandsRef.current?.flyTo([zone.x, zone.y], 2.6);
+    } else if (result.kind === "incident") {
+      selectIncident(result.id);
+      const target = placed.find((item) => item.incident.id === result.id);
+      if (target) commandsRef.current?.flyTo(target.point, 2.6);
+    } else {
+      selectTeam(result.id);
+      const target = placedTeams.find((item) => item.team.id === result.id);
+      if (target) commandsRef.current?.flyTo(target.point, 3);
+    }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen();
+  }
+
+  const show2D = webgl === false || sceneFailed;
+  const ready = theme !== null && webgl !== null;
+
+  let panel: ReactNode = null;
+  if (selectedZone) {
+    panel = (
+      <ZonePanel
+        zone={selectedZone}
+        incidents={incidents}
+        teams={TEAMS.filter((team) => team.zoneId === selectedZone.id)}
+        routeFromPost={route !== null}
+        isPost={selectedZone.id === focusZone?.id}
+        onSelectIncident={selectIncident}
+        onSelectTeam={selectTeam}
+        onClose={clearSelection}
+        compact={compact}
+      />
+    );
+  } else if (selectedTeam) {
+    const load = workload.find((item) => item.team.id === selectedTeam.id);
+    const activeIds = new Set(load?.activeIncidentIds ?? []);
+    panel = (
+      <TeamPanel
+        team={selectedTeam}
+        busy={load?.busy ?? false}
+        activeIncidents={incidents.filter((incident) => activeIds.has(incident.id))}
+        onSelectIncident={selectIncident}
+        onShowPost={() => selectZone(selectedTeam.zoneId)}
+        onClose={clearSelection}
+        compact={compact}
+      />
+    );
+  }
 
   return (
-    <svg
-      viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.depth}`}
-      role="group"
-      aria-label="Harta festivalului"
-      className="h-full w-full"
+    <div
+      ref={attachRoot}
+      role="region"
+      aria-label="Harta 3D a festivalului"
+      data-map="festival-3d"
+      className={`@container relative h-full w-full overflow-hidden select-none ${
+        compact ? "" : "rounded-lg border border-line bg-night/40"
+      } ${fullscreen ? "bg-night" : ""} ${className}`}
+      onKeyDown={(event) => {
+        if (event.target instanceof HTMLInputElement) return;
+        if (event.key === "+" || event.key === "=") commandsRef.current?.zoomBy(1.4);
+        else if (event.key === "-") commandsRef.current?.zoomBy(1 / 1.4);
+        else if (event.key === "0") commandsRef.current?.reset();
+      }}
     >
-      <path
-        d="M50 56 V20 M50 34 H84 M50 34 H16 M24 57 V34 M90 46 H76 M50 49 H24"
-        fill="none"
-        stroke="var(--color-surface)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {ZONES.map((zone) => (
-        <g key={zone.id}>
-          <rect
-            x={zone.x - zone.width / 2}
-            y={zone.y - zone.depth / 2}
-            width={zone.width}
-            height={zone.depth}
-            rx={zone.kind === "intrare" ? 2.5 : 0.8}
-            fill={zone.kind === "scena" ? "var(--color-raised)" : "var(--color-surface)"}
-            stroke="var(--color-line)"
-            strokeWidth="0.3"
+      {!ready ? (
+        <MapLoading />
+      ) : show2D ? (
+        <div className="absolute inset-0 p-3 pt-14">
+          <FestivalMap2D
+            incidents={placed}
+            selectedId={selectedId}
+            focusZoneId={focusZoneId}
+            onSelect={selectIncident}
+            onSelectZone={selectZone}
           />
-          <text
-            x={zone.x}
-            y={zone.y + zone.depth / 2 + 2.6}
-            textAnchor="middle"
-            fill="var(--color-ink)"
-            fontSize={zone.kind === "scena" ? 2.5 : 2}
-            fontWeight="600"
-          >
-            {zone.name}
-          </text>
-        </g>
-      ))}
-      {open.map((incident) => {
-        const zone = ZONES.find((item) => item.id === incident.zoneId);
-        if (!zone) return null;
-        const inZone = open.filter((item) => item.zoneId === incident.zoneId);
-        const x = zone.x + (inZone.indexOf(incident) - (inZone.length - 1) / 2) * 4;
-        const y = zone.y;
-        const color = incident.triage ? SEVERITY_COLOR[incident.triage.severity] : "var(--color-low)";
-        const selected = incident.id === selectedId;
-        return (
-          <g
-            key={incident.id}
-            role="button"
-            tabIndex={0}
-            aria-label={`${incident.triage?.type ?? "Incident"}, ${zone.name}`}
-            aria-pressed={selected}
-            className="cursor-pointer"
-            onClick={() => onSelect(incident.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onSelect(incident.id);
-              }
-            }}
-          >
-            <circle cx={x} cy={y} r="3" fill="transparent" />
-            {selected && <circle cx={x} cy={y} r="2.1" fill="none" stroke="var(--color-ink)" strokeWidth="0.4" />}
-            <circle cx={x} cy={y} r="1.3" fill={color} />
-          </g>
-        );
-      })}
-    </svg>
+        </div>
+      ) : (
+        <SceneBoundary onError={() => setSceneFailed(true)}>
+          <div className="absolute inset-0 touch-none">
+            <FestivalScene
+              theme={theme}
+              lowDetail={compact}
+              touch={compact}
+              animate={!reducedMotion}
+              mode={mode}
+              layers={layers}
+              incidents={placed}
+              teams={placedTeams}
+              busyTeamIds={busyTeamIds}
+              selectedIncidentId={selectedId}
+              selectedZone={selectedZone}
+              selectedTeamId={selectedTeam?.id ?? null}
+              focusZone={focusZone}
+              initialFocus={initialFocus}
+              route={route}
+              crowdSource={layers.crowd ? crowdSource : null}
+              commandsRef={commandsRef}
+              compassRef={compassRef}
+              labelLayerRef={labelLayerRef}
+              onHover={setHover}
+              onSelectIncident={selectIncident}
+              onSelectZone={selectZone}
+              onSelectTeam={selectTeam}
+              onClearSelection={clearSelection}
+            />
+          </div>
+          <MapLabels
+            layerRef={labelLayerRef}
+            compact={compact}
+            layers={layers}
+            incidents={placed}
+            teams={placedTeams}
+            selectedId={selectedId}
+            selectedTeamId={selectedTeam?.id ?? null}
+            selectedZone={selectedZone}
+            focusZone={focusZone}
+            hover={hover}
+          />
+        </SceneBoundary>
+      )}
+
+      {ready && (
+        <>
+          {/* sus-stânga: căutare și straturi */}
+          <div className="pointer-events-none absolute left-2 top-2 z-40 flex flex-row items-start gap-2 @md:left-3 @md:top-3">
+            <div className="pointer-events-auto">
+              <MapSearch incidents={incidents} teams={TEAMS} onPick={pickSearchResult} compact={compact} />
+            </div>
+            {!show2D && (
+              <div className="pointer-events-auto">
+                <LayerToolbar
+                  layers={layers}
+                  compact={compact}
+                  onToggle={(key) => setLayers((current) => ({ ...current, [key]: !current[key] }))}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* sus-centru: avertismente despre natura datelor */}
+          <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex flex-col items-center gap-1.5 px-14 @md:top-16">
+            {show2D && (
+              <p className="pointer-events-auto rounded-md border border-line bg-surface/90 px-2.5 py-1 text-[11px] text-muted">
+                Plan 2D: browserul nu poate afișa harta 3D.
+              </p>
+            )}
+            {layers.crowd && !show2D && (
+              <p className="pointer-events-auto rounded-md border border-high/50 bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-high">
+                Densitate public: SIMULARE, nu sunt măsurători reale
+              </p>
+            )}
+          </div>
+
+          {/* panoul contextual */}
+          {panel && (
+            <div
+              className={`pointer-events-none absolute z-40 flex ${
+                compact
+                  ? "inset-x-2 bottom-14 max-h-[58%] items-end"
+                  : "inset-x-2 bottom-14 max-h-[60%] items-end @2xl:inset-x-auto @2xl:bottom-16 @2xl:right-3 @2xl:top-3 @2xl:max-h-none @2xl:items-start"
+              }`}
+            >
+              <div className="pointer-events-auto flex max-h-full w-full">{panel}</div>
+            </div>
+          )}
+
+          {/* jos-stânga: legendă și incidente fără zonă */}
+          <div className="pointer-events-none absolute bottom-2 left-2 z-30 flex flex-col items-start gap-2 @md:bottom-3 @md:left-3">
+            <div className="pointer-events-auto">
+              <UnlocatedIncidents incidents={unlocated} onSelect={selectIncident} />
+            </div>
+            {!(compact && panel) && (
+              <div className="pointer-events-auto">
+                <MapLegend theme={theme} crowd={layers.crowd} defaultOpen={!compact && roomyMap} />
+              </div>
+            )}
+          </div>
+
+          {/* jos-dreapta: controale de cameră */}
+          {!show2D && (
+            <div className="pointer-events-auto absolute bottom-2 right-2 z-30 @md:bottom-3 @md:right-3">
+              <CameraControls
+                mode={mode}
+                onZoomIn={() => commandsRef.current?.zoomBy(1.4)}
+                onZoomOut={() => commandsRef.current?.zoomBy(1 / 1.4)}
+                onReset={() => {
+                  clearSelection();
+                  commandsRef.current?.reset();
+                }}
+                onToggleMode={() => setMode((current) => (current === "3d" ? "2d" : "3d"))}
+                onFaceNorth={() => commandsRef.current?.faceNorth()}
+                compassRef={compassRef}
+                fullscreen={fullscreen}
+                canFullscreen={canFullscreen && !compact}
+                onToggleFullscreen={toggleFullscreen}
+              />
+            </div>
+          )}
+
+          {/* pentru cititoarele de ecran: incidentele de pe hartă ca butoane */}
+          {!show2D && (
+            <ul className="sr-only" aria-label="Incidente pe hartă">
+              {placed.map(({ incident, zone }) => (
+                <li key={incident.id}>
+                  <button type="button" aria-pressed={incident.id === selectedId} onClick={() => selectIncident(incident.id)}>
+                    {incident.triage?.type ?? "Incident neanalizat"}, {zone.name}
+                  </button>
+                </li>
+              ))}
+              {unlocated.map((incident) => (
+                <li key={incident.id}>
+                  <button type="button" aria-pressed={incident.id === selectedId} onClick={() => selectIncident(incident.id)}>
+                    {incident.triage?.type ?? "Incident neanalizat"}, zonă necunoscută ({zoneName(incident.zoneId)})
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
+}
+
+function MapLoading() {
+  return (
+    <div role="status" className="absolute inset-0 grid place-items-center">
+      <div className="flex flex-col items-center gap-3 text-xs text-muted">
+        <span className="size-7 animate-spin rounded-full border-2 border-line border-t-gold" aria-hidden />
+        Se încarcă harta 3D…
+      </div>
+    </div>
+  );
+}
+
+/** Dacă scena 3D aruncă o eroare (ex. contextul WebGL nu poate fi creat), trecem la planul 2D. */
+class SceneBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("Harta 3D nu a pornit, se afișează planul 2D.", error);
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+// ---- detectări din browser (fără setState în efecte) ----
+
+const subscribeNothing = () => () => {};
+
+let webglSupport: boolean | null = null;
+function detectWebGL() {
+  if (webglSupport === null) {
+    try {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+      webglSupport = context !== null;
+      // eliberăm imediat contextul de test: browserele permit doar câteva contexte WebGL deodată
+      context?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webglSupport = false;
+    }
+  }
+  return webglSupport;
+}
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+function subscribeReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function prefersReducedMotion() {
+  return window.matchMedia(REDUCED_MOTION).matches;
+}
+
+function subscribeFullscreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
 }

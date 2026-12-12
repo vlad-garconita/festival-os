@@ -1,55 +1,73 @@
-# Harta 3D a festivalului: contractul de integrare
+# Harta 3D a festivalului
 
-Harta 3D interactivă **nu este construită** în Field App. Există doar un loc rezervat, cu marginile clare,
-ca harta reală să poată fi montată fără să se schimbe restul aplicației.
+Harta e **o singură componentă**, montată în două locuri, cu aceleași date:
 
-- Componentă: `FestivalMapSlot` — `app/field/_components/festival-map-slot.tsx`
-- Folosită în: `/field/map` (`app/field/map/page.tsx`)
-- Marcaj DOM: `data-map-slot="festival-3d"`
-- Ce afișează acum: un panou de sticlă cu grilă animată și textul „INTERACTIVE 3D MAP — INTEGRATION PENDING”.
-  Nu desenează zone, nu are coordonate inventate și nu arată poziții de personal.
+| Unde | Fișier | Varianta |
+|---|---|---|
+| Command Center (laptop), coloana din mijloc | `app/command-center/command-center.tsx` | `desktop` (implicit) |
+| Field App (telefon), `/field/map` | `app/field/map/page.tsx` | `mobile` |
 
-## Cum se integrează harta reală
+Codul e în `components/map-3d/`. Randarea folosește Three.js prin React Three Fiber și drei, încărcate cu
+`next/dynamic` (`ssr: false`), deci nu intră în bundle-ul paginilor care nu au hartă.
 
-Înlocuiești corpul `FestivalMapSlot` (sau exporți o componentă cu aceleași props din modulul `map-3d`
-și o imporți în locul ei). Pagina `/field/map` și restul aplicației rămân neschimbate.
+## Props
 
 ```ts
-export interface FestivalMapSlotProps {
-  festivalId: string;              // "nova-fest-2027" în datele de simulare
-  zones: MapZoneRef[];             // { id, name, kind: "scena" | "intrare" | "zona" }
-  incidents: MapIncidentRef[];     // { id, zoneId, status, severity | null, label, reportedAt }
-  selectedIncidentId: string | null;
-  focusZoneId: string | null;      // postul echipei care folosește telefonul
-  onSelectIncident: (incidentId: string) => void;
+export interface FestivalMapProps {
+  incidents: Incident[];                     // lib/types.ts, live din useIncidents()
+  selectedId: string | null;
+  onSelect: (incidentId: string) => void;
+  focusZoneId?: string | null;               // postul echipei: camera pornește acolo, traseele pleacă de acolo
   onSelectZone?: (zoneId: string) => void;
+  variant?: "desktop" | "mobile";            // mobile = gesturi touch, mai puține detalii, UI compact
   className?: string;
 }
 ```
 
-## Identificatori
+Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 
-- **Zone**: `zoneId` = `incidents.zone_id` = `ZONES[].id` din `lib/mock-data.ts` (`main-stage`, `poarta-a`, `food-court`...).
-  Geometria 3D (GeoJSON-ul lui Ștefan) trebuie să folosească aceleași id-uri ca proprietate pe fiecare feature.
-- **Incidente**: `incidents.id`. Localizarea e la nivel de zonă; schema nu are încă coordonate exacte.
-  Dacă harta are nevoie de un punct, îl alege în interiorul poligonului zonei (ex. centroidul) — nu e o locație reală.
-- **Echipe**: `TEAMS[].id` (`sec-1`, `med-2`...), cu postul în `TEAMS[].zoneId`.
+## De unde vin datele (nimic inventat)
 
-## Date în timp real
+- **Incidente**: prop-ul `incidents`, adică `useIncidents()` din `lib/incident-store.tsx`, abonat deja la
+  Supabase Realtime. Harta nu deschide alt canal; un incident nou sau schimbat apare fără refresh.
+  Incidentele `rezolvat` nu sunt afișate. Culoarea = `SEVERITY_COLOR[triage.severity]`, fără triage = `--color-low`.
+  Severitatea critică are puls animat (oprit la `prefers-reduced-motion`).
+- **Localizare**: schema are doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
+  afișare, nu ca locație reală. Un incident cu `zoneId` care nu există în `ZONES` **nu primește coordonate**: apare
+  în lista „incidente fără zonă pe hartă”.
+- **Echipe**: `TEAMS` (`lib/mock-data.ts`), desenate la **postul alocat** (`Team.zoneId`). Ocupat/disponibil vine din
+  `teamWorkload()` (`app/command-center/metrics.ts`), aceeași logică ca în Command Center. Nu există GPS pentru
+  personal; panoul echipei spune explicit asta.
+- **Zone**: `ZONES` (`lib/mock-data.ts`) cu aceleași `id`-uri ca `incidents.zone_id`. Fiecare zonă are un model 3D
+  după `id` (`scene/structures.tsx`); o zonă nouă primește automat un pavilion generic după `kind`.
+- **Densitatea publicului**: aplicația nu are senzori. Stratul folosește o **simulare** (`crowd-density.ts`), oprită
+  implicit și marcată „SIMULARE” când e pornită. Pentru date reale se implementează `CrowdDensitySource` cu
+  `kind: "senzori"`; vizualizarea rămâne aceeași.
+- **Programul artiștilor**: nu există în aplicație, deci harta nu afișează program.
 
-`incidents` vine din `useIncidents()` (`lib/incident-store.tsx`), care e deja abonat la Supabase Realtime
-(tabela `incidents`). Pagina transformă lista în `MapIncidentRef[]` la fiecare schimbare, deci harta primește
-props noi automat; nu trebuie să deschidă propriul canal Realtime. Dacă totuși vrea, canalul e
-`postgres_changes` pe `public.incidents` (și `public.incident_events` pentru notificări, după migrare).
+## Geometrie (`layout.ts`)
 
-## Ce NU e disponibil încă (nu se inventează)
+- Spațiul hărții: `MAP_SIZE` (100 × 66). În 3D: `x − 50`, `y − 33`; marea e la nord (y mic).
+- Rețeaua de alei (`PATH_NODES`, `PATH_EDGES`) e și desenul aleilor, și graful pentru trasee (Dijkstra).
+  `ZONE_ACCESS` leagă fiecare zonă de rețea. Când există `focusZoneId`, selectarea unei zone, echipe sau a unui
+  incident desenează traseul pe alei de la post până acolo.
 
-- Poziții GPS ale personalului: nu există în schemă și nu sunt autorizate. Când vor exista, se adaugă
-  un prop opțional `staffPositions` doar pentru rolurile care au voie să le vadă.
-- Coordonate exacte ale incidentelor.
-- Scara reală a hărții: AI-ul folosește `FESTIVAL_METERS_PER_MAP_UNIT` peste harta de simulare.
+## Interacțiuni
 
-## Evenimente
+- Selecție: click/tap pe incident → `onSelect(id)`; pe zonă → panou + `onSelectZone?.(id)`; pe echipă → panou.
+- Căutare: scene, intrări, zone, incidente, echipe; camera zboară la rezultat.
+- Camera: ortografică, izometrică. Desktop: drag = deplasare, click dreapta = rotire, rotiță = zoom.
+  Telefon: un deget = deplasare, două = zoom și rotire. Butoane: busolă (nord), +/−, ansamblu, 2D/3D, ecran complet.
+  Tastatură (focus pe hartă): `+`, `−`, `0`.
+- Straturi: incidente, echipe, etichete, densitate (simulare).
 
-- `onSelectIncident(id)`: pagina arată detaliile incidentului sub hartă (deja implementat).
-- `onSelectZone(id)`: opțional; poate filtra lista de pe pagină.
+## Culori
+
+Doar variabile CSS, citite de pe elementul hărții (`palette.ts`): `--color-*`, `--cyan`, `--violet`.
+Command Center are tema aurie (`app/globals.css`), Field App tema cyan (`.field-app` în `app/field/field.css`).
+`--cyan` și `--violet` au primit valori și pentru Command Center, în `:root` din `globals.css`.
+
+## Rezerve
+
+- Fără WebGL sau dacă scena 3D eșuează: plan 2D (SVG) cu aceleași zone, alei și incidente (`festival-map-2d.tsx`).
+- `pixelRatio` limitat la 2; pe `mobile` fără umbre și cu mai puține obiecte decorative.

@@ -1,0 +1,138 @@
+"use client";
+
+import { Canvas } from "@react-three/fiber";
+import { useMemo, type Ref, type RefObject } from "react";
+import type { Zone } from "@/lib/types";
+import type { CrowdDensitySource } from "./crowd-density";
+import type { MapPoint, PlacedIncident, PlacedTeam } from "./layout";
+import { buildPalette } from "./palette";
+import { CameraRig, type CameraCommands, type ViewMode } from "./scene/camera-rig";
+import { CrowdHeatmap } from "./scene/crowd-heatmap";
+import { AudienceAreas, Fences, Roads, Terrain, Vegetation } from "./scene/environment";
+import { LabelProjector } from "./scene/label-projector";
+import { IncidentMarkers, RouteLine, TeamMarkers, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
+import { Structures } from "./scene/structures";
+import type { MapTheme } from "./theme";
+
+export interface MapLayers {
+  incidents: boolean;
+  teams: boolean;
+  labels: boolean;
+  crowd: boolean;
+}
+
+export interface FestivalSceneProps {
+  theme: MapTheme;
+  lowDetail: boolean;
+  touch: boolean;
+  animate: boolean;
+  mode: ViewMode;
+  layers: MapLayers;
+  incidents: PlacedIncident[];
+  teams: PlacedTeam[];
+  busyTeamIds: ReadonlySet<string>;
+  selectedIncidentId: string | null;
+  selectedZone: Zone | null;
+  selectedTeamId: string | null;
+  focusZone: Zone | null;
+  initialFocus: readonly [number, number] | null;
+  route: MapPoint[] | null;
+  crowdSource: CrowdDensitySource | null;
+  commandsRef: Ref<CameraCommands>;
+  compassRef: RefObject<HTMLElement | null>;
+  /** stratul DOM cu etichete, poziționat pe cadru de `LabelProjector` */
+  labelLayerRef: RefObject<HTMLDivElement | null>;
+  onHover: (target: HoverTarget) => void;
+  onSelectIncident: (id: string) => void;
+  onSelectZone: (id: string) => void;
+  onSelectTeam: (id: string) => void;
+  onClearSelection: () => void;
+}
+
+/** Scena 3D. Se încarcă doar în browser (next/dynamic, ssr: false) din `festival-map.tsx`. */
+export function FestivalScene(props: FestivalSceneProps) {
+  const { theme, lowDetail, touch, animate, layers } = props;
+  const palette = useMemo(() => buildPalette(theme), [theme]);
+  const keyLight = useMemo(() => `#${palette.ink.clone().lerp(palette.goldBright, 0.25).getHexString()}`, [palette]);
+
+  return (
+    <Canvas
+      orthographic
+      camera={{ position: [60, 90, 110], zoom: 6, near: 0.1, far: 1000 }}
+      dpr={[1, 2]}
+      shadows={!lowDetail}
+      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      onPointerMissed={props.onClearSelection}
+      aria-hidden
+    >
+      <hemisphereLight args={[keyLight, palette.night, 1.05]} />
+      <ambientLight intensity={0.25} />
+      <directionalLight
+        position={[-45, 80, 25]}
+        intensity={1.9}
+        color={keyLight}
+        castShadow={!lowDetail}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-62}
+        shadow-camera-right={62}
+        shadow-camera-top={55}
+        shadow-camera-bottom={-55}
+        shadow-camera-near={1}
+        shadow-camera-far={220}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
+      />
+
+      <CameraRig
+        commandsRef={props.commandsRef}
+        compassRef={props.compassRef}
+        mode={props.mode}
+        initialFocus={props.initialFocus}
+        touch={touch}
+        animate={animate}
+      />
+
+      <Terrain palette={palette} lowDetail={lowDetail} animate={animate} />
+      <AudienceAreas palette={palette} />
+      <Roads palette={palette} />
+      <Fences palette={palette} lowDetail={lowDetail} />
+      <Vegetation palette={palette} lowDetail={lowDetail} />
+      <Structures palette={palette} lowDetail={lowDetail} />
+      <ZoneHitAreas onSelect={props.onSelectZone} />
+
+      {layers.crowd && props.crowdSource && <CrowdHeatmap source={props.crowdSource} palette={palette} resolution={lowDetail ? 100 : 160} />}
+
+      {props.focusZone && (
+        <ZoneOutline zone={props.focusZone} color={palette.gold} fill={0.12} animate={animate} />
+      )}
+      {props.selectedZone && props.selectedZone.id !== props.focusZone?.id && (
+        <ZoneOutline zone={props.selectedZone} color={palette.cyan} fill={0.1} animate={false} />
+      )}
+      {props.route && <RouteLine points={props.route} color={palette.goldBright} animate={animate} />}
+
+      <LabelProjector layerRef={props.labelLayerRef} />
+      {layers.teams && (
+        <TeamMarkers
+          items={props.teams}
+          palette={palette}
+          selectedTeamId={props.selectedTeamId}
+          busyTeamIds={props.busyTeamIds}
+          touch={touch}
+          onSelect={props.onSelectTeam}
+          onHover={props.onHover}
+        />
+      )}
+      {layers.incidents && (
+        <IncidentMarkers
+          items={props.incidents}
+          palette={palette}
+          selectedId={props.selectedIncidentId}
+          animate={animate}
+          touch={touch}
+          onSelect={props.onSelectIncident}
+          onHover={props.onHover}
+        />
+      )}
+    </Canvas>
+  );
+}

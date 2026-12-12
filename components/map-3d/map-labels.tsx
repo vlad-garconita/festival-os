@@ -1,0 +1,110 @@
+"use client";
+
+import type { ReactNode, RefObject } from "react";
+import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL } from "@/lib/labels";
+import { ZONES } from "@/lib/mock-data";
+import type { Zone } from "@/lib/types";
+import type { MapLayers } from "./festival-scene";
+import { incidentMarkerSize, markerHeight, toWorld, type PlacedIncident, type PlacedTeam } from "./layout";
+import type { HoverTarget } from "./scene/markers";
+
+// Etichetele hărții: DOM obișnuit (fontul și culorile aplicației), poziționate pe fiecare cadru de
+// `LabelProjector` din scena 3D după atributele data-x/y/z. Nu importă three.
+
+const CHIP =
+  "whitespace-nowrap rounded border border-line bg-surface/90 px-2 py-1 text-[11px] font-semibold leading-tight text-ink shadow-lg backdrop-blur-sm";
+
+function Anchor({ at, children }: { at: [number, number, number]; children: ReactNode }) {
+  return (
+    <div data-x={at[0]} data-y={at[1]} data-z={at[2]} className="absolute left-0 top-0 will-change-transform" style={{ visibility: "hidden" }}>
+      {children}
+    </div>
+  );
+}
+
+export function MapLabels({
+  layerRef,
+  compact,
+  layers,
+  incidents,
+  teams,
+  selectedId,
+  selectedTeamId,
+  selectedZone,
+  focusZone,
+  hover,
+}: {
+  layerRef: RefObject<HTMLDivElement | null>;
+  compact: boolean;
+  layers: MapLayers;
+  incidents: PlacedIncident[];
+  teams: PlacedTeam[];
+  selectedId: string | null;
+  selectedTeamId: string | null;
+  selectedZone: Zone | null;
+  focusZone: Zone | null;
+  hover: HoverTarget;
+}) {
+  const highlighted = new Set([selectedZone?.id, focusZone?.id]);
+  const zoneLabels = layers.labels ? ZONES.filter((zone) => !highlighted.has(zone.id) && (!compact || zone.kind !== "zona")) : [];
+  const incidentLabels = layers.incidents
+    ? incidents.filter(({ incident }) => incident.id === selectedId || (hover?.kind === "incident" && hover.id === incident.id))
+    : [];
+  const teamLabels = layers.teams
+    ? teams.filter(({ team }) => team.id === selectedTeamId || (hover?.kind === "team" && hover.id === team.id))
+    : [];
+
+  return (
+    <div ref={layerRef} aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+      {zoneLabels.map((zone) => (
+        <Anchor key={zone.id} at={toWorld(zone.x, zone.y + zone.depth / 2 + 0.8, 0.3)}>
+          <div
+            className={`whitespace-nowrap rounded-sm px-1.5 py-0.5 font-semibold uppercase leading-none tracking-wide ${
+              zone.kind === "scena" ? "bg-night/75 text-[11px] text-ink/90" : "bg-night/60 text-[9.5px] text-ink/80"
+            }`}
+          >
+            {zone.name}
+          </div>
+        </Anchor>
+      ))}
+      {focusZone && (
+        <Anchor at={toWorld(focusZone.x, focusZone.y + focusZone.depth / 2 + 0.8, 0.3)}>
+          <div className={`${CHIP} uppercase tracking-wide text-gold`}>Postul tău · {focusZone.name}</div>
+        </Anchor>
+      )}
+      {selectedZone && selectedZone.id !== focusZone?.id && (
+        <Anchor at={toWorld(selectedZone.x, selectedZone.y + selectedZone.depth / 2 + 0.8, 0.3)}>
+          <div className={`${CHIP} uppercase tracking-wide`} style={{ color: "var(--cyan)" }}>
+            {selectedZone.name}
+          </div>
+        </Anchor>
+      )}
+      {incidentLabels.map(({ incident, zone, point }) => {
+        const severity = incident.triage?.severity ?? null;
+        const height = markerHeight(zone) + incidentMarkerSize(severity, incident.id === selectedId) + 1.6;
+        return (
+          <Anchor key={incident.id} at={toWorld(point[0], point[1], height)}>
+            <div className={CHIP}>
+              <span
+                className="mr-1.5 inline-block size-2 rotate-45 align-middle"
+                style={{ background: severity ? SEVERITY_COLOR[severity] : "var(--color-low)" }}
+              />
+              {incident.triage?.type ?? "Neanalizat"}
+              <span className="ml-1.5 font-normal text-muted">
+                {severity ? SEVERITY_LABEL[severity] : "fără analiză"} · {STATUS_LABEL[incident.status]}
+              </span>
+            </div>
+          </Anchor>
+        );
+      })}
+      {teamLabels.map(({ team, point }) => (
+        <Anchor key={team.id} at={toWorld(point[0], point[1], 2.4)}>
+          <div className={CHIP}>
+            {team.name}
+            <span className="ml-1.5 font-normal text-muted">post alocat</span>
+          </div>
+        </Anchor>
+      ))}
+    </div>
+  );
+}
