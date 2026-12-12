@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMagnetic } from "./ui/use-magnetic";
 
 const ICONS = {
   home: "M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z",
@@ -11,10 +12,13 @@ const ICONS = {
   profile: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
 };
 
-const ITEMS: { href: string; label: string; icon: keyof typeof ICONS; primary?: boolean }[] = [
+type Item = { href: string; label: string; icon: keyof typeof ICONS };
+
+const LEFT: Item[] = [
   { href: "/field", label: "Acasă", icon: "home" },
   { href: "/field/tasks", label: "Sarcini", icon: "tasks" },
-  { href: "/field/report", label: "Raportează", icon: "report", primary: true },
+];
+const RIGHT: Item[] = [
   { href: "/field/map", label: "Hartă", icon: "map" },
   { href: "/field/profile", label: "Profil", icon: "profile" },
 ];
@@ -23,47 +27,61 @@ function isActive(pathname: string, href: string) {
   return href === "/field" ? pathname === "/field" : pathname.startsWith(href);
 }
 
+function Icon({ path, className = "size-6", strokeWidth = 1.8 }: { path: string; className?: string; strokeWidth?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={path} />
+    </svg>
+  );
+}
+
+function NavLink({ item, active }: { item: Item; active: boolean }) {
+  const ref = useMagnetic<HTMLAnchorElement>(0.25);
+  return (
+    <Link
+      ref={ref}
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`mbtn relative min-h-14! flex-col gap-1! rounded-2xl! px-1! text-[11px] font-semibold ${active ? "text-ink" : "text-muted"}`}
+    >
+      <Icon path={ICONS[item.icon]} />
+      {item.label}
+      {active && <span aria-hidden className="absolute bottom-1 h-1 w-6 rounded-full bg-[var(--cyan)] shadow-[0_0_12px_var(--cyan)]" />}
+    </Link>
+  );
+}
+
+function ReportFab({ active }: { active: boolean }) {
+  const ref = useMagnetic<HTMLAnchorElement>(0.4);
+  return (
+    <Link
+      ref={ref}
+      href="/field/report"
+      aria-label="Raportează incident"
+      aria-current={active ? "page" : undefined}
+      className="mbtn mbtn--primary fab-glow -mt-8 size-16! min-h-0! rounded-full! p-0!"
+    >
+      <Icon path={ICONS.report} className="size-8" strokeWidth={2.6} />
+    </Link>
+  );
+}
+
 export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Navigare aplicație de teren"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-night/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
-    >
-      <ul className="mx-auto grid max-w-md grid-cols-5">
-        {ITEMS.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
-                  active ? "text-ink" : "text-muted"
-                }`}
-              >
-                {item.primary ? (
-                  <span
-                    className={`-mt-6 grid size-14 place-items-center rounded-full border-4 border-night shadow-lg transition-transform active:scale-95 ${
-                      active ? "bg-white text-night" : "bg-ink text-night"
-                    }`}
-                  >
-                    <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
-                      <path d={ICONS[item.icon]} />
-                    </svg>
-                  </span>
-                ) : (
-                  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d={ICONS[item.icon]} />
-                  </svg>
-                )}
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label="Navigare aplicație de teren" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+      <div className="glass-float mx-auto grid max-w-md grid-cols-5 items-center rounded-[26px] px-2 py-1.5">
+        {LEFT.map((item) => (
+          <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+        ))}
+        <div className="flex justify-center">
+          <ReportFab active={pathname === "/field/report"} />
+        </div>
+        {RIGHT.map((item) => (
+          <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+        ))}
+      </div>
     </nav>
   );
 }

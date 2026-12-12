@@ -1,0 +1,659 @@
+/* ============================================================
+   FESTIVAL OS · Teren — tema „Cyber Future / Holographic Glass”
+   Se aplică DOAR în interiorul .field-app (Command Center-ul rămâne neschimbat).
+   ============================================================ */
+
+@property --neon-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.field-app {
+  /* Paleta aplicației de teren: suprascrie culorile temei doar aici. */
+  --color-night: #04060d;
+  --color-surface: #0a1120;
+  --color-raised: #111a2e;
+  --color-line: rgb(140 190 255 / 0.14);
+  --color-ink: #ecf6ff;
+  --color-muted: #8c9bb7;
+  --color-gold: #39e6ff;
+  --color-gold-bright: #8af1ff;
+  --color-critical: #ff4f6e;
+  --color-high: #ffb04a;
+  --color-medium: #6fa8ff;
+  --color-low: #7d8aa6;
+  --color-done: #3dfca3;
+
+  --cyan: #39e6ff;
+  --blue: #3b82ff;
+  --violet: #9b6bff;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  color: var(--color-ink);
+  background: var(--color-night);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.field-app ::selection {
+  background: rgb(57 230 255 / 0.3);
+}
+
+.field-app :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+/* ---------- Fundal: gradient, lumini ambientale, grilă, zgomot ---------- */
+
+.field-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% -10%, #0b1733 0%, transparent 60%),
+    linear-gradient(180deg, #050812 0%, #04060d 60%, #060414 100%);
+}
+
+.field-bg__orb {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.32;
+  will-change: transform;
+}
+
+.field-bg__orb--cyan {
+  top: -30vmax;
+  left: -20vmax;
+  background: radial-gradient(circle, rgb(57 230 255 / 0.55), transparent 65%);
+  animation: field-drift-a 26s ease-in-out infinite alternate;
+}
+
+.field-bg__orb--violet {
+  bottom: -35vmax;
+  right: -25vmax;
+  background: radial-gradient(circle, rgb(155 107 255 / 0.55), transparent 65%);
+  animation: field-drift-b 32s ease-in-out infinite alternate;
+}
+
+.field-bg__orb--blue {
+  top: 35%;
+  left: 40%;
+  width: 45vmax;
+  height: 45vmax;
+  opacity: 0.18;
+  background: radial-gradient(circle, rgb(59 130 255 / 0.6), transparent 65%);
+  animation: field-drift-c 40s ease-in-out infinite alternate;
+}
+
+.field-bg__grid {
+  position: absolute;
+  inset: -50% -50% 0;
+  background-image:
+    linear-gradient(rgb(57 230 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(57 230 255 / 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  transform: perspective(700px) rotateX(62deg) translateY(30%);
+  transform-origin: center bottom;
+  mask-image: linear-gradient(to top, black 0%, transparent 55%);
+  animation: field-grid 18s linear infinite;
+}
+
+.field-bg__noise {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes field-drift-a {
+  to { transform: translate3d(18vmax, 12vmax, 0) scale(1.1); }
+}
+@keyframes field-drift-b {
+  to { transform: translate3d(-20vmax, -10vmax, 0) scale(1.15); }
+}
+@keyframes field-drift-c {
+  to { transform: translate3d(-15vmax, 10vmax, 0) scale(0.9); }
+}
+@keyframes field-grid {
+  to { background-position: 0 44px, 0 0; }
+}
+
+/* ---------- Glass: patru adâncimi ---------- */
+
+.glass-panel,
+.glass-card,
+.glass-float,
+.glass-modal {
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+/* 1. Panou principal: cel mai „gros”, cu reflexie */
+.glass-panel {
+  --glass-blur: 28px;
+  border-radius: 24px;
+  background:
+    linear-gradient(140deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 40%, rgb(57 230 255 / 0.04)),
+    rgb(10 16 32 / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(57 230 255 / 0.04),
+    0 30px 60px -30px rgb(0 0 0 / 0.9),
+    0 0 40px -20px rgb(57 230 255 / 0.25);
+}
+
+/* 2. Card secundar: mai subțire */
+.glass-card {
+  --glass-blur: 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015)), rgb(12 19 36 / 0.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 18px 40px -24px rgb(0 0 0 / 0.85);
+}
+
+/* 3. Navigație și controale plutitoare */
+.glass-float {
+  --glass-blur: 32px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02)), rgb(5 9 20 / 0.62);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 20px 50px -10px rgb(0 0 0 / 0.8),
+    0 0 30px -12px rgb(57 230 255 / 0.3);
+}
+
+/* 4. Modal / sheet */
+.glass-modal {
+  --glass-blur: 40px;
+  border-radius: 28px 28px 0 0;
+  background: rgb(7 11 22 / 0.88);
+  box-shadow: 0 -20px 60px -10px rgb(0 0 0 / 0.9);
+}
+
+/* Reflexie diagonală pe panouri */
+.glass-sheen {
+  overflow: hidden;
+}
+.glass-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.07) 45%, transparent 55%);
+}
+
+/* Carduri care se ridică ușor (doar cu mouse) */
+.lift {
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.35s ease, border-color 0.35s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-3px);
+    border-color: rgb(57 230 255 / 0.25);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 26px 50px -24px rgb(0 0 0 / 0.9),
+      0 0 30px -14px rgb(57 230 255 / 0.45);
+  }
+}
+
+/* Bordură neon animată (pentru elementele cele mai importante) */
+.neon-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--neon-angle), transparent 0deg, var(--cyan) 70deg, var(--violet) 140deg, transparent 200deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: neon-spin 5s linear infinite;
+}
+@keyframes neon-spin {
+  to { --neon-angle: 360deg; }
+}
+
+.text-holo {
+  background: linear-gradient(100deg, #ffffff 0%, #b9f6ff 35%, var(--cyan) 60%, #c3a8ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* ---------- Butoane magnetice ---------- */
+
+.mbtn {
+  --mag-x: 0px;
+  --mag-y: 0px;
+  --mag-s: 1;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  padding: 0 1.4rem;
+  border-radius: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  isolation: isolate;
+  overflow: hidden;
+  transform: translate3d(var(--mag-x), var(--mag-y), 0) scale(var(--mag-s));
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.3s ease, opacity 0.2s ease;
+  touch-action: manipulation;
+  user-select: none;
+}
+.mbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Strălucire care urmărește cursorul */
+.mbtn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(160px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgb(255 255 255 / 0.35), transparent 60%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mbtn:not(:disabled):hover {
+    --mag-s: 1.03;
+  }
+  .mbtn:not(:disabled):hover::before {
+    opacity: 1;
+  }
+}
+.mbtn:not(:disabled):active {
+  --mag-s: 0.96;
+}
+
+.mbtn--primary {
+  color: #021018;
+  background: linear-gradient(110deg, var(--cyan), var(--blue) 55%, var(--violet));
+  background-size: 200% 100%;
+  box-shadow: 0 10px 30px -10px rgb(57 230 255 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  animation: mbtn-gradient 6s ease-in-out infinite alternate;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mbtn--primary:not(:disabled):hover {
+    box-shadow: 0 14px 40px -8px rgb(57 230 255 / 0.9), 0 0 60px -10px rgb(155 107 255 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+}
+.mbtn--secondary {
+  color: var(--color-ink);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
+  border: 1px solid rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.mbtn--success {
+  color: #01140b;
+  background: linear-gradient(110deg, #3dfca3, #2fd8c4);
+  box-shadow: 0 10px 30px -12px rgb(61 252 163 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.mbtn--danger {
+  color: #fff;
+  background: linear-gradient(110deg, #ff4f6e, #c2185b);
+  box-shadow: 0 10px 30px -12px rgb(255 79 110 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+.mbtn--ghost {
+  color: var(--color-muted);
+  background: transparent;
+}
+.mbtn--ghost:hover {
+  color: var(--color-ink);
+}
+.mbtn--block {
+  width: 100%;
+}
+.mbtn--lg {
+  min-height: 60px;
+  font-size: 1.05rem;
+  border-radius: 18px;
+}
+@keyframes mbtn-gradient {
+  to { background-position: 100% 0; }
+}
+
+/* ---------- Inputuri ---------- */
+
+.f-field {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(6 11 24 / 0.6);
+  color: var(--color-ink);
+  font-size: 1rem; /* 16px: iOS nu mai face zoom la focus */
+  line-height: 1.5;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.f-field::placeholder {
+  color: rgb(140 155 183 / 0.6);
+}
+.f-field:focus {
+  outline: none;
+  border-color: rgb(57 230 255 / 0.6);
+  background: rgb(8 16 32 / 0.8);
+  box-shadow: 0 0 0 4px rgb(57 230 255 / 0.12), 0 0 24px -6px rgb(57 230 255 / 0.5), inset 0 1px 2px rgb(0 0 0 / 0.4);
+}
+.f-field[aria-invalid="true"] {
+  border-color: rgb(255 79 110 / 0.7);
+}
+select.f-field {
+  padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2339e6ff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 18px;
+}
+select.f-field option {
+  background: #0a1120;
+}
+
+/* Chip-uri selectabile */
+.chip {
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.04);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.chip:active {
+  transform: scale(0.95);
+}
+.chip[aria-pressed="true"] {
+  border-color: rgb(57 230 255 / 0.7);
+  background: rgb(57 230 255 / 0.14);
+  box-shadow: 0 0 20px -6px rgb(57 230 255 / 0.6);
+}
+
+/* ---------- Indicatori de status ---------- */
+
+.status-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--cyan));
+  box-shadow: 0 0 10px var(--dot, var(--cyan));
+}
+.status-dot--live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: status-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes status-ping {
+  75%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+/* ---------- Bara de progres ---------- */
+
+.progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--violet));
+  box-shadow: 0 0 12px rgb(57 230 255 / 0.7);
+  transition: width 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.progress-fill--indeterminate {
+  width: 40% !important;
+  animation: progress-slide 1.1s ease-in-out infinite;
+}
+@keyframes progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+/* ---------- Tranziții și animații mici ---------- */
+
+.page-enter {
+  animation: page-enter 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.stagger > * {
+  animation: page-enter 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.stagger > *:nth-child(5) { animation-delay: 0.2s; }
+.stagger > *:nth-child(6) { animation-delay: 0.25s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.3s; }
+
+.pop-in {
+  animation: pop-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 25%, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.04) 75%);
+  background-size: 200% 100%;
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+@keyframes skeleton {
+  to { background-position: -200% 0; }
+}
+
+/* Butonul central „Raportează” din navigație */
+.fab-glow {
+  box-shadow:
+    0 0 0 6px rgb(4 6 13 / 0.9),
+    0 10px 30px -6px rgb(57 230 255 / 0.8),
+    0 0 50px -8px rgb(155 107 255 / 0.7);
+  animation: fab-breathe 3.2s ease-in-out infinite;
+}
+@keyframes fab-breathe {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(4 6 13 / 0.9),
+      0 12px 40px -4px rgb(57 230 255 / 1),
+      0 0 70px -6px rgb(155 107 255 / 0.9);
+  }
+}
+
+/* Toast */
+.toast-enter {
+  animation: toast-enter 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+@keyframes toast-enter {
+  from { opacity: 0; transform: translateY(-16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Mișcare redusă: fără animații decorative (regula globală oprește restul) */
+@media (prefers-reduced-motion: reduce) {
+  .field-bg__orb,
+  .field-bg__grid {
+    animation: none;
+  }
+  .mbtn {
+    transform: none;
+  }
+}
+
+/* ---------- Cadrul hărții ---------- */
+.map-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.map-frame__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(57 230 255 / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(57 230 255 / 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+}
+.map-frame__scan {
+  position: absolute;
+  inset-inline: 0;
+  height: 30%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(57 230 255 / 0.12), transparent);
+  animation: map-scan 5s linear infinite;
+}
+@keyframes map-scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(400%); }
+}
+
+/* ---------- Slotul hărții 3D (placeholder, fără date de hartă) ---------- */
+
+.map-slot__rings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.map-slot__rings span {
+  grid-area: 1 / 1;
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgb(57 230 255 / 0.25);
+  box-shadow: 0 0 40px -10px rgb(57 230 255 / 0.5), inset 0 0 30px -12px rgb(155 107 255 / 0.6);
+  animation: map-slot-pulse 4.5s ease-out infinite;
+}
+.map-slot__rings span:nth-child(2) { animation-delay: 1.5s; }
+.map-slot__rings span:nth-child(3) { animation-delay: 3s; }
+
+@keyframes map-slot-pulse {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+/* ---------- GlassModal / GlassDrawer (<dialog>) ---------- */
+
+.glass-dialog {
+  margin: auto;
+  width: min(100% - 1.5rem, 28rem);
+  max-height: min(88dvh, 44rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  overflow: visible;
+}
+
+.glass-dialog > div {
+  max-height: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.glass-dialog::backdrop {
+  background: rgb(2 4 10 / 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.glass-dialog[open] {
+  animation: dialog-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.glass-dialog--drawer {
+  margin: auto auto 0;
+  width: min(100%, 32rem);
+  padding: 0 0.5rem calc(env(safe-area-inset-bottom) + 0.5rem);
+}
+
+.glass-dialog--drawer[open] {
+  animation: drawer-in 0.36s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+}
+@keyframes drawer-in {
+  from { transform: translateY(100%); }
+}
+
+/* ---------- Analiza AI ---------- */
+
+.ai-panel {
+  position: relative;
+  border-radius: 24px;
+  padding: 1px;
+  background: linear-gradient(var(--neon-angle), rgb(57 230 255 / 0.7), rgb(155 107 255 / 0.7), rgb(59 130 255 / 0.2), rgb(57 230 255 / 0.7));
+  animation: neon-spin 6s linear infinite;
+}
+
+.ai-panel > div {
+  border-radius: 23px;
+  background: linear-gradient(160deg, rgb(10 17 32 / 0.92), rgb(14 10 32 / 0.92));
+}
+
+
+.bell-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #04060d;
+  background: var(--color-critical);
+  box-shadow: 0 0 12px var(--color-critical);
+}
