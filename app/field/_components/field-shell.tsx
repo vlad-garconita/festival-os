@@ -57,7 +57,7 @@ function HeaderActions() {
 }
 
 export function FieldShell({ children }: { children: ReactNode }) {
-  const { ready, session, team } = useFieldSession();
+  const { ready, session, team, title } = useFieldSession();
   const pathname = usePathname();
   const { error, live } = useIncidents();
   useServiceWorker();
@@ -75,7 +75,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
             </span>
             <span className="leading-tight">
               <span className="block font-sign text-lg font-extrabold tracking-wide">FESTIVAL OS</span>
-              <span className="block text-[11px] text-muted">{team?.name}</span>
+              <span className="block text-[11px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
             </span>
           </Link>
           <HeaderActions />

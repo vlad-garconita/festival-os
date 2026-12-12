@@ -6,7 +6,7 @@ import { useNotifications } from "@/lib/field/notifications";
 import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
-import { HISTORY_LABEL, SEVERITY_COLOR, departmentName, formatTime, zoneName } from "@/lib/labels";
+import { HISTORY_LABEL, SEVERITY_COLOR, formatTime, zoneName } from "@/lib/labels";
 import { TaskCard } from "./_components/task-card";
 import { GlassCard } from "./_components/ui/glass-card";
 import { MagneticLink } from "./_components/ui/magnetic-button";
@@ -20,20 +20,21 @@ function greeting() {
 }
 
 export default function FieldHome() {
-  const { session, team, isManager } = useFieldSession();
+  const { session, team, title, isManager } = useFieldSession();
   const { notifications, unreadCount } = useNotifications();
   const { incidents } = useIncidents();
   const { online, pending, myReportIds } = useFieldSync();
 
-  const mine = incidents.filter((incident) => incident.teamId === team?.id);
+  const mine = incidents.filter((incident) => team !== null && incident.teamId === team.id);
   const active = mine.filter((incident) => incident.status === "aprobat" || incident.status === "in_lucru");
   const done = mine.filter((incident) => incident.status === "rezolvat");
   const open = incidents.filter((incident) => incident.status !== "rezolvat");
+  const toApprove = open.filter((incident) => incident.status === "analizat" && incident.triage?.departmentId === session?.departmentId);
   const critical = open.filter((incident) => incident.triage?.severity === "critica");
   // Alerte relevante pentru mine: incidente critice deschise în zona postului meu sau trimise echipei mele.
-  const urgent = critical.filter((incident) => incident.zoneId === team?.zoneId || incident.teamId === team?.id);
+  const urgent = critical.filter((incident) => (team ? incident.zoneId === team.zoneId || incident.teamId === team.id : incident.triage?.departmentId === session?.departmentId));
 
-  const relevant = incidents.filter((incident) => incident.teamId === team?.id || myReportIds.includes(incident.id));
+  const relevant = incidents.filter((incident) => (team ? incident.teamId === team.id : incident.triage?.departmentId === session?.departmentId) || myReportIds.includes(incident.id));
   const activity = relevant
     .flatMap((incident) => incident.history.map((entry) => ({ incident, entry })))
     .sort((a, b) => b.entry.at.localeCompare(a.entry.at))
@@ -44,9 +45,10 @@ export default function FieldHome() {
       <section>
         <p className="eyebrow">{greeting()}</p>
         <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">{session?.name.split(" ")[0]}</h1>
+        {!team && session && <p className="mt-2 text-sm text-muted">{title}</p>}
         {team && (
           <p className="mt-2 text-sm text-muted">
-            {departmentName(team.departmentId)} · {team.name} · post la <span className="text-ink">{zoneName(team.zoneId)}</span>
+            {title} · {team.name} · post la <span className="text-ink">{zoneName(team.zoneId)}</span>
           </p>
         )}
       </section>
@@ -68,7 +70,7 @@ export default function FieldHome() {
           />
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
-          <Metric value={active.length} label="Sarcinile mele" color="var(--cyan)" />
+          <Metric value={isManager ? toApprove.length : active.length} label={isManager ? "De aprobat" : "Sarcinile mele"} color="var(--cyan)" />
           <Metric value={open.length} label="Incidente deschise" color="var(--color-medium)" />
           <Metric value={critical.length} label="Critice" color="var(--color-critical)" />
         </div>
@@ -92,10 +94,10 @@ export default function FieldHome() {
 
       <nav aria-label="Acțiuni rapide" className="grid grid-cols-4 gap-2">
         {[
-          { href: "/field/tasks", label: "Sarcini", value: active.length },
+          isManager ? { href: "/field/team", label: "Echipele", value: null } : { href: "/field/tasks", label: "Sarcini", value: active.length },
           { href: "/field/notifications", label: "Alerte", value: unreadCount },
           { href: "/field/map", label: "Hartă", value: null },
-          isManager ? { href: "/field/manager", label: "Aprobări AI", value: open.filter((item) => item.status === "analizat").length } : { href: "/field/team", label: "Echipa", value: null },
+          isManager ? { href: "/field/manager", label: "Aprobări", value: toApprove.length } : { href: "/field/team", label: "Echipa", value: null },
         ].map((item) => (
           <Link key={item.href} href={item.href} className="glass-float lift flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-[11px] font-semibold">
             <span className="font-sign text-2xl font-extrabold leading-none text-[var(--cyan)]">{item.value ?? "→"}</span>
@@ -128,25 +130,27 @@ export default function FieldHome() {
         </section>
       )}
 
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-sign text-2xl font-bold">Sarcini active</h2>
-          <Link href="/field/tasks" className="text-sm font-semibold text-[var(--cyan)]">
-            Toate ({active.length + done.length}) →
-          </Link>
-        </div>
-        {active.length === 0 ? (
-          <GlassCard depth="card" className="mt-3 p-5 text-sm leading-relaxed text-muted">
-            Nicio sarcină acum. Când managerul aprobă o intervenție pentru echipa ta, apare aici.
-          </GlassCard>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {active.slice(0, 2).map((task) => (
-              <TaskCard key={task.id} task={task} view="assigned" compact />
-            ))}
+      {!isManager && (
+        <section>
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-sign text-2xl font-bold">Sarcini active</h2>
+            <Link href="/field/tasks" className="text-sm font-semibold text-[var(--cyan)]">
+              Toate ({active.length + done.length}) →
+            </Link>
           </div>
-        )}
-      </section>
+          {active.length === 0 ? (
+            <GlassCard depth="card" className="mt-3 p-5 text-sm leading-relaxed text-muted">
+              Nicio sarcină acum. Când managerul aprobă o intervenție pentru echipa ta, apare aici.
+            </GlassCard>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {active.slice(0, 2).map((task) => (
+                <TaskCard key={task.id} task={task} view="assigned" compact />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section>
         <div className="flex items-baseline justify-between">

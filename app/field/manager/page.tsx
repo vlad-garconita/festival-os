@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { rankTeams } from "@/app/command-center/metrics";
+import { useNow } from "@/app/command-center/use-now";
 import type { AIIncidentAnalysis } from "@/lib/ai/schema";
 import { lastAIFailure, latestAnalysis, useAIActions } from "@/lib/field/ai-actions";
 import { declinedTeamIds, deliveredTo, eventsFor, reinforcementsRequested, useOpsEvents } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
-import { DEPARTMENTS, TEAMS } from "@/lib/mock-data";
+import { escalationOf, managerTimeLeft } from "@/lib/hierarchy";
+import { DEPARTMENTS, TEAMS, ZONES } from "@/lib/mock-data";
 import { SEVERITY_LABEL, STATUS_LABEL, formatTime, teamName, zoneName } from "@/lib/labels";
 import type { DepartmentId, Incident, Severity } from "@/lib/types";
 import { GlassCard } from "../_components/ui/glass-card";
@@ -21,10 +24,9 @@ import { AnalysisPanel } from "./analysis-panel";
 type Drawer = { kind: "modify" | "reject" | "manual" | "wave"; incident: Incident } | null;
 
 export default function ManagerPage() {
-  const { isManager, team } = useFieldSession();
+  const { isManager, session, title } = useFieldSession();
   const { incidents } = useIncidents();
   const { events, mode } = useOpsEvents();
-  const [allDepartments, setAllDepartments] = useState(false);
   const [drawer, setDrawer] = useState<Drawer>(null);
 
   if (!isManager) {
@@ -36,8 +38,8 @@ export default function ManagerPage() {
     );
   }
 
-  const inScope = (incident: Incident) =>
-    allDepartments || !incident.triage || incident.triage.departmentId === team?.departmentId;
+  // Rapoartele neanalizate nu au încă departament, așa că le văd toți managerii.
+  const inScope = (incident: Incident) => !incident.triage || incident.triage.departmentId === session?.departmentId;
   const toAnalyze = incidents.filter((incident) => incident.status === "raportat" && inScope(incident));
   const toApprove = incidents.filter((incident) => incident.status === "analizat" && inScope(incident));
   const toEscalate = incidents.filter(
@@ -50,15 +52,10 @@ export default function ManagerPage() {
   return (
     <main className="space-y-5">
       <div>
-        <p className="eyebrow">Manager · {team ? DEPARTMENTS.find((item) => item.id === team.departmentId)?.name : ""}</p>
+        <p className="eyebrow">{title}</p>
         <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">AI Incident Manager</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">AI-ul recomandă. Tu aprobi, modifici sau respingi. Nimic nu pleacă la echipe fără decizia ta.</p>
       </div>
-
-      <label className="glass-float flex items-center justify-between rounded-2xl px-4 py-3 text-sm">
-        <span>Toate departamentele</span>
-        <input type="checkbox" checked={allDepartments} onChange={(event) => setAllDepartments(event.target.checked)} className="size-5 accent-[var(--cyan)]" />
-      </label>
 
       {mode === "local" && (
         <p className="rounded-2xl border border-[rgb(255_176_74/0.35)] bg-[rgb(255_176_74/0.08)] px-4 py-3 text-xs leading-relaxed">
@@ -157,10 +154,19 @@ function ReportedCard({ incident, onManual }: { incident: Incident; onManual: ()
 function ApprovalCard({ incident, onModify, onReject }: { incident: Incident; onModify: () => void; onReject: () => void }) {
   const { events } = useOpsEvents();
   const { approve } = useAIActions();
+  const { incidents } = useIncidents();
+  const now = useNow();
   const toast = useToast();
   const analysis = latestAnalysis(events, incident);
   const lastRun = eventsFor(events, incident.id).filter((e) => e.kind === "ai_analysis" && e.payload.ok).at(-1);
-  const [teamId, setTeamId] = useState(analysis?.primary_staff?.id ?? incident.teamId ?? "");
+  // Managerul trimite doar echipele departamentului lui; pe celelalte le mută directorul.
+  const department = incident.triage?.departmentId;
+  const teams = rankTeams(incident, TEAMS, ZONES, incidents).filter((item) => item.team.departmentId === department);
+  const recommended = teams.find((item) => item.team.id === analysis?.primary_staff?.id && !item.busy) ?? teams[0];
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const teamId = chosenId ?? recommended?.team.id ?? "";
+  const escalation = now === null ? null : escalationOf(incident, incidents, events, now);
+  const left = now === null ? null : managerTimeLeft(incident, now);
   const [busy, setBusy] = useState(false);
 
   async function onApprove() {
@@ -175,12 +181,16 @@ function ApprovalCard({ incident, onModify, onReject }: { incident: Incident; on
     );
   }
 
-  const department = incident.triage?.departmentId;
-  const teams = [...TEAMS].sort((a, b) => Number(b.departmentId === department) - Number(a.departmentId === department));
-
   return (
     <GlassCard depth="card" className="space-y-3 p-4">
       <IncidentHeader incident={incident} />
+      {escalation ? (
+        <p className="rounded-2xl border border-[rgb(255_176_74/0.35)] bg-[rgb(255_176_74/0.08)] px-3 py-2 text-sm font-semibold">
+          Urcat la director. {escalation.label}. Poți decide în continuare.
+        </p>
+      ) : (
+        left !== null && <p className="text-sm text-muted">Mai ai {Math.ceil(left / 1000)} s până urcă la director.</p>
+      )}
       {analysis ? (
         <AnalysisPanel analysis={analysis} model={lastRun?.actor.replace("AI · ", "")} corrections={lastRun?.payload.corrections as string[] | undefined} />
       ) : (
@@ -194,12 +204,11 @@ function ApprovalCard({ incident, onModify, onReject }: { incident: Incident; on
           </div>
         )
       )}
-      <FuturisticSelect label="Echipa care primește sarcina" value={teamId} onChange={(event) => setTeamId(event.target.value)}>
-        <option value="">Alege echipa</option>
-        {teams.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name} · {zoneName(item.zoneId)}
-            {analysis?.primary_staff?.id === item.id ? " · recomandat AI" : ""}
+      <FuturisticSelect label="Echipa care primește sarcina" value={teamId} onChange={(event) => setChosenId(event.target.value)}>
+        {teams.map(({ team, busy: occupied }) => (
+          <option key={team.id} value={team.id}>
+            {team.name} · {zoneName(team.zoneId)} · {occupied ? "ocupată" : "liberă"}
+            {recommended?.team.id === team.id ? " · recomandată" : ""}
           </option>
         ))}
       </FuturisticSelect>

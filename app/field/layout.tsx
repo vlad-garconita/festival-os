@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { OpsEventsProvider } from "@/lib/field/events";
 import { FieldSessionProvider } from "@/lib/field/session";
 import { FieldSyncProvider } from "@/lib/field/sync";
 import { FieldShell } from "./_components/field-shell";
@@ -30,11 +29,9 @@ export default function FieldLayout({ children }: { children: ReactNode }) {
       </div>
       <FieldSessionProvider>
         <FieldSyncProvider>
-          <OpsEventsProvider>
-            <ToastProvider>
-              <FieldShell>{children}</FieldShell>
-            </ToastProvider>
-          </OpsEventsProvider>
+          <ToastProvider>
+            <FieldShell>{children}</FieldShell>
+          </ToastProvider>
         </FieldSyncProvider>
       </FieldSessionProvider>
     </div>

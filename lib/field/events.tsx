@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { newIncidentId } from "@/lib/incident-store";
+import { newIncidentId } from "@/lib/id";
 import { supabase } from "@/lib/supabase";
 
 // Jurnalul operațional (tabela incident_events): notificări, confirmări de livrare, răspunsuri,
@@ -111,11 +111,12 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
 
     const client = supabase;
     let cancelled = false;
+    let subscribed = false;
     async function load() {
       const { data, error } = await client
         .from("incident_events")
         .select("*")
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: false })
         .limit(1000)
         .abortSignal(AbortSignal.timeout(8000));
       if (cancelled) return;
@@ -124,7 +125,7 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
       setMode("supabase");
       modeRef.current = "supabase";
       // Ce s-a scris local înainte (offline) rămâne vizibil până ajunge pe server.
-      setEvents(merge(data as OpsEvent[], readList(OUTBOX_KEY)));
+      setEvents((current) => merge(merge(current, data as OpsEvent[]), readList(OUTBOX_KEY)));
       void flush();
     }
 
@@ -133,11 +134,15 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
       .on<OpsEvent>("postgres_changes", { event: "INSERT", schema: "public", table: "incident_events" }, (payload) => {
         setEvents((current) => merge(current, [payload.new]));
       })
-      .subscribe();
+      .subscribe((status) => {
+        subscribed = status === "SUBSCRIBED";
+        // La (re)conectare recuperăm ce s-a scris cât timp legătura live era căzută.
+        if (subscribed && modeRef.current === "supabase") void load();
+      });
 
     void load();
     const retry = setInterval(() => {
-      if (modeRef.current === "loading") void load();
+      if (modeRef.current === "loading" || (modeRef.current === "supabase" && !subscribed)) void load();
       else void flush();
     }, RETRY_MS);
     window.addEventListener("online", flush);

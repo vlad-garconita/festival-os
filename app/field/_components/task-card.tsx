@@ -34,7 +34,7 @@ function since(iso: string | undefined) {
 export function TaskCard({ task, view = "assigned", compact = false }: { task: Incident; view?: TaskView; compact?: boolean }) {
   const { setTeamStatus } = useIncidents();
   const { events, add } = useOpsEvents();
-  const { team, session } = useFieldSession();
+  const { team, session, canRunTasks } = useFieldSession();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -162,7 +162,11 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
         </>
       )}
 
-      {task.status !== "rezolvat" && !compact && (
+      {task.status !== "rezolvat" && !compact && !canRunTasks && (
+        <p className="mt-4 text-xs leading-relaxed text-muted">Șeful de echipă acceptă, pornește și închide intervenția.</p>
+      )}
+
+      {task.status !== "rezolvat" && !compact && canRunTasks && (
         <div className="mt-4 space-y-2">
           {view === "available" && (
             <div className="grid grid-cols-[2fr_1fr] gap-2">

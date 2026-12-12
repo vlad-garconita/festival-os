@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_LABEL } from "@/lib/hierarchy";
 import { useFieldSession } from "@/lib/field/session";
 import { useOpsEvents } from "@/lib/field/events";
 import { useNotificationPrefs } from "@/lib/field/notifications";
@@ -13,7 +14,7 @@ import { StatusIndicator } from "../_components/ui/status-indicator";
 import { useToast } from "../_components/ui/toast";
 
 export default function FieldProfilePage() {
-  const { session, team, signOut, isManager } = useFieldSession();
+  const { session, team, title, signOut } = useFieldSession();
   const { prefs, setPrefs } = useNotificationPrefs();
   const { live } = useIncidents();
   const { mode: eventsMode, pendingWrites } = useOpsEvents();
@@ -43,21 +44,21 @@ export default function FieldProfilePage() {
         </span>
         <div className="min-w-0">
           <h1 className="truncate font-sign text-3xl font-extrabold">{session?.name}</h1>
-          <p className="text-sm text-muted">{isManager ? "Manager de departament" : "Personal de teren"} · {team?.name}</p>
+          <p className="text-sm text-muted">{team ? `${title} · ${team.name}` : title}</p>
         </div>
       </GlassCard>
 
       <GlassCard depth="card" className="divide-y divide-white/5 text-sm">
         <Row label="Festival" value={FESTIVAL.name} />
-        <Row label="Departament" value={team ? departmentName(team.departmentId) : "—"} />
+        <Row label="Departament" value={session ? departmentName(session.departmentId) : "—"} />
         <Row label="Echipă" value={team?.name ?? "—"} />
         <Row label="Post" value={team ? zoneName(team.zoneId) : "—"} />
-        <Row label="Rol" value={isManager ? "Manager de departament" : "Personal de teren"} />
+        <Row label="Rol" value={session ? ROLE_LABEL[session.role] : "—"} />
       </GlassCard>
 
       <div className="grid grid-cols-2 gap-2">
         <MagneticLink href="/field/team" variant="secondary" block>
-          Echipa mea
+          {team ? "Echipa mea" : "Echipele mele"}
         </MagneticLink>
         <MagneticLink href="/field/notifications" variant="secondary" block>
           Notificări

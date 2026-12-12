@@ -54,20 +54,21 @@ export function useNotificationPrefs() {
 export function useNotifications() {
   const { incidents } = useIncidents();
   const { events } = useOpsEvents();
-  const { team, isManager } = useFieldSession();
+  const { session, team, isManager } = useFieldSession();
   const { myReportIds } = useFieldSync();
   const read = readValue.useValue() ?? [];
   const { prefs } = useNotificationPrefs();
 
   const all = useMemo<FieldNotification[]>(() => {
-    if (!team) return [];
+    if (!session) return [];
+    const inDepartment = (incident: (typeof incidents)[number] | undefined) => incident?.triage?.departmentId === session.departmentId;
     const list: FieldNotification[] = [];
     const byId = new Map(incidents.map((incident) => [incident.id, incident]));
 
     for (const event of events) {
       const incident = byId.get(event.incident_id);
       const where = incident ? zoneName(incident.zoneId) : "";
-      if (event.kind === "ping" && event.team_id === team.id) {
+      if (event.kind === "ping" && team && event.team_id === team.id) {
         const reinforcement = event.payload.role === "reinforcement";
         list.push({
           id: `ping-${event.id}`,
@@ -80,7 +81,7 @@ export function useNotifications() {
           href: "/field/tasks",
         });
       }
-      if (event.kind === "message" && (event.team_id === team.id || event.team_id === null)) {
+      if (event.kind === "message" && (event.team_id === team?.id || event.team_id === null)) {
         list.push({
           id: `msg-${event.id}`,
           kind: "manager_message",
@@ -92,7 +93,7 @@ export function useNotifications() {
           href: "/field/tasks",
         });
       }
-      if (isManager && event.kind === "response" && (event.payload.answer === "NU_POT" || event.payload.answer === "OCUPAT" || event.payload.answer === "INTARIRI")) {
+      if (isManager && inDepartment(incident) && event.kind === "response" && (event.payload.answer === "NU_POT" || event.payload.answer === "OCUPAT" || event.payload.answer === "INTARIRI")) {
         const teamLabel = TEAMS.find((item) => item.id === event.team_id)?.name ?? event.team_id;
         list.push({
           id: `resp-${event.id}`,
@@ -123,7 +124,7 @@ export function useNotifications() {
           });
         }
       }
-      if (incident.teamId === team.id) {
+      if (team && incident.teamId === team.id) {
         for (const entry of incident.history.filter((item) => item.status === "aprobat" || item.status === "rezolvat")) {
           list.push({
             id: `task-${incident.id}-${entry.status}`,
@@ -137,7 +138,7 @@ export function useNotifications() {
           });
         }
       }
-      if (incident.status !== "rezolvat" && incident.triage?.severity === "critica" && incident.zoneId === team.zoneId) {
+      if (incident.status !== "rezolvat" && incident.triage?.severity === "critica" && incident.zoneId === team?.zoneId) {
         list.push({
           id: `urgent-${incident.id}`,
           kind: "urgent",
@@ -149,7 +150,7 @@ export function useNotifications() {
           href: "/field/map",
         });
       }
-      if (isManager && incident.status === "analizat") {
+      if (isManager && inDepartment(incident) && incident.status === "analizat") {
         list.push({
           id: `queue-${incident.id}`,
           kind: "manager_queue",
@@ -165,7 +166,7 @@ export function useNotifications() {
 
     const unique = [...new Map(list.map((item) => [item.id, item])).values()];
     return unique.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
-  }, [events, incidents, isManager, myReportIds, team]);
+  }, [events, incidents, isManager, myReportIds, session, team]);
 
   const visible = prefs.urgentOnly ? all.filter((item) => item.urgent) : all;
   const unread = visible.filter((item) => !read.includes(item.id));

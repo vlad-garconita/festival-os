@@ -35,7 +35,7 @@ export default function FieldMapPage() {
         <p className="eyebrow">{FESTIVAL.name} · {open.length} incidente deschise</p>
         <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">Hartă</h1>
         <p className="mt-2 text-sm text-muted">
-          Postul tău: <span className="text-ink">{team ? zoneName(team.zoneId) : "—"}</span>
+          {team ? "Postul tău: " : "Fără post fix"}<span className="text-ink">{team ? zoneName(team.zoneId) : ""}</span>
         </p>
       </div>
 

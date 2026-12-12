@@ -13,7 +13,7 @@ deci pe același proiect Supabase. Centrul de comandă nu trebuie schimbat ca s�
 | `incidents.triage` | **existent**, folosit cu o cheie în plus | Câmpurile cerute de constrângere rămân identice; analiza AI completă stă în `triage.ai`, override-ul managerului în `triage.override`. Centrul de comandă le poate ignora. |
 | Tabela `incident_events` | **NOUĂ** (migrare `supabase/migrations/20261212130000_incident_events.sql`) | Jurnal append-only: notificări, confirmări de livrare, răspunsuri, preluări, mesaje, decizii, rulări AI. **Încă neaplicată în Supabase** — până atunci Field App-ul folosește automat o copie locală. |
 | `POST /api/ai/incident` | **NOU** | AI Incident Manager, doar pe server. Vezi `docs/AI_INCIDENT_MANAGER.md`. |
-| Autentificare | mod demo, neschimbat | Nume + echipă + rol (personal / manager de departament). Nu e securizat. |
+| Autentificare | mod demo, neschimbat | Nume + rol + departament / echipă, vezi `docs/HIERARCHY.md`. Nu e securizat. |
 
 ### Modificări în fișiere comune (mici, compatibile)
 

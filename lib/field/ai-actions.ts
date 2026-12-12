@@ -47,8 +47,7 @@ export function lastAIFailure(events: OpsEvent[], incidentId: string) {
 export function useAIActions() {
   const store = useIncidents();
   const { events, add } = useOpsEvents();
-  const { session, team } = useFieldSession();
-  const actor = `${session?.name ?? "Manager"}${team ? ` (${team.name})` : ""}`;
+  const { signature: actor } = useFieldSession();
 
   const log = useCallback(
     (incidentId: string, result: AIResponseBody, extra: Record<string, unknown> = {}) =>

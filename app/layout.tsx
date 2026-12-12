@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
+import { OpsEventsProvider } from "@/lib/field/events";
 import { IncidentProvider } from "@/lib/incident-store";
 import "./globals.css";
 
@@ -25,10 +26,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ro" className={`${schibsted.variable} ${bigShoulders.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <IncidentProvider>
-          <AppHeader />
-          {children}
-        </IncidentProvider>
+        <OpsEventsProvider>
+          <IncidentProvider>
+            <AppHeader />
+            {children}
+          </IncidentProvider>
+        </OpsEventsProvider>
       </body>
     </html>
   );

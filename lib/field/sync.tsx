@@ -82,7 +82,7 @@ const FieldSyncContext = createContext<FieldSyncStore | null>(null);
 
 export function FieldSyncProvider({ children }: { children: ReactNode }) {
   const store = useIncidents();
-  const { session, team } = useFieldSession();
+  const { signature } = useFieldSession();
   const networkOnline = useSyncExternalStore(subscribeNetwork, () => navigator.onLine, () => true);
   const myReportIds = myReportsValue.useValue() ?? [];
 
@@ -119,7 +119,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
           id,
           description: composeDescription(raport),
           zoneId: raport.zoneId,
-          reportedBy: `${session?.name ?? "Personal"} (${team?.name ?? "teren"})`.slice(0, 80),
+          reportedBy: signature.slice(0, 80),
           reportedAt: new Date().toISOString(),
           photoUrl: null,
         },
@@ -128,7 +128,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
       if (result === "respins") throw new Error("Serverul a respins raportul. Verifică descrierea și încearcă din nou.");
       return { id, delivered: result === "trimis" && store.live, local: !store.live, warning: null };
     },
-    [store, session, team, rememberReport],
+    [store, signature, rememberReport],
   );
 
   const state: SyncState = !store.live

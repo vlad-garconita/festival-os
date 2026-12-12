@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useFieldSession } from "@/lib/field/session";
 import { useMagnetic } from "./ui/use-magnetic";
 
 const ICONS = {
@@ -14,10 +15,9 @@ const ICONS = {
 
 type Item = { href: string; label: string; icon: keyof typeof ICONS };
 
-const LEFT: Item[] = [
-  { href: "/field", label: "Acasă", icon: "home" },
-  { href: "/field/tasks", label: "Sarcini", icon: "tasks" },
-];
+const HOME: Item = { href: "/field", label: "Acasă", icon: "home" };
+const TASKS: Item = { href: "/field/tasks", label: "Sarcini", icon: "tasks" };
+const APPROVALS: Item = { href: "/field/manager", label: "Aprobări", icon: "tasks" };
 const RIGHT: Item[] = [
   { href: "/field/map", label: "Hartă", icon: "map" },
   { href: "/field/profile", label: "Profil", icon: "profile" },
@@ -68,11 +68,13 @@ function ReportFab({ active }: { active: boolean }) {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { isManager } = useFieldSession();
+  const left = [HOME, isManager ? APPROVALS : TASKS];
 
   return (
     <nav aria-label="Navigare aplicație de teren" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
       <div className="glass-float mx-auto grid max-w-md grid-cols-5 items-center rounded-[26px] px-2 py-1.5">
-        {LEFT.map((item) => (
+        {left.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
         ))}
         <div className="flex justify-center">

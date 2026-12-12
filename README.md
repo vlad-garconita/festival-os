@@ -17,7 +17,7 @@ FESTIVAL OS conectează organizatorii, managerii și personalul din teren într-
 
 1. Un angajat raportează *aglomerație la intrarea principală*.
 2. AI-ul clasifică incidentul (severitate, tip), recomandă departamentul responsabil (Securitate) și propune acțiuni.
-3. Managerul aprobă din centrul de comandă.
+3. Managerul departamentului aprobă. Dacă e critic sau nu răspunde în 2 minute, decide directorul ([ierarhia](docs/HIERARCHY.md)).
 4. Echipa de securitate primește sarcina pe telefon și marchează progresul.
 5. Incidentul se închide pe hartă.
 

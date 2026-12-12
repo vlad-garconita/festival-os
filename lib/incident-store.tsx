@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useOpsEvents } from "./field/events";
+import { withDecisionNames } from "./hierarchy";
 import { teamName } from "./labels";
 import { DEMO_INCIDENTS, TEAMS } from "./mock-data";
 import { addToOutbox, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
@@ -8,6 +10,7 @@ import { compressPhoto, deletePhoto, readPhoto, savePhoto, uploadPhoto } from ".
 import { supabase } from "./supabase";
 import type { HistoryEntry, Incident, IncidentStatus, Triage } from "./types";
 
+export { newIncidentId } from "./id";
 export type { IncidentReport } from "./outbox";
 export type ReportResult = "trimis" | "in_asteptare" | "respins";
 
@@ -48,11 +51,6 @@ const DUPLICATE_KEY = "23505";
 const INVALID_DATA = /^(22|23502|23514)/;
 
 const IncidentContext = createContext<IncidentStore | null>(null);
-
-export function newIncidentId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 function fromRow(row: IncidentRow): Incident {
   return {
@@ -351,8 +349,11 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     return readOutbox().some((item) => item.id === report.id) ? "in_asteptare" : "trimis";
   }
 
+  const { events } = useOpsEvents();
+  const namedIncidents = useMemo(() => incidents.map((incident) => withDecisionNames(incident, events)), [incidents, events]);
+
   const store: IncidentStore = {
-    incidents,
+    incidents: namedIncidents,
     pendingReports,
     loading,
     online: online && !simulatedOffline,

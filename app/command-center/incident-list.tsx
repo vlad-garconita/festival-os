@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, formatTime, zoneName } from "@/lib/labels";
+import { escalationOf } from "@/lib/hierarchy";
+import { useOpsEvents } from "@/lib/field/events";
 import type { Incident } from "@/lib/types";
 import {
   countByFilter,
@@ -40,6 +42,7 @@ const EMPTY_MESSAGE: Record<IncidentFilter, string> = {
 
 export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: IncidentListProps) {
   const [filter, setFilter] = useState<IncidentFilter>("toate");
+  const { events } = useOpsEvents();
   const counts = countByFilter(incidents);
   const open = incidents.length - counts.rezolvate;
   const visible = sortByPriority(filterIncidents(incidents, filter));
@@ -92,6 +95,7 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: I
               incident={incident}
               selected={incident.id === selectedId}
               isNew={newIds.has(incident.id)}
+              escalated={now !== null && escalationOf(incident, incidents, events, now) !== null}
               now={now}
               onSelect={onSelect}
             />
@@ -106,11 +110,12 @@ interface IncidentRowProps {
   incident: Incident;
   selected: boolean;
   isNew: boolean;
+  escalated: boolean;
   now: number | null;
   onSelect: (incidentId: string) => void;
 }
 
-function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowProps) {
+function IncidentRow({ incident, selected, isNew, escalated, now, onSelect }: IncidentRowProps) {
   const done = incident.status === "rezolvat";
   const awaiting = incident.status === "analizat";
   const severity = incident.triage?.severity ?? null;
@@ -153,6 +158,7 @@ function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowPr
             <span className={awaiting ? "font-semibold text-gold" : done ? "text-done" : "text-muted"}>
               {STATUS_LABEL[incident.status]}
             </span>
+            {escalated && <span className="rounded border border-gold/50 px-1.5 py-0.5 font-semibold text-gold">Urcat la director</span>}
           </span>
         </span>
       </button>
