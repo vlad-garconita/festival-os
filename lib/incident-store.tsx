@@ -5,8 +5,18 @@ import { DEMO_INCIDENTS } from "@/lib/mock-data";
 import { teamName } from "@/lib/labels";
 import type { Incident, IncidentStatus } from "@/lib/types";
 
+export interface NewReport {
+  id: string;
+  description: string;
+  zoneId: string;
+  photoUrl: string | null;
+  reportedBy: string;
+  reportedAt: string;
+}
+
 interface IncidentStore {
   incidents: Incident[];
+  report: (input: NewReport) => void;
   approve: (incidentId: string, teamId: string) => void;
   setTeamStatus: (incidentId: string, status: "in_lucru" | "rezolvat") => void;
 }
@@ -23,6 +33,29 @@ function withStatus(incident: Incident, status: IncidentStatus, actor: string): 
 
 export function IncidentProvider({ children }: { children: ReactNode }) {
   const [incidents, setIncidents] = useState(DEMO_INCIDENTS);
+
+  // Adaugă un incident raportat din teren. Id-ul vine de la client, deci un raport
+  // trimis de două ori (de exemplu după o reconectare) nu apare dublat.
+  function report(input: NewReport) {
+    setIncidents((current) =>
+      current.some((incident) => incident.id === input.id)
+        ? current
+        : [
+            {
+              id: input.id,
+              description: input.description,
+              zoneId: input.zoneId,
+              photoUrl: input.photoUrl,
+              reportedBy: input.reportedBy,
+              status: "raportat",
+              triage: null,
+              teamId: null,
+              history: [{ at: input.reportedAt, status: "raportat", actor: input.reportedBy }],
+            },
+            ...current,
+          ],
+    );
+  }
 
   function approve(incidentId: string, teamId: string) {
     setIncidents((current) =>
@@ -46,7 +79,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <IncidentContext.Provider value={{ incidents, approve, setTeamStatus }}>
+    <IncidentContext.Provider value={{ incidents, report, approve, setTeamStatus }}>
       {children}
     </IncidentContext.Provider>
   );

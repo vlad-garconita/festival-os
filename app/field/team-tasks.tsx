@@ -1,75 +1,59 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
-import { TEAMS } from "@/lib/mock-data";
-import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
+import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
+import { TaskCard } from "./_components/task-card";
 
 export function TeamTasks() {
-  const { incidents, setTeamStatus } = useIncidents();
-  const [teamId, setTeamId] = useState(TEAMS[0].id);
-  const tasks = incidents.filter((incident) => incident.teamId === teamId);
+  const { team } = useFieldSession();
+  const { incidents } = useIncidents();
+  const [showDone, setShowDone] = useState(false);
+
+  const tasks = incidents.filter((incident) => incident.teamId === team?.id);
+  // Întâi ce e în lucru, apoi ce abia a sosit.
+  const active = tasks
+    .filter((task) => task.status === "in_lucru" || task.status === "aprobat")
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === "in_lucru" ? -1 : 1));
+  const done = tasks.filter((task) => task.status === "rezolvat");
 
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-5 py-6">
+    <main>
       <h1 className="font-sign text-4xl font-bold">Sarcinile echipei</h1>
-      <div className="mt-4">
-        <SelectField label="Echipa ta" value={teamId} onChange={setTeamId}>
-          {TEAMS.map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.name}
-            </option>
-          ))}
-        </SelectField>
-      </div>
+      <p className="mt-1 text-sm text-muted">{team?.name}</p>
 
-      {tasks.length === 0 && (
-        <p className="mt-8 leading-relaxed text-muted">
+      {active.length === 0 && (
+        <p className="mt-6 leading-relaxed text-muted">
           Nicio sarcină acum. Când managerul aprobă o intervenție pentru echipa ta, apare aici.
         </p>
       )}
 
-      <ul className="mt-6 divide-y divide-line">
-        {tasks.map((task) => (
-          <li key={task.id} className="space-y-3 py-5">
-            <div>
-              <h2 className="text-lg font-semibold">{task.triage?.type ?? "Incident"}</h2>
-              <p className="text-sm text-muted">
-                {zoneName(task.zoneId)}
-                {task.triage && (
-                  <>
-                    , severitate{" "}
-                    <span style={{ color: SEVERITY_COLOR[task.triage.severity] }}>
-                      {SEVERITY_LABEL[task.triage.severity].toLowerCase()}
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
-            <p className="leading-relaxed">{task.description}</p>
-            {task.triage && (
-              <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted">
-                {task.triage.actions.map((action) => (
-                  <li key={action}>{action}</li>
-                ))}
-              </ul>
-            )}
-            {task.status === "aprobat" && (
-              <Button variant="action" onClick={() => setTeamStatus(task.id, "in_lucru")}>
-                Începe intervenția
-              </Button>
-            )}
-            {task.status === "in_lucru" && (
-              <Button variant="done" onClick={() => setTeamStatus(task.id, "rezolvat")}>
-                Marchează rezolvat
-              </Button>
-            )}
-            {task.status === "rezolvat" && <p className="font-semibold text-done">{STATUS_LABEL.rezolvat}</p>}
-          </li>
+      <div className="mt-5 space-y-4">
+        {active.map((task) => (
+          <TaskCard key={task.id} task={task} />
         ))}
-      </ul>
+      </div>
+
+      {done.length > 0 && (
+        <section className="mt-8">
+          <button
+            type="button"
+            onClick={() => setShowDone((value) => !value)}
+            aria-expanded={showDone}
+            className="flex w-full items-center justify-between py-2 text-left font-semibold text-muted"
+          >
+            Rezolvate ({done.length})
+            <span aria-hidden>{showDone ? "−" : "+"}</span>
+          </button>
+          {showDone && (
+            <div className="mt-2 space-y-3">
+              {done.map((task) => (
+                <TaskCard key={task.id} task={task} compact />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </main>
   );
 }

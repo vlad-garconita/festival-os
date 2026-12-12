@@ -13,6 +13,8 @@ const LINKS = [
 
 export function AppHeader() {
   const pathname = usePathname();
+  // Aplicația de teren are propriul header și navigație de mobil.
+  if (pathname.startsWith("/field")) return null;
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">
