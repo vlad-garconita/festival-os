@@ -1,12 +1,14 @@
-export type StatusTone = "done" | "high" | "critical" | "accent" | "decision" | "low";
+export type StatusTone = "accent" | "secondary" | "ai" | "critical" | "high" | "medium" | "low" | "done";
 
 const TONE: Record<StatusTone, string> = {
-  done: "text-done",
-  high: "text-high",
-  critical: "text-critical",
   accent: "text-accent",
-  decision: "text-decision",
+  secondary: "text-secondary",
+  ai: "text-ai",
+  critical: "text-critical",
+  high: "text-high",
+  medium: "text-medium",
   low: "text-low",
+  done: "text-done",
 };
 
 /**

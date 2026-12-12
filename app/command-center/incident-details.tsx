@@ -40,6 +40,8 @@ function optionLabel(candidate: TeamCandidate, recommendedId: string | null): st
 export function IncidentDetails({ incident }: { incident: Incident }) {
   const { approve, incidents } = useIncidents();
   const { triage } = incident;
+  // Violetul marchează doar ce vine de la AI; analiza managerului rămâne neutră.
+  const fromAI = triage?.source !== "manual";
   const ranked = rankTeams(incident, TEAMS, ZONES, incidents);
   const recommendation = recommendTeam(incident, TEAMS, ZONES, incidents);
   // Se reține doar alegerea manuală a managerului. Până la ea, echipa aleasă urmează recomandarea
@@ -79,9 +81,9 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
       </div>
 
       {triage ? (
-        <div className={`${surfaceClass("card")} p-4`}>
-          <h3 className="flex items-center gap-2 font-semibold text-fg">
-            <StatusDot tone={triage.source === "manual" ? "decision" : "accent"} />
+        <div className={`${surfaceClass("card", fromAI ? "ai" : null)} p-4`}>
+          <h3 className={`flex items-center gap-2 font-semibold ${fromAI ? "text-ai-text" : "text-fg"}`}>
+            <StatusDot tone={fromAI ? "ai" : "accent"} />
             {triage.source === "manual" ? "Analiza managerului" : "Recomandarea AI"}
           </h3>
           <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{triage.summary}</p>
@@ -100,7 +102,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
           <ul className="mt-4 space-y-1.5 text-sm leading-relaxed text-fg">
             {triage.actions.map((action) => (
               <li key={action} className="flex gap-2.5">
-                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_var(--color-accent)]" />
+                <span aria-hidden className={`mt-2 size-1.5 shrink-0 rounded-full ${fromAI ? "bg-ai" : "bg-accent"}`} />
                 <span>{action}</span>
               </li>
             ))}
@@ -114,14 +116,14 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
 
       {incident.status === "analizat" && triage ? (
         <form
-          className={`${surfaceClass("card", "decision")} space-y-3 p-4`}
+          className={`${surfaceClass("card", "accent")} space-y-3 p-4`}
           onSubmit={(event) => {
             event.preventDefault();
             void handleApprove();
           }}
         >
-          <p className="flex items-center gap-2 text-sm font-semibold text-decision">
-            <StatusDot tone="decision" />
+          <p className="flex items-center gap-2 text-sm font-semibold text-accent">
+            <StatusDot tone="accent" />
             Decizia ta
           </p>
           <TeamRecommendationNote

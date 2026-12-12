@@ -1,29 +1,59 @@
 /* ============================================================
-   FESTIVAL OS · Design system: tokenuri semantice
-   Nume după rol, nu după culoare. Tokenurile vechi din globals.css
-   (night, surface, gold…) rămân neschimbate pentru paginile existente.
+   FESTIVAL OS · Design system: tokenuri semantice (sursa unică a culorilor)
+   Paleta comună tuturor modulelor (Command Center, Field App, harta, Incidente, Istoric).
+   Roluri: cyan = acțiune și „live”, blue = structură (niciodată stare),
+   violet = exclusiv AI, severitățile au culori proprii. Fără auriu.
    ============================================================ */
 
-@theme {
-  /* Fundal și suprafețe (Glass View) */
-  --color-bg: #05070d;
-  --color-bg-deep: #03040a;
-  --color-glass: rgb(14 24 46 / 0.4);
-  --color-glass-strong: rgb(18 30 56 / 0.72);
-  --color-hairline: rgb(160 200 255 / 0.13);
-  --color-hairline-strong: rgb(170 210 255 / 0.24);
-  --color-fg: #eef5ff;
-  --color-fg-muted: #9aa9c4;
-  --color-fg-subtle: #6f7d99;
+/* static: variabilele sunt emise mereu, și cele folosite doar prin var(), nu prin clase. */
+@theme static {
+  /* Fundal și suprafețe */
+  --color-bg: #04060d;
+  --color-bg-deep: #020309;
+  --color-surface: #0a1120;
+  --color-raised: #111a2e;
+  --color-glass: rgb(10 17 32 / 0.45);
+  --color-glass-strong: rgb(10 17 32 / 0.8);
 
-  /* Accente: cyan pentru interacțiune și „live”, auriu doar pentru decizii */
-  --color-accent: #3ee0ff;
-  --color-accent-strong: #8cefff;
+  /* Contururi */
+  --color-hairline: rgb(140 190 255 / 0.14);
+  --color-hairline-strong: rgb(140 190 255 / 0.24);
+
+  /* Text (contrast AA pe bg, surface și raised) */
+  --color-fg: #ecf6ff;
+  --color-fg-muted: #8c9bb7;
+  --color-fg-subtle: #7a89a6;
+
+  /* Accent principal: cyan, pentru acțiuni, selecție, „live”, decizii */
+  --color-accent: #39e6ff;
+  --color-accent-strong: #8af1ff;
   --color-accent-ink: #021219;
-  --color-decision: #e8bf6a;
-  --color-decision-strong: #f6d692;
-  --color-decision-ink: #1c1303;
 
+  /* Accent secundar: blue, doar structură (lumini de fundal, separatoare, grafice) */
+  --color-secondary: #3b82ff;
+
+  /* AI: violet, doar pentru ce produce AI-ul */
+  --color-ai: #9b6bff;
+  --color-ai-text: #c3a8ff;
+
+  /* Focus de tastatură */
+  --color-focus: #8af1ff;
+
+  /* Severitate și stare */
+  --color-critical: #ff4f6e;
+  --color-high: #ffb04a;
+  --color-medium: #6fa8ff;
+  --color-low: #7d8aa6;
+  --color-done: #3dfca3;
+
+  /* Numele vechi, folosite de paginile existente și de hartă: aceleași valori, fără dubluri. */
+  --color-night: var(--color-bg);
+  --color-line: var(--color-hairline);
+  --color-ink: var(--color-fg);
+  --color-muted: var(--color-fg-muted);
+}
+
+@theme {
   /* Raze */
   --radius-panel: 1.125rem;
   --radius-card: 0.875rem;

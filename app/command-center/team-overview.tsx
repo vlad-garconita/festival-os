@@ -40,7 +40,10 @@ export function TeamOverview({ teams, incidents, selectedId, onSelectIncident }:
             return (
               <div key={departmentId} className={`${surfaceClass("card")} px-3 py-2.5`}>
                 <h3 className="flex items-baseline justify-between border-b border-hairline pb-1.5 text-xs">
-                  <span className="font-semibold text-fg">{departmentName(departmentId)}</span>
+                  <span className="flex items-center gap-2 font-semibold text-fg">
+                    <span aria-hidden className="h-3 w-0.5 rounded-full bg-secondary" />
+                    {departmentName(departmentId)}
+                  </span>
                   <span className={`tabular-nums ${freeInDepartment === 0 ? "font-semibold text-high" : "text-fg-subtle"}`}>
                     {freeInDepartment}/{members.length} libere
                   </span>

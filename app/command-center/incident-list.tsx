@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { FilterChip } from "@/components/ui/filter-chips";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, formatTime, zoneName } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
 import {
@@ -52,38 +53,23 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: I
           <h2 className="font-sign text-2xl font-bold tracking-wide">
             {open === 1 ? "1 incident deschis" : `${open} incidente deschise`}
           </h2>
-          <p className={`text-sm ${counts.decizie > 0 ? "font-semibold text-decision" : "text-fg-muted"}`}>
+          <p className={`text-sm ${counts.decizie > 0 ? "font-semibold text-accent" : "text-fg-muted"}`}>
             {counts.decizie === 0 && "Nicio decizie în așteptare"}
             {counts.decizie === 1 && "1 așteaptă decizia ta"}
             {counts.decizie > 1 && `${counts.decizie} așteaptă decizia ta`}
           </p>
         </div>
         <div role="group" aria-label="Filtrează incidentele" className="flex flex-wrap gap-1.5">
-          {FILTERS.map((item) => {
-            const active = item.id === filter;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(item.id)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200 ${
-                  active
-                    ? "border-accent/55 bg-accent/12 text-accent-strong shadow-[0_0_16px_-6px_rgb(62_224_255/0.6)]"
-                    : "border-hairline-strong bg-white/[0.03] text-fg-muted hover:border-accent/40 hover:text-fg"
-                }`}
-              >
-                {item.label}
-                <span
-                  className={`tabular-nums ${
-                    item.id === "decizie" && counts.decizie > 0 ? "text-decision" : active ? "text-accent-strong" : "text-fg-subtle"
-                  }`}
-                >
-                  {counts[item.id]}
-                </span>
-              </button>
-            );
-          })}
+          {FILTERS.map((item) => (
+            <FilterChip
+              key={item.id}
+              label={item.label}
+              count={counts[item.id]}
+              active={item.id === filter}
+              highlight={item.id === "decizie" && counts.decizie > 0}
+              onClick={() => setFilter(item.id)}
+            />
+          ))}
         </div>
       </div>
 
@@ -126,7 +112,7 @@ function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowPr
   const title = incident.triage?.type ?? "Incident nou";
 
   const state = selected
-    ? "border-accent/50 bg-accent/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_rgb(62_224_255/0.12),0_12px_30px_-18px_rgb(62_224_255/0.7)]"
+    ? "border-accent/50 bg-accent/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_0_1px_rgb(57_230_255/0.12),0_12px_30px_-18px_rgb(57_230_255/0.7)]"
     : isNew
       ? "border-medium/35 bg-medium/[0.08]"
       : critical
@@ -159,7 +145,7 @@ function IncidentRow({ incident, selected, isNew, now, onSelect }: IncidentRowPr
           <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
             {isNew && <Badge tone="info">Nou</Badge>}
             {critical && <Badge tone="critical">{SEVERITY_LABEL.critica}</Badge>}
-            <span className={awaiting ? "font-semibold text-decision" : done ? "text-done" : "text-fg-muted"}>
+            <span className={awaiting ? "font-semibold text-accent" : done ? "text-done" : "text-fg-muted"}>
               {STATUS_LABEL[incident.status]}
             </span>
           </span>

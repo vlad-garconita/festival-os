@@ -26,11 +26,12 @@ const MAIN_CLASS =
 const PANEL = `${surfaceClass("panel")} overflow-hidden`;
 
 /**
- * Harta (a modulului map-3d) folosește tokenurile vechi de culoare. Aici le dăm, doar pentru ea,
- * valori potrivite cu sticla, fără să modificăm componenta.
+ * Harta (modulul map-3d) desenează zonele cu tokenurile surface/raised/line/ink. Aici, doar pentru ea,
+ * le dăm nuanțe translucide de blue (structură), ca să se vadă sticla de sub ele, fără să modificăm componenta.
+ * Incidentele de pe hartă păstrează culorile de severitate.
  */
 const MAP_TONES =
-  "[--color-surface:rgb(70_110_190/0.16)] [--color-raised:rgb(62_224_255/0.13)] [--color-line:rgb(150_205_255/0.38)] [--color-ink:#dcebff]";
+  "[--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
 
 export function CommandCenter() {
   const { incidents, loading, live, online } = useIncidents();
@@ -88,7 +89,7 @@ function Dashboard({ incidents, live, online }: DashboardProps) {
           <section aria-label="Hartă" className={`${PANEL} flex min-h-80 flex-1 flex-col lg:min-h-0`}>
             <div className="flex items-center justify-between gap-3 px-4 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">
               <span className="flex items-center gap-2">
-                <StatusDot tone="accent" />
+                <StatusDot tone="secondary" />
                 Harta operațională
               </span>
               <span className="normal-case tracking-normal text-fg-subtle">incidente deschise, după severitate</span>

@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 export type SurfaceDepth = "panel" | "card";
-export type SurfaceGlow = "accent" | "decision" | "critical";
+export type SurfaceGlow = "accent" | "ai" | "critical";
 
 const DEPTH: Record<SurfaceDepth, string> = {
   panel: "ds-glass",
@@ -10,7 +10,7 @@ const DEPTH: Record<SurfaceDepth, string> = {
 
 const GLOW: Record<SurfaceGlow, string> = {
   accent: "ds-glow-accent",
-  decision: "ds-glow-decision",
+  ai: "ds-glow-ai",
   critical: "ds-glow-critical",
 };
 

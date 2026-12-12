@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
 
-export type BadgeTone = "neutral" | "accent" | "decision" | "critical" | "high" | "done" | "info";
+/** accent = acțiune/decizie (cyan) · secondary = structură (blue) · ai = doar AI (violet) · restul = severitate/stare */
+export type BadgeTone = "neutral" | "accent" | "secondary" | "ai" | "critical" | "high" | "info" | "done";
 
 const TONE: Record<BadgeTone, string> = {
   neutral: "border-hairline-strong bg-white/[0.04] text-fg-muted",
   accent: "border-accent/40 bg-accent/10 text-accent",
-  decision: "border-decision/45 bg-decision/10 text-decision",
+  secondary: "border-secondary/45 bg-secondary/12 text-fg",
+  ai: "border-ai/45 bg-ai/12 text-ai-text",
   critical: "border-critical/45 bg-critical/12 text-critical",
   high: "border-high/40 bg-high/10 text-high",
-  done: "border-done/40 bg-done/10 text-done",
   info: "border-medium/40 bg-medium/12 text-medium",
+  done: "border-done/40 bg-done/10 text-done",
 };
 
 export function Badge({ tone = "neutral", children, className = "" }: { tone?: BadgeTone; children: ReactNode; className?: string }) {

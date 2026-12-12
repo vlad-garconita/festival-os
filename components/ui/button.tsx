@@ -5,7 +5,7 @@ import { useMagnetic } from "./use-magnetic";
 
 /**
  * Butonul comun al aplicației.
- * - primary: acțiuni obișnuite (cyan) · decision: decizii ale managerului (auriu)
+ * - primary: acțiuni principale (cyan) · decision: decizii ale managerului (cyan, cel mai puternic)
  * - secondary, ghost, danger: acțiuni secundare
  * - action, done: variantele vechi, păstrate identic pentru Field App până la redesignul lui
  */
@@ -45,12 +45,13 @@ const SIZE: Record<ButtonSize, string> = {
 
 const VARIANT: Record<GlassVariant, string> = {
   primary:
-    "bg-accent text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_0_0_1px_rgb(62_224_255/0.55),0_10px_28px_-12px_rgb(62_224_255/0.8)] " +
-    "hover:bg-accent-strong hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_0_0_1px_rgb(140_239_255/0.8),0_14px_36px_-12px_rgb(62_224_255/0.95)]",
+    "bg-accent text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_0_0_1px_rgb(57_230_255/0.5),0_10px_26px_-14px_rgb(57_230_255/0.7)] " +
+    "hover:bg-accent-strong hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_0_0_1px_rgb(138_241_255/0.75),0_14px_32px_-14px_rgb(57_230_255/0.85)]",
+  // Decizia managerului: tot cyan, dar cel mai puternic buton de pe ecran (degrade, contur și umbră mai ample).
   decision:
-    "bg-[linear-gradient(180deg,var(--color-decision-strong),var(--color-decision))] text-decision-ink " +
-    "shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_0_0_1px_rgb(232_191_106/0.65),0_12px_32px_-12px_rgb(232_191_106/0.75)] " +
-    "hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_0_0_1px_rgb(246_214_146/0.9),0_16px_40px_-12px_rgb(232_191_106/0.95)]",
+    "bg-[linear-gradient(180deg,var(--color-accent-strong),var(--color-accent))] text-accent-ink " +
+    "shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_0_0_1px_rgb(138_241_255/0.7),0_14px_34px_-14px_rgb(57_230_255/0.85)] " +
+    "hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_0_0_1px_rgb(138_241_255/0.95),0_18px_42px_-14px_rgb(57_230_255/1)]",
   secondary:
     "border border-hairline-strong bg-white/[0.06] text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] " +
     "hover:border-accent/55 hover:bg-accent/10 hover:text-accent-strong",

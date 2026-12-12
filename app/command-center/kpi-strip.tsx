@@ -22,15 +22,15 @@ interface Kpi {
 
 const TONE_CLASS: Record<Tone, string> = {
   neutral: "text-fg",
-  critical: "text-critical [text-shadow:0_0_24px_rgb(255_98_89/0.45)]",
-  decision: "text-decision [text-shadow:0_0_24px_rgb(232_191_106/0.45)]",
+  critical: "text-critical [text-shadow:0_0_22px_rgb(255_79_110/0.35)]",
+  decision: "text-accent [text-shadow:0_0_22px_rgb(57_230_255/0.35)]",
 };
 
 /** Linia luminoasă de sus a unui indicator care cere atenție. */
 const TONE_EDGE: Record<Tone, string | null> = {
   neutral: null,
   critical: "via-critical",
-  decision: "via-decision",
+  decision: "via-accent",
 };
 
 const TILE =
