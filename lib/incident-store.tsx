@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { teamName } from "./labels";
 import { DEMO_INCIDENTS, TEAMS } from "./mock-data";
-import { addToOutbox, isOutboxPaused, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
+import { addToOutbox, readOutbox, removeFromOutbox, useOutbox, type IncidentReport, type OutboxReport } from "./outbox";
 import { compressPhoto, deletePhoto, readPhoto, savePhoto, uploadPhoto } from "./photos";
 import { supabase } from "./supabase";
 import type { HistoryEntry, Incident, IncidentStatus, Triage } from "./types";
@@ -16,6 +16,9 @@ interface IncidentStore {
   pendingReports: IncidentReport[];
   loading: boolean;
   online: boolean;
+  simulatedOffline: boolean;
+  setSimulatedOffline: (value: boolean) => void;
+  sync: () => void;
   error: string | null;
   live: boolean;
   reportIncident: (report: IncidentReport, photo?: Blob | null) => Promise<ReportResult>;
@@ -89,8 +92,7 @@ interface SendResult {
 }
 
 async function sendReport(report: OutboxReport): Promise<SendResult> {
-  if (!supabase) return { status: "trimis", photoLost: false };
-  if (isOutboxPaused()) return { status: "reincearca", photoLost: false };
+  if (!supabase) return { status: "reincearca", photoLost: false };
 
   let photoUrl = report.photoUrl;
   let photoLost = false;
@@ -117,10 +119,27 @@ async function sendReport(report: OutboxReport): Promise<SendResult> {
   return { status: INVALID_DATA.test(error.code ?? "") ? "respins" : "reincearca", photoLost };
 }
 
+async function toLocalIncident(report: OutboxReport): Promise<Incident> {
+  const photo = report.hasPhoto ? await readPhoto(report.id).catch(() => null) : null;
+  return {
+    id: report.id,
+    description: report.description,
+    zoneId: report.zoneId,
+    photoUrl: photo ? URL.createObjectURL(photo) : report.photoUrl,
+    reportedBy: report.reportedBy,
+    status: "raportat",
+    triage: null,
+    teamId: null,
+    history: [{ at: report.reportedAt, status: "raportat", actor: report.reportedBy }],
+  };
+}
+
 export function IncidentProvider({ children }: { children: ReactNode }) {
   const [incidents, setIncidents] = useState<Incident[]>(supabase ? [] : DEMO_INCIDENTS);
   const [loading, setLoading] = useState(supabase !== null);
   const [online, setOnline] = useState(true);
+  const [simulatedOffline, setSimulatedOfflineState] = useState(false);
+  const paused = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const pendingReports = useOutbox();
   const refreshing = useRef<Promise<void> | null>(null);
@@ -134,7 +153,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(() => {
-    if (!supabase) return Promise.resolve();
+    if (!supabase || paused.current) return Promise.resolve();
     if (refreshing.current) return refreshing.current;
     const client = supabase;
     changesDuringRefresh.current = [];
@@ -147,7 +166,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
         .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
       setLoading(false);
       setOnline(!loadError);
-      if (loadError) return;
+      if (loadError || paused.current) return;
       const loaded = (data as IncidentRow[]).map(fromRow);
       setIncidents(changesDuringRefresh.current.reduce(applyChange, loaded));
     }
@@ -163,8 +182,11 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
 
     async function send() {
       let next = readOutbox()[0];
-      while (next) {
-        const { status, photoLost } = await sendReport(next);
+      while (next && !paused.current) {
+        if (!supabase) apply({ type: "save", incident: await toLocalIncident(next) });
+        const { status, photoLost } = supabase
+          ? await sendReport(next)
+          : { status: "trimis" as const, photoLost: false };
         if (status === "reincearca") return;
         if (status === "trimis" && photoLost) setError("Raportul s-a trimis, dar fără poză.");
         if (status === "respins") {
@@ -181,17 +203,26 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       sending.current = null;
     });
     return sending.current;
-  }, []);
+  }, [apply]);
+
+  const sync = useCallback(() => {
+    void refresh();
+    void sendPending();
+  }, [refresh, sendPending]);
+
+  function setSimulatedOffline(value: boolean) {
+    paused.current = value;
+    setSimulatedOfflineState(value);
+    if (!value) sync();
+  }
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      void sendPending();
+      return;
+    }
     const client = supabase;
     let subscribed = false;
-
-    function sync() {
-      void refresh();
-      void sendPending();
-    }
 
     function handleOffline() {
       setOnline(false);
@@ -204,6 +235,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     const channel = client
       .channel("incidents")
       .on<IncidentRow>("postgres_changes", { event: "*", schema: "public", table: "incidents" }, (payload) => {
+        if (paused.current) return;
         if (payload.eventType === "DELETE") {
           if (payload.old.id) apply({ type: "delete", id: payload.old.id });
         } else {
@@ -231,7 +263,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", handleVisibility);
       void client.removeChannel(channel);
     };
-  }, [apply, refresh, sendPending]);
+  }, [apply, refresh, sendPending, sync]);
 
   async function change(
     incidentId: string,
@@ -240,6 +272,10 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     fields: { triage?: Triage; teamId?: string },
   ) {
     setError(null);
+    if (paused.current) {
+      setError("Ești offline. Schimbarea statusului are nevoie de internet.");
+      return false;
+    }
 
     if (!supabase) {
       const incident = incidents.find((item) => item.id === incidentId);
@@ -301,24 +337,6 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     const compressed = photo ? await compressPhoto(photo).catch(() => null) : null;
     if (photo && !compressed) setError("Poza nu a putut fi citită. Raportul pleacă fără ea.");
 
-    if (!supabase) {
-      apply({
-        type: "save",
-        incident: {
-          id: report.id,
-          description: report.description,
-          zoneId: report.zoneId,
-          photoUrl: compressed ? URL.createObjectURL(compressed) : report.photoUrl,
-          reportedBy: report.reportedBy,
-          status: "raportat",
-          triage: null,
-          teamId: null,
-          history: [{ at: report.reportedAt, status: "raportat", actor: report.reportedBy }],
-        },
-      });
-      return "trimis";
-    }
-
     const hasPhoto = compressed
       ? await savePhoto(report.id, compressed).then(
           () => true,
@@ -336,7 +354,10 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     incidents,
     pendingReports,
     loading,
-    online,
+    online: online && !simulatedOffline,
+    simulatedOffline,
+    setSimulatedOffline,
+    sync,
     error,
     live: supabase !== null,
     reportIncident,

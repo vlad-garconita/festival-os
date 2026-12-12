@@ -33,7 +33,7 @@ export function SignIn() {
 
       <GlassCard depth="panel" className="mt-8 p-5">
         <form onSubmit={submit} className="space-y-5">
-          <FuturisticInput label="Numele tău" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" placeholder="ex. Andrei Popescu" enterKeyHint="go" />
+          <FuturisticInput label="Numele tău" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={50} placeholder="ex. Andrei Popescu" enterKeyHint="go" />
           <FuturisticSelect label="Echipa ta" value={teamId} onChange={(event) => setTeamId(event.target.value)}>
             {TEAMS.map((team) => (
               <option key={team.id} value={team.id}>

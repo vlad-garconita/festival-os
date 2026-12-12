@@ -15,7 +15,6 @@ const LINKS = [
 export function AppHeader() {
   const pathname = usePathname();
   const { error, live, online, pendingReports } = useIncidents();
-  // Aplicația de teren are propriul header și navigație de mobil.
   if (pathname.startsWith("/field")) return null;
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { claimedBy, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
@@ -124,6 +125,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
       {!compact && (
         <>
           <p className="mt-3 leading-relaxed">{task.triage?.summary ?? task.description}</p>
+          {task.photoUrl && <IncidentPhoto url={task.photoUrl} place={zoneName(task.zoneId)} />}
 
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border border-white/5 bg-black/20 p-3 text-xs">
             <div>

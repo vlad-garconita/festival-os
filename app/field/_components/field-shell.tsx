@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { useIncidents } from "@/lib/incident-store";
 import { useAutoTriage } from "@/lib/field/auto-triage";
 import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
 import { useFieldSession } from "@/lib/field/session";
@@ -58,6 +59,7 @@ function HeaderActions() {
 export function FieldShell({ children }: { children: ReactNode }) {
   const { ready, session, team } = useFieldSession();
   const pathname = usePathname();
+  const { error, live } = useIncidents();
   useServiceWorker();
 
   if (!ready) return <LoadingScreen />;
@@ -81,6 +83,12 @@ export function FieldShell({ children }: { children: ReactNode }) {
         <div className="mx-auto mt-2 flex max-w-md justify-end">
           <SyncBadge />
         </div>
+        {error && (
+          <p role="alert" className="mx-auto mt-2 max-w-md px-2 text-sm text-high">
+            {error}
+          </p>
+        )}
+        {!live && <p className="mx-auto mt-1 max-w-md px-2 text-xs text-muted">Date locale: centrul de comandă nu vede acest telefon.</p>}
       </header>
       <SessionEffects />
       <div key={pathname} className="page-enter mx-auto w-full max-w-md flex-1 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">

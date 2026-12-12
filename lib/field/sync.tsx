@@ -1,8 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { newIncidentId, useIncidents } from "@/lib/incident-store";
-import { setOutboxPaused } from "@/lib/outbox";
 import type { IncidentReport as OutboxEntry } from "@/lib/outbox";
 import { DEPARTMENTS } from "@/lib/mock-data";
 import { SEVERITY_LABEL } from "@/lib/labels";
@@ -85,19 +84,15 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
   const store = useIncidents();
   const { session, team } = useFieldSession();
   const networkOnline = useSyncExternalStore(subscribeNetwork, () => navigator.onLine, () => true);
-  const [simulatedOffline, setSimulated] = useState(false);
   const myReportIds = myReportsValue.useValue() ?? [];
 
-  const online = networkOnline && !simulatedOffline && store.online;
+  // store.online include deja simularea offline (store-ul pune pe pauză coada și realtime-ul).
+  const { simulatedOffline, setSimulatedOffline } = store;
+  const online = networkOnline && store.online;
   const pending = store.pendingReports;
 
-  const setSimulatedOffline = useCallback((value: boolean) => {
-    setSimulated(value);
-    setOutboxPaused(value);
-  }, []);
-
   // Nu lăsăm coada blocată dacă utilizatorul părăsește aplicația de teren cu simularea pornită.
-  useEffect(() => () => setOutboxPaused(false), []);
+  useEffect(() => () => setSimulatedOffline(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rememberReport = useCallback((id: string) => {
     const current = myReportsValue.getSnapshot();
@@ -157,8 +152,8 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
         pending,
         myReportIds,
         reportIncident,
-        // Store-ul reîncearcă singur la 5 s; evenimentul `online` îl face să încerce acum.
-        retry: () => window.dispatchEvent(new Event("online")),
+        // Store-ul reîncearcă singur la 5 s; sync() încearcă acum.
+        retry: store.sync,
       }}
     >
       {children}

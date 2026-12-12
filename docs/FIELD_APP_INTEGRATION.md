@@ -17,10 +17,8 @@ deci pe același proiect Supabase. Centrul de comandă nu trebuie schimbat ca s�
 
 ### Modificări în fișiere comune (mici, compatibile)
 
-1. `lib/outbox.ts`: `isOutboxPaused()` / `setOutboxPaused()` pentru „Simulează offline” din Field App.
-2. `lib/incident-store.tsx`: o linie în `sendReport` — cât timp coada e pusă pe pauză, raportul rămâne în coadă (ca fără internet).
-3. `components/app-header.tsx`: headerul de desktop nu apare pe `/field/*` (hook-ul e apelat înainte de return).
-4. `package.json`: `@anthropic-ai/sdk` și `zod` (pentru AI pe server și validarea răspunsului).
+1. `lib/outbox.ts`, `lib/incident-store.tsx`, `components/app-header.tsx`: neschimbate față de `main`. „Simulează offline” folosește `simulatedOffline` / `setSimulatedOffline` din store-ul comun.
+2. `package.json`: `@anthropic-ai/sdk` și `zod` (pentru AI pe server și validarea răspunsului).
 
 Nimic din `lib/types.ts`, `lib/mock-data.ts`, `components/ui/` sau din schema existentă nu s-a schimbat.
 
@@ -84,7 +82,7 @@ Payload-uri: `ping { role: "assigned" | "reinforcement", wave, message, alert_in
 ## Stări de sincronizare afișate
 
 `Online`, `Offline`, `Sincronizare` (sunt rapoarte în coadă), `Eroare sync` (eroare raportată de store), `Mod demo local` (fără Supabase).
-Din Profil se poate porni „Simulează offline”: coada se oprește exact ca fără internet, apoi pleacă singură la dezactivare.
+Din Profil se poate porni „Simulează offline”: oprește trimiterea, primirea și schimbarea statusului, apoi coada pleacă singură la dezactivare.
 
 ## Rute
 
