@@ -250,6 +250,14 @@ export function placeTeams(teams: readonly Team[] = TEAMS): PlacedTeam[] {
   return placed;
 }
 
+/** De la câți pixeli pe unitate încolo marcajele nu mai cresc, ca să nu acopere locul când mărești mult. */
+const MARKER_FULL_ZOOM = 26;
+
+/** Cât se micșorează marcajele la zoomul dat al camerei (pixeli pe unitate). */
+export function markerScale(zoom: number) {
+  return Math.min(1, MARKER_FULL_ZOOM / zoom);
+}
+
 /** Înălțimea la care plutește un marcaj deasupra zonei, sau aproape de sol dacă pinul e în afara ei. */
 export function markerHeight({ zone, point }: PlacedIncident) {
   if (!zoneContains(zone, point[0], point[1], 1)) return 3;

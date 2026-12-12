@@ -1,18 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FestivalMap } from "@/components/map-3d/festival-map";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL, ZONES } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
+import { useGps } from "@/lib/field/use-gps";
 import { GlassCard } from "../_components/ui/glass-card";
+import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
 import { AnimatedBadge, StatusIndicator } from "../_components/ui/status-indicator";
 
 export default function FieldMapPage() {
   const { incidents } = useIncidents();
   const { team } = useFieldSession();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const gps = useGps();
+  const { position, fix } = gps;
+  const x = position?.x;
+  const y = position?.y;
+  const accuracy = fix?.accuracy;
+  const userLocation = useMemo(
+    () => (gps.active && x !== undefined && y !== undefined && accuracy !== undefined ? { point: [x, y] as const, accuracy } : null),
+    [gps.active, x, y, accuracy],
+  );
 
   const open = incidents.filter((incident) => incident.status !== "rezolvat");
   const byZone = ZONES.map((zone) => ({ zone, items: open.filter((incident) => incident.zoneId === zone.id) })).filter((group) => group.items.length > 0);
@@ -34,8 +46,24 @@ export default function FieldMapPage() {
           onSelect={setSelectedId}
           focusZoneId={team?.zoneId ?? null}
           variant="mobile"
+          userLocation={userLocation}
         />
       </div>
+
+      {gps.linked ? (
+        <MagneticButton variant="secondary" block onClick={gps.active ? gps.stop : gps.start}>
+          {gps.active ? "Oprește locația" : "Unde sunt eu"}
+        </MagneticButton>
+      ) : (
+        <MagneticLink href="/field/report" variant="secondary" block>
+          Leagă GPS-ul din raport
+        </MagneticLink>
+      )}
+      {(gps.error || gps.active) && (
+        <p role="status" className="text-sm leading-relaxed">
+          {gps.error ?? (userLocation && accuracy !== undefined ? `Ești în cercul albastru, cu o marjă de ±${Math.ceil(accuracy)} m.` : gps.outside ? "Ești în afara hărții." : "Caut poziția…")}
+        </p>
+      )}
 
       <section aria-label="Incidente deschise pe zone" className="space-y-3">
         <h2 className="font-sign text-2xl font-bold">Pe zone</h2>

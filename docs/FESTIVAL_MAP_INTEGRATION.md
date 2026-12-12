@@ -49,6 +49,11 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 
 ## Geometrie (`layout.ts`)
 
+- Scara: 1 unitate = `METERS_PER_UNIT` (10 m, `lib/geo.ts`), deci harta are 1000 × 660 m. Zoomul merge până la 15 m pe
+  lățime (`CLOSEST_METERS`); bara de scară și grila de 10 m / 1 m urmează zoomul, iar marcajele se micșorează cu `markerScale()`.
+- GPS: `lib/field/use-gps.ts`. NOVA e un loc fictiv, deci harta se leagă de terenul real: „Locația mea” → pui pinul unde ești →
+  „Sunt aici”. Legătura rămâne pe telefon. Pentru toate telefoanele deodată: `NEXT_PUBLIC_FESTIVAL_GPS` (vezi `.env.example`).
+  Se presupune că sus pe hartă e nordul; altă direcție se dă ca ultimul număr din variabilă. Coordonatele GPS nu se trimit nicăieri.
 - Spațiul hărții: `MAP_SIZE` (100 × 66). În 3D: `x − 50`, `y − 33`; marea e la nord (y mic).
 - Rețeaua de alei (`PATH_NODES`, `PATH_EDGES`) e și desenul aleilor, și graful pentru trasee (Dijkstra).
   `ZONE_ACCESS` leagă fiecare zonă de rețea. Când există `focusZoneId`, selectarea unei zone, echipe sau a unui

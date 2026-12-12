@@ -4,6 +4,7 @@ import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from "react";
 import { MOUSE, TOUCH, Vector3, type OrthographicCamera } from "three";
+import { METERS_PER_UNIT, roundDistance } from "@/lib/geo";
 import { toWorld } from "../layout";
 
 /** Ce poate cere interfața (butoane, căutare) camerei. */
@@ -22,6 +23,10 @@ const FRAME = { minX: -50, maxX: 50, minZ: -35, maxZ: 32, height: 5 };
 /** Cât de departe poate fi mutat centrul vederii. */
 const PAN_LIMIT = { x: 50, minZ: -36, maxZ: 32 };
 const DISTANCE = 160;
+/** Cel mai aproape: câți metri încap pe lățimea hărții. */
+const CLOSEST_METERS = 15;
+/** Lungimea maximă a barei de scară, în pixeli. */
+const SCALE_BAR_PX = 110;
 
 const VIEW = {
   "3d": { polar: 0.96, azimuth: 0.42 },
@@ -101,6 +106,7 @@ function loosenRotationLimits(controls: ControlsLike) {
 export function CameraRig({
   commandsRef,
   compassRef,
+  scaleRef,
   mode,
   initialFocus,
   touch,
@@ -108,6 +114,8 @@ export function CameraRig({
 }: {
   commandsRef: Ref<CameraCommands>;
   compassRef: RefObject<HTMLElement | null>;
+  /** bara de scară: lățimea și textul ei urmează zoomul */
+  scaleRef: RefObject<HTMLElement | null>;
   mode: ViewMode;
   /** punctul pe care se deschide harta (ex. postul echipei), în spațiul hărții */
   initialFocus: readonly [number, number] | null;
@@ -143,9 +151,9 @@ export function CameraRig({
     const current = rig();
     if (!current) return;
     current.controls.minZoom = fit * 0.75;
-    current.controls.maxZoom = fit * 9;
+    current.controls.maxZoom = Math.max(fit * 9, (width * METERS_PER_UNIT) / CLOSEST_METERS);
     if (!goal.current) applyRotationLimits(current.controls, mode);
-  }, [rig, hasControls, fit, mode]);
+  }, [rig, hasControls, fit, width, mode]);
 
   // Poziția inițială: tot festivalul, sau postul echipei dacă e dat.
   useEffect(() => {
@@ -276,6 +284,14 @@ export function CameraRig({
     controls.target.y = 0;
     camera.position.add(before.sub(controls.target).negate());
     controls.update();
+
+    if (scaleRef.current) {
+      const pxPerMeter = camera.zoom / METERS_PER_UNIT;
+      const meters = roundDistance(SCALE_BAR_PX / pxPerMeter);
+      scaleRef.current.style.width = `${(meters * pxPerMeter).toFixed(1)}px`;
+      const label = `${meters} m`;
+      if (scaleRef.current.textContent !== label) scaleRef.current.textContent = label;
+    }
 
     // busola: nordul (marea) e spre −z
     if (compassRef.current) {

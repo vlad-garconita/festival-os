@@ -14,9 +14,9 @@ import type { HoverTarget } from "./scene/markers";
 const CHIP =
   "whitespace-nowrap rounded border border-line bg-surface/90 px-2 py-1 text-[11px] font-semibold leading-tight text-ink shadow-lg backdrop-blur-sm";
 
-function Anchor({ at, children }: { at: [number, number, number]; children: ReactNode }) {
+function Anchor({ at, marker, children }: { at: [number, number, number]; marker?: boolean; children: ReactNode }) {
   return (
-    <div data-x={at[0]} data-y={at[1]} data-z={at[2]} className="absolute left-0 top-0 will-change-transform" style={{ visibility: "hidden" }}>
+    <div data-x={at[0]} data-y={at[1]} data-z={at[2]} data-marker={marker ? "" : undefined} className="absolute left-0 top-0 will-change-transform" style={{ visibility: "hidden" }}>
       {children}
     </div>
   );
@@ -84,7 +84,7 @@ export function MapLabels({
         const severity = incident.triage?.severity ?? null;
         const height = markerHeight(item) + incidentMarkerSize(severity, incident.id === selectedId) + 1.6;
         return (
-          <Anchor key={incident.id} at={toWorld(point[0], point[1], height)}>
+          <Anchor key={incident.id} marker at={toWorld(point[0], point[1], height)}>
             <div className={CHIP}>
               <span
                 className="mr-1.5 inline-block size-2 rotate-45 align-middle"
@@ -99,7 +99,7 @@ export function MapLabels({
         );
       })}
       {teamLabels.map(({ team, point }) => (
-        <Anchor key={team.id} at={toWorld(point[0], point[1], 2.4)}>
+        <Anchor key={team.id} marker at={toWorld(point[0], point[1], 2.4)}>
           <div className={CHIP}>
             {team.name}
             <span className="ml-1.5 font-normal text-muted">post alocat</span>

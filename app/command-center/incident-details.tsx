@@ -16,6 +16,7 @@ import {
   teamName,
   zoneName,
 } from "@/lib/labels";
+import { METERS_PER_UNIT } from "@/lib/geo";
 import { MANAGER_TITLE, ROLE_LABEL, escalationOf, managerTimeLeft } from "@/lib/hierarchy";
 import { currentWave, declinedTeamIds, pingedTeamIds, useOpsEvents } from "@/lib/field/events";
 import type { Incident } from "@/lib/types";
@@ -24,12 +25,12 @@ import { ManualTriage } from "./manual-triage";
 import { rankTeams, recommendTeam, type TeamCandidate, type TeamRecommendation } from "./metrics";
 import { useNow } from "./use-now";
 
-/** Distanța în unitățile hărții, rotunjită; textul nu pretinde metri. */
+/** Distanța pe hartă, în metri, rotunjită la 10 m. */
 function distanceText(distance: number | null, short = false): string | null {
   if (distance === null) return null;
   if (distance < 0.5) return "aceeași zonă";
-  const units = Math.round(distance);
-  return short ? `${units} u.` : `la ${units} unități de hartă`;
+  const meters = Math.round((distance * METERS_PER_UNIT) / 10) * 10;
+  return short ? `${meters} m` : `la ${meters} m`;
 }
 
 function optionLabel(candidate: TeamCandidate, recommendedId: string | null): string {
