@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FESTIVAL } from "@/lib/festival";
+import { FESTIVAL } from "@/lib/mock-data";
 
 const LINKS = [
-  { href: "/command", label: "Centru de comandă" },
+  { href: "/command-center", label: "Centru de comandă" },
+  { href: "/incidents", label: "Incidente" },
   { href: "/field", label: "Teren" },
+  { href: "/audit", label: "Istoric" },
 ];
 
 export function AppHeader() {
@@ -20,7 +22,7 @@ export function AppHeader() {
           {FESTIVAL.name}, {FESTIVAL.day.toLowerCase()}
         </span>
       </div>
-      <nav aria-label="Navigare principală" className="flex gap-1">
+      <nav aria-label="Navigare principală" className="-mx-2 flex max-w-full gap-1 overflow-x-auto">
         {LINKS.map((link) => {
           const active = pathname.startsWith(link.href);
           return (
@@ -28,7 +30,7 @@ export function AppHeader() {
               key={link.href}
               href={link.href}
               aria-current={active ? "page" : undefined}
-              className={`rounded px-3 py-2 text-sm font-medium ${active ? "bg-raised text-ink" : "text-muted hover:text-ink"}`}
+              className={`shrink-0 rounded px-2 sm:px-3 py-2 text-sm font-medium ${active ? "bg-raised text-ink" : "text-muted hover:text-ink"}`}
             >
               {link.label}
             </Link>

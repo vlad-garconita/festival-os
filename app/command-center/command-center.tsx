@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useIncidents } from "@/modules/data/incident-store";
-import { FestivalMap } from "@/modules/map/festival-map";
+import { useIncidents } from "@/lib/incident-store";
+import { FestivalMap } from "@/components/map-3d/festival-map";
 import { IncidentDetails } from "./incident-details";
 import { IncidentList } from "./incident-list";
 

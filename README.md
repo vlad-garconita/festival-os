@@ -28,24 +28,31 @@ npm install
 npm run dev
 ```
 
-Apoi deschide http://localhost:3000. Centrul de comandă e la `/command`, aplicația de teren la `/field`.
+Apoi deschide http://localhost:3000. Centrul de comandă e la `/command-center`, aplicația de teren la `/field`.
 
-## Module și branch-uri
+## Structura și branch-urile
 
-O singură aplicație, aceleași tipuri (`src/lib/types.ts`) și aceleași date demo (`src/lib/festival.ts`).
+O singură aplicație, pe aceleași tipuri, aceleași date și același design.
 
-| Branch | Folder | Responsabil |
-|--------|--------|-------------|
-| `backend/ai-incidents` | `src/modules/ai`, `src/app/api` | Vlad Garconita |
-| `backend/data-sync` | `src/modules/data` | TBD |
-| `mobile/field-app` | `src/modules/field` | TBD |
-| `dashboard/command-center` | `src/modules/command`, `src/modules/map` (harta 3D: Dragoș) | TBD |
-| `docs/product-demo` | `docs` | TBD |
-| `docs/pitch` | `docs` | TBD |
+| Folder | Ce conține | Branch | Responsabil |
+|--------|------------|--------|-------------|
+| `app/command-center/` | dashboard | `command-center` | TBD |
+| `app/incidents/`, `lib/ai/` | AI Incident Manager, AI triage | `ai-incidents` | Vlad Garconita |
+| `app/field/` | aplicația de teren | `field-app` | TBD |
+| `app/audit/` | istoric | `audit` | TBD |
+| `components/map-3d/` | harta 3D | `map-3d` | Dragoș |
+| `lib/incident-store.tsx` | baza de date și sincronizarea | `backend/data-sync` | TBD |
+| `docs/` | scenariu demo | `docs/product-demo` | TBD |
+| `docs/` | pitch | `docs/pitch` | TBD |
+
+Fișiere comune, se schimbă doar după ce anunțați echipa:
+
+- `lib/types.ts`: tipurile de date
+- `lib/mock-data.ts`: datele simulate
+- `components/ui/`: butoane, câmpuri, culori
 
 Reguli:
 
-- Schimbările din `src/lib` se anunță în echipă, pentru că afectează toate modulele.
 - Harta 3D păstrează proprietățile `FestivalMapProps`. Versiunea 2D rămâne ca rezervă.
 - Auriul se folosește doar pentru ce așteaptă decizia managerului.
 - AI-ul recomandă, managerul aprobă. Datele sunt simulate.
@@ -54,6 +61,7 @@ Reguli:
 
 Faza 1 (structură, design, navigație, tipuri, date demo). Datele stau deocamdată în memoria browserului, iar recomandările AI sunt date demo până la conectarea modulelor.
 
+- [Planul de produs](docs/PRODUCT.md)
 - [Plan inițial](docs/PLAN.md)
 - [Rezumatul regulamentului](docs/RULES.md)
 

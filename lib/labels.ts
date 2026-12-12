@@ -1,4 +1,4 @@
-import { DEPARTMENTS, TEAMS, ZONES } from "./festival";
+import { DEPARTMENTS, TEAMS, ZONES } from "./mock-data";
 import type { DepartmentId, IncidentStatus, Severity } from "./types";
 
 export const STATUS_LABEL: Record<IncidentStatus, string> = {
@@ -6,6 +6,14 @@ export const STATUS_LABEL: Record<IncidentStatus, string> = {
   analizat: "Așteaptă aprobare",
   aprobat: "Trimis echipei",
   in_lucru: "În lucru",
+  rezolvat: "Rezolvat",
+};
+
+export const HISTORY_LABEL: Record<IncidentStatus, string> = {
+  raportat: "Raportat",
+  analizat: "Analizat",
+  aprobat: "Aprobat și trimis echipei",
+  in_lucru: "Intervenție începută",
   rezolvat: "Rezolvat",
 };
 

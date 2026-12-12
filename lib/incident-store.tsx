@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { DEMO_INCIDENTS } from "@/lib/festival";
+import { DEMO_INCIDENTS } from "@/lib/mock-data";
 import { teamName } from "@/lib/labels";
 import type { Incident, IncidentStatus } from "@/lib/types";
 

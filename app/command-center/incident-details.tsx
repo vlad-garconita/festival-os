@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { TEAMS } from "@/lib/festival";
+import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
+import { TEAMS } from "@/lib/mock-data";
 import {
+  HISTORY_LABEL,
   SEVERITY_COLOR,
   SEVERITY_LABEL,
-  STATUS_LABEL,
   departmentName,
   formatTime,
   teamName,
   zoneName,
 } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
-import { useIncidents } from "@/modules/data/incident-store";
+import { useIncidents } from "@/lib/incident-store";
 
 export function IncidentDetails({ incident }: { incident: Incident }) {
   const { approve } = useIncidents();
@@ -64,23 +66,16 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
             approve(incident.id, teamId);
           }}
         >
-          <label className="block text-sm">
-            <span className="text-muted">Echipa care intervine</span>
-            <select
-              value={teamId}
-              onChange={(event) => setTeamId(event.target.value)}
-              className="mt-1 w-full rounded border border-line bg-raised px-3 py-2.5 text-ink"
-            >
-              {TEAMS.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}, {zoneName(team.zoneId)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="w-full rounded bg-gold px-4 py-3 font-semibold text-night hover:bg-gold-bright">
+          <SelectField label="Echipa care intervine" value={teamId} onChange={setTeamId}>
+            {TEAMS.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}, {zoneName(team.zoneId)}
+              </option>
+            ))}
+          </SelectField>
+          <Button type="submit" variant="decision">
             Aprobă și trimite echipa
-          </button>
+          </Button>
         </form>
       ) : (
         incident.teamId && (
@@ -100,7 +95,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
                 {formatTime(entry.at)}
               </time>
               <span>
-                {entry.status === "raportat" ? "Raportat" : entry.status === "analizat" ? "Analizat" : STATUS_LABEL[entry.status]}
+                {HISTORY_LABEL[entry.status]}
                 <span className="text-muted"> de {entry.actor}</span>
               </span>
             </li>

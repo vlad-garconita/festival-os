@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Big_Shoulders, Schibsted_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
-import { IncidentProvider } from "@/modules/data/incident-store";
+import { IncidentProvider } from "@/lib/incident-store";
 import "./globals.css";
 
 const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin", "latin-ext"] });

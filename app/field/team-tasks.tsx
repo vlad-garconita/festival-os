@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { TEAMS } from "@/lib/festival";
+import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
+import { TEAMS } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
-import { useIncidents } from "@/modules/data/incident-store";
+import { useIncidents } from "@/lib/incident-store";
 
 export function TeamTasks() {
   const { incidents, setTeamStatus } = useIncidents();
@@ -13,20 +15,15 @@ export function TeamTasks() {
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-5 py-6">
       <h1 className="font-sign text-4xl font-bold">Sarcinile echipei</h1>
-      <label className="mt-4 block text-sm">
-        <span className="text-muted">Echipa ta</span>
-        <select
-          value={teamId}
-          onChange={(event) => setTeamId(event.target.value)}
-          className="mt-1 w-full rounded border border-line bg-raised px-3 py-3 text-base text-ink"
-        >
+      <div className="mt-4">
+        <SelectField label="Echipa ta" value={teamId} onChange={setTeamId}>
           {TEAMS.map((team) => (
             <option key={team.id} value={team.id}>
               {team.name}
             </option>
           ))}
-        </select>
-      </label>
+        </SelectField>
+      </div>
 
       {tasks.length === 0 && (
         <p className="mt-8 leading-relaxed text-muted">
@@ -60,22 +57,14 @@ export function TeamTasks() {
               </ul>
             )}
             {task.status === "aprobat" && (
-              <button
-                type="button"
-                onClick={() => setTeamStatus(task.id, "in_lucru")}
-                className="w-full rounded bg-ink px-4 py-3.5 font-semibold text-night"
-              >
+              <Button variant="action" onClick={() => setTeamStatus(task.id, "in_lucru")}>
                 Începe intervenția
-              </button>
+              </Button>
             )}
             {task.status === "in_lucru" && (
-              <button
-                type="button"
-                onClick={() => setTeamStatus(task.id, "rezolvat")}
-                className="w-full rounded bg-done px-4 py-3.5 font-semibold text-night"
-              >
+              <Button variant="done" onClick={() => setTeamStatus(task.id, "rezolvat")}>
                 Marchează rezolvat
-              </button>
+              </Button>
             )}
             {task.status === "rezolvat" && <p className="font-semibold text-done">{STATUS_LABEL.rezolvat}</p>}
           </li>

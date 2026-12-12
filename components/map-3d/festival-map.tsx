@@ -1,6 +1,6 @@
 "use client";
 
-import { MAP_SIZE, ZONES } from "@/lib/festival";
+import { MAP_SIZE, ZONES } from "@/lib/mock-data";
 import { SEVERITY_COLOR } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
 

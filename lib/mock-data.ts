@@ -60,8 +60,8 @@ export const DEMO_INCIDENTS: Incident[] = [
       source: "demo",
     },
     history: [
-      { at: "2027-07-10T18:42:00Z", status: "raportat", actor: "Personal acces" },
-      { at: "2027-07-10T18:42:08Z", status: "analizat", actor: "AI" },
+      { at: "2026-07-10T18:42:00Z", status: "raportat", actor: "Personal acces" },
+      { at: "2026-07-10T18:42:08Z", status: "analizat", actor: "AI" },
     ],
   },
   {
@@ -81,10 +81,10 @@ export const DEMO_INCIDENTS: Incident[] = [
       source: "demo",
     },
     history: [
-      { at: "2027-07-10T18:35:00Z", status: "raportat", actor: "Personal scenă" },
-      { at: "2027-07-10T18:35:07Z", status: "analizat", actor: "AI" },
-      { at: "2027-07-10T18:35:40Z", status: "aprobat", actor: "Manager" },
-      { at: "2027-07-10T18:36:15Z", status: "in_lucru", actor: "Medical 2" },
+      { at: "2026-07-10T18:35:00Z", status: "raportat", actor: "Personal scenă" },
+      { at: "2026-07-10T18:35:07Z", status: "analizat", actor: "AI" },
+      { at: "2026-07-10T18:35:40Z", status: "aprobat", actor: "Manager" },
+      { at: "2026-07-10T18:36:15Z", status: "in_lucru", actor: "Medical 2" },
     ],
   },
   {
@@ -104,9 +104,9 @@ export const DEMO_INCIDENTS: Incident[] = [
       source: "demo",
     },
     history: [
-      { at: "2027-07-10T18:28:00Z", status: "raportat", actor: "Personal food court" },
-      { at: "2027-07-10T18:28:09Z", status: "analizat", actor: "AI" },
-      { at: "2027-07-10T18:29:30Z", status: "aprobat", actor: "Manager" },
+      { at: "2026-07-10T18:28:00Z", status: "raportat", actor: "Personal food court" },
+      { at: "2026-07-10T18:28:09Z", status: "analizat", actor: "AI" },
+      { at: "2026-07-10T18:29:30Z", status: "aprobat", actor: "Manager" },
     ],
   },
   {
@@ -126,11 +126,11 @@ export const DEMO_INCIDENTS: Incident[] = [
       source: "demo",
     },
     history: [
-      { at: "2027-07-10T18:05:00Z", status: "raportat", actor: "Voluntar" },
-      { at: "2027-07-10T18:05:06Z", status: "analizat", actor: "AI" },
-      { at: "2027-07-10T18:06:00Z", status: "aprobat", actor: "Manager" },
-      { at: "2027-07-10T18:09:00Z", status: "in_lucru", actor: "Curățenie 2" },
-      { at: "2027-07-10T18:17:00Z", status: "rezolvat", actor: "Curățenie 2" },
+      { at: "2026-07-10T18:05:00Z", status: "raportat", actor: "Voluntar" },
+      { at: "2026-07-10T18:05:06Z", status: "analizat", actor: "AI" },
+      { at: "2026-07-10T18:06:00Z", status: "aprobat", actor: "Manager" },
+      { at: "2026-07-10T18:09:00Z", status: "in_lucru", actor: "Curățenie 2" },
+      { at: "2026-07-10T18:17:00Z", status: "rezolvat", actor: "Curățenie 2" },
     ],
   },
 ];

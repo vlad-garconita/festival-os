@@ -1,4 +1,4 @@
-import { CommandCenter } from "@/modules/command/command-center";
+import { CommandCenter } from "./command-center";
 
 export default function CommandPage() {
   return <CommandCenter />;
