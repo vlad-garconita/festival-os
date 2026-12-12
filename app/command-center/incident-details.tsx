@@ -16,6 +16,7 @@ import {
 } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
 import { useIncidents } from "@/lib/incident-store";
+import { ManualTriage } from "./manual-triage";
 import { rankTeams, recommendTeam, type TeamCandidate, type TeamRecommendation } from "./metrics";
 
 /** Distanța în unitățile hărții, rotunjită; textul nu pretinde metri. */
@@ -73,7 +74,7 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
 
       {triage ? (
         <div>
-          <h3 className="font-semibold">Recomandarea AI</h3>
+          <h3 className="font-semibold">{triage.source === "manual" ? "Analiza managerului" : "Recomandarea AI"}</h3>
           <p className="mt-1 text-sm leading-relaxed text-muted">{triage.summary}</p>
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
             <div>
@@ -93,8 +94,10 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
             ))}
           </ul>
         </div>
+      ) : incident.status === "raportat" ? (
+        <ManualTriage incident={incident} />
       ) : (
-        <p className="text-sm text-muted">AI-ul analizează raportarea.</p>
+        <p className="text-sm text-muted">Analiza lipsește.</p>
       )}
 
       {incident.status === "analizat" && triage ? (

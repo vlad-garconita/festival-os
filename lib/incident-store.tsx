@@ -281,7 +281,9 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       const incident = incidents.find((item) => item.id === incidentId);
       if (incident?.status !== from) return false;
       const teamId = fields.teamId ?? incident.teamId;
-      const actor = to === "analizat" ? "AI" : to === "aprobat" ? "Manager" : teamName(teamId);
+      // La fel ca trigger-ul din baza de date: analiza manuală e a managerului, restul a AI-ului.
+      const analyst = fields.triage?.source === "manual" ? "Manager" : "AI";
+      const actor = to === "analizat" ? analyst : to === "aprobat" ? "Manager" : teamName(teamId);
       apply({
         type: "save",
         incident: {
