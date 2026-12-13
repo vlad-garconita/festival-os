@@ -61,7 +61,7 @@ export function DailyReview({ records, days, onOpenIncident }: DailyReviewProps)
     <div className="space-y-5">
       <section aria-label="Ziua analizată" className={`${surfaceClass("panel")} flex flex-wrap items-end justify-between gap-4 p-4`}>
         <div>
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">Daily Review</p>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">Daily Review</p>
           <h2 className="mt-1 font-sign text-3xl font-bold tracking-wide text-fg">{formatDayLong(day)}</h2>
           <p className="mt-1 text-xs text-fg-subtle">
             Ora festivalului (Europe/Bucharest). Un incident aparține zilei în care a fost raportat.
@@ -189,7 +189,7 @@ function sampleNote(measured: Measured, one: string, many: string) {
 function Tile({ label, value, note, tone }: { label: string; value: number | string; note?: string | null; tone?: string }) {
   return (
     <div className={`${surfaceClass("card")} flex flex-col px-4 py-3`}>
-      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-muted">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-muted">{label}</p>
       <p className={`mt-1 font-sign text-3xl font-bold leading-tight tabular-nums ${tone ?? "text-fg"}`}>{value}</p>
       {note && <p className="mt-auto pt-1 text-xs leading-snug text-fg-subtle">{note}</p>}
     </div>
@@ -217,7 +217,7 @@ function IncidentLinks({ ids, onOpen }: { ids: string[]; onOpen: (id: string) =>
           type="button"
           onClick={() => onOpen(id)}
           title={`Deschide ${id} în registru`}
-          className="rounded-full border border-hairline-strong bg-white/[0.03] px-2 py-0.5 font-mono text-[0.6875rem] text-fg-muted transition-colors duration-200 hover:border-accent/50 hover:text-accent-strong"
+          className="rounded-full border border-hairline-strong bg-white/[0.03] px-2 py-0.5 font-mono text-[12px] text-fg-muted transition-colors duration-200 hover:border-accent/50 hover:text-accent-strong"
         >
           {shortId(id)}
         </button>
@@ -226,8 +226,8 @@ function IncidentLinks({ ids, onOpen }: { ids: string[]; onOpen: (id: string) =>
   );
 }
 
-const TH = "py-2 pr-3 text-left text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-muted";
-const TD = "py-2.5 pr-3 text-left align-top";
+const TH = "py-2 pr-3 text-left text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-muted [overflow-wrap:normal]";
+const TD = "[overflow-wrap:normal] py-2.5 pr-3 text-left align-top";
 
 function CategoryTable({ review }: { review: ReturnType<typeof buildDailyReview> }) {
   const max = Math.max(1, ...review.categories.map((row) => row.count));
@@ -284,7 +284,7 @@ function CategoryTable({ review }: { review: ReturnType<typeof buildDailyReview>
 
       {review.trend ? (
         <div className="space-y-2">
-          <h4 className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-fg-muted">Evoluție pe zilele cu date</h4>
+          <h4 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-muted">Evoluție pe zilele cu date</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-hairline">

@@ -8,6 +8,11 @@
   --font-sign: var(--font-big-shoulders), sans-serif;
 }
 
+/* Calendarul, listele și barele de derulare ale browserului, în varianta pentru fundal închis. */
+:root {
+  color-scheme: dark;
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-fg);
@@ -17,6 +22,14 @@ body {
 
 button {
   cursor: pointer;
+}
+
+/* Textele fixe ale aplicației nu se rup la mijlocul cuvântului („Alert-e”) pe ecrane înguste.
+   Ce scriu oamenii (titluri, descrieri) rămâne pe „anywhere”, ca un cuvânt uriaș să nu lățească pagina. */
+.text-holo,
+.mbtn,
+.keep-words {
+  overflow-wrap: break-word;
 }
 
 :focus-visible {

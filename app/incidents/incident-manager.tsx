@@ -131,7 +131,7 @@ export function IncidentManager() {
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
     <div className={`${surfaceClass("card")} min-w-24 px-3 py-2`}>
-      <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-muted">{label}</dt>
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-muted">{label}</dt>
       <dd className={`font-sign text-2xl font-bold leading-tight tabular-nums ${tone ?? "text-fg"}`}>{value}</dd>
     </div>
   );
@@ -167,7 +167,7 @@ function IncidentCard({ incident, now }: { incident: Incident; now: number | nul
             </span>
           )}
         </p>
-        <p className="mt-3 flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.12em]">
+        <p className="mt-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em]">
           {triage ? (
             fromAI ? (
               <>

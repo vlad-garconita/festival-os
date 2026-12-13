@@ -12,11 +12,13 @@ import type { HoverTarget } from "./scene/markers";
 // `LabelProjector` din scena 3D după atributele data-x/y/z. Nu importă three.
 
 const CHIP =
-  "whitespace-nowrap rounded border border-line bg-surface/90 px-2 py-1 text-[11px] font-semibold leading-tight text-ink shadow-lg backdrop-blur-sm";
+  "whitespace-nowrap rounded border border-line bg-[var(--map-panel,var(--color-surface))] px-2 py-1 text-[12px] font-semibold leading-tight text-ink shadow-lg backdrop-blur-sm";
 
-function Anchor({ at, marker, children }: { at: [number, number, number]; marker?: boolean; children: ReactNode }) {
+const isMedical = (zone: Zone) => zone.id.startsWith("medical");
+
+function Anchor({ at, marker, yields, children }: { at: [number, number, number]; marker?: boolean; yields?: number; children: ReactNode }) {
   return (
-    <div data-x={at[0]} data-y={at[1]} data-z={at[2]} data-marker={marker ? "" : undefined} className="absolute left-0 top-0 will-change-transform" style={{ visibility: "hidden" }}>
+    <div data-x={at[0]} data-y={at[1]} data-z={at[2]} data-marker={marker ? "" : undefined} data-yields={yields} className="absolute left-0 top-0 will-change-transform" style={{ visibility: "hidden" }}>
       {children}
     </div>
   );
@@ -46,7 +48,7 @@ export function MapLabels({
   hover: HoverTarget;
 }) {
   const highlighted = new Set([selectedZone?.id, focusZone?.id]);
-  const zoneLabels = layers.labels ? ZONES.filter((zone) => !highlighted.has(zone.id) && (!compact || zone.kind !== "zona")) : [];
+  const zoneLabels = layers.labels ? ZONES.filter((zone) => !highlighted.has(zone.id) && (!compact || zone.kind !== "zona" || isMedical(zone))) : [];
   const incidentLabels = layers.incidents
     ? incidents.filter(({ incident }) => incident.id === selectedId || (hover?.kind === "incident" && hover.id === incident.id))
     : [];
@@ -57,10 +59,10 @@ export function MapLabels({
   return (
     <div ref={layerRef} aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {zoneLabels.map((zone) => (
-        <Anchor key={zone.id} at={toWorld(zone.x, zone.y + zone.depth / 2 + 0.8, 0.3)}>
+        <Anchor key={zone.id} yields={zone.kind === "scena" ? 1 : isMedical(zone) ? 2 : 3} at={toWorld(zone.x, zone.y + zone.depth / 2 + 0.8, 0.3)}>
           <div
             className={`whitespace-nowrap rounded-sm px-1.5 py-0.5 font-semibold uppercase leading-none tracking-wide ${
-              zone.kind === "scena" ? "bg-night/75 text-[11px] text-ink/90" : "bg-night/60 text-[9.5px] text-ink/80"
+              zone.kind === "scena" ? "bg-night text-[12px] text-ink" : "bg-night text-[11px] text-ink"
             }`}
           >
             {zone.name}

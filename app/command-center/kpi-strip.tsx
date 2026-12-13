@@ -39,7 +39,7 @@ const TILE =
   "relative min-w-0 px-5 py-3.5 before:absolute before:inset-y-4 before:left-0 before:hidden before:w-px before:bg-hairline " +
   "md:not-nth-[3n+1]:before:block xl:nth-[3n+1]:not-first:before:block " +
   "last:col-span-2 md:last:col-span-1";
-const LABEL = "text-[0.6875rem] font-semibold uppercase leading-snug tracking-[0.14em] text-fg-muted";
+const LABEL = "text-[12px] font-semibold uppercase leading-snug tracking-[0.14em] text-fg-muted";
 
 function plural(count: number, one: string, many: string) {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;

@@ -222,7 +222,7 @@ export function IncidentRegister({ records, days, focus }: IncidentRegisterProps
           </SelectField>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-fg-muted">Severitate</span>
+          <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-muted">Severitate</span>
           <div role="group" aria-label="Severitate" className="flex flex-wrap gap-1.5">
             {(["all", ...SEVERITY_ORDER, "none"] as const).map((id) => (
               <FilterChip
@@ -356,7 +356,7 @@ function RecordRow({ record, open, selected, onToggle, onLocate }: RecordRowProp
 function Field({ label, children, note }: { label: string; children: ReactNode; note?: string | null }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{label}</dt>
+      <dt className="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{label}</dt>
       <dd className="mt-1 text-sm text-fg">{children}</dd>
       {note && <dd className="mt-0.5 text-xs leading-snug text-fg-subtle">{note}</dd>}
     </div>
@@ -368,7 +368,7 @@ function Missing({ children = UNAVAILABLE }: { children?: ReactNode }) {
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">{children}</h3>;
+  return <h3 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">{children}</h3>;
 }
 
 export function RecordDetail({ record, onLocate }: { record: HistoryRecord; onLocate?: () => void }) {
@@ -482,7 +482,7 @@ export function RecordDetail({ record, onLocate }: { record: HistoryRecord; onLo
           <p className="text-sm leading-relaxed text-fg">{incident.description}</p>
           {incident.triage ? (
             <div className={`${surfaceClass("card", incident.triage.source === "ai" ? "ai" : null)} space-y-2 p-3 text-sm`}>
-              <p className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-muted">
+              <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-muted">
                 <StatusDot tone={incident.triage.source === "manual" ? "accent" : "ai"} />
                 {incident.triage.source === "manual" ? "Analiza managerului" : incident.triage.source === "demo" ? "Analiză demo" : "Analiza AI"}
               </p>
@@ -603,7 +603,7 @@ export function Timeline({ items, referenceDay, showIncident = false }: { items:
                   ))}
                 </ul>
               )}
-              <p className="mt-0.5 text-[0.6875rem] text-fg-subtle">
+              <p className="mt-0.5 text-[12px] text-fg-subtle">
                 sursa: {sourceLabel(item)}
                 {item.eventAt && item.eventAt !== item.at && ` · în jurnal la ${formatClock(parseTime(item.eventAt))}`}
               </p>

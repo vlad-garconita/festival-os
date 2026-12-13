@@ -35,7 +35,7 @@ const BASE =
   "group/btn relative isolate inline-flex select-none items-center justify-center overflow-hidden rounded-[var(--radius-control)] font-semibold tracking-[0.01em] " +
   "transition-[background-color,border-color,box-shadow,color,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[0.985] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  "disabled:cursor-not-allowed disabled:opacity-45 disabled:saturate-50 disabled:active:scale-100";
+  "disabled:cursor-not-allowed disabled:bg-none disabled:bg-raised disabled:text-fg-muted disabled:shadow-none disabled:active:scale-100";
 
 const SIZE: Record<ButtonSize, string> = {
   sm: "h-8 px-3 text-xs",

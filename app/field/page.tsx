@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { scanReasonFor } from "@/lib/bracelets";
 import { useFieldSession } from "@/lib/field/session";
 import { useNotifications } from "@/lib/field/notifications";
 import { useFieldSync } from "@/lib/field/sync";
@@ -66,7 +67,7 @@ export default function FieldHome() {
             live
             color={online ? "var(--color-done)" : "var(--color-high)"}
             label={online ? "Conectat" : "Offline"}
-            className="text-xs font-bold uppercase tracking-wider"
+            className="shrink-0 whitespace-nowrap text-xs font-bold uppercase tracking-wider"
           />
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
@@ -85,12 +86,18 @@ export default function FieldHome() {
       <MagneticLink href="/field/report" variant="primary" block strength={0.15} className="neon-ring min-h-24! justify-between! rounded-[24px]! px-6! py-5!">
         <span className="text-left">
           <span className="block pt-1 font-sign text-[28px] font-extrabold uppercase leading-[1.05] tracking-wide">Raportează incident</span>
-          <span className="mt-1 block text-sm font-semibold opacity-75">Sub 30 de secunde · merge și offline</span>
+          <span className="mt-1 block text-sm font-semibold">Sub 30 de secunde · merge și offline</span>
         </span>
         <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-black/20 text-3xl font-light">
           +
         </span>
       </MagneticLink>
+
+      {scanReasonFor(session?.departmentId) && (
+        <MagneticLink href="/field/scan" variant="secondary" block>
+          Scanează brățara unui vizitator
+        </MagneticLink>
+      )}
 
       <nav aria-label="Acțiuni rapide" className="grid grid-cols-4 gap-2">
         {[
@@ -99,7 +106,7 @@ export default function FieldHome() {
           { href: "/field/map", label: "Hartă", value: null },
           isManager ? { href: "/field/manager", label: "Aprobări", value: toApprove.length } : { href: "/field/team", label: "Echipa", value: null },
         ].map((item) => (
-          <Link key={item.href} href={item.href} className="glass-float lift flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-[11px] font-semibold">
+          <Link key={item.href} href={item.href} className="glass-float lift flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-[12px] font-semibold">
             <span className="font-sign text-2xl font-extrabold leading-none text-[var(--cyan)]">{item.value ?? "→"}</span>
             {item.label}
           </Link>
@@ -109,7 +116,7 @@ export default function FieldHome() {
       {notifications.filter((item) => item.urgent).slice(0, 1).map((item) => (
         <Link key={item.id} href={item.href} className="block">
           <GlassCard depth="card" glow="var(--color-critical)" className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-critical">Notificare urgentă</p>
+            <p className="text-[12px] font-bold uppercase tracking-wider text-critical">Notificare urgentă</p>
             <p className="mt-1 font-semibold">{item.title}</p>
             <p className="text-sm text-muted">{item.body}</p>
           </GlassCard>
@@ -194,11 +201,11 @@ export default function FieldHome() {
 
 function Metric({ value, label, color }: { value: number; label: string; color: string }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-black/25 px-3 py-3">
+    <div className="rounded-2xl border border-white/5 bg-black/25 px-2 py-3 min-[360px]:px-3">
       <p className="font-sign text-4xl font-extrabold leading-none" style={{ color, textShadow: `0 0 24px ${color}` }}>
         {value}
       </p>
-      <p className="mt-1 text-[11px] leading-tight text-muted">{label}</p>
+      <p className="keep-words mt-1 text-[12px] leading-tight text-muted">{label}</p>
     </div>
   );
 }

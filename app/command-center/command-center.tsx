@@ -33,7 +33,7 @@ const PANEL = `${surfaceClass("panel")} overflow-hidden`;
  * Incidentele de pe hartă păstrează culorile de severitate.
  */
 const MAP_TONES =
-  "[--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
+  "[--map-panel:#0c1730] [--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
 
 export function CommandCenter() {
   const { incidents, loading, live, online } = useIncidents();
@@ -92,7 +92,7 @@ function Dashboard({ incidents, live, online }: DashboardProps) {
 
         <div className="order-1 flex flex-col gap-3 md:col-span-2 lg:order-none lg:col-span-1 lg:min-h-0">
           <section aria-label="Hartă" className={`${PANEL} flex min-h-80 flex-1 flex-col lg:min-h-0`}>
-            <div className="flex items-center justify-between gap-3 px-4 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">
+            <div className="flex items-center justify-between gap-3 px-4 pt-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
               <span className="flex items-center gap-2">
                 <StatusDot tone="secondary" />
                 Harta operațională

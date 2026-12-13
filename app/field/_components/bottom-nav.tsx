@@ -42,7 +42,7 @@ function NavLink({ item, active }: { item: Item; active: boolean }) {
       ref={ref}
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`mbtn relative min-h-14! flex-col gap-1! rounded-2xl! px-1! text-[11px] font-semibold ${active ? "text-ink" : "text-muted"}`}
+      className={`mbtn relative min-h-14! flex-col gap-1! rounded-2xl! px-0! text-[11px] font-semibold ${active ? "text-ink" : "text-muted"}`}
     >
       <Icon path={ICONS[item.icon]} />
       {item.label}
@@ -59,7 +59,7 @@ function ReportFab({ active }: { active: boolean }) {
       href="/field/report"
       aria-label="Raportează incident"
       aria-current={active ? "page" : undefined}
-      className="mbtn mbtn--primary fab-glow -mt-8 size-16! min-h-0! rounded-full! p-0!"
+      className="mbtn mbtn--primary fab-glow -mt-8 shrink-0 size-16! min-h-0! rounded-full! p-0!"
     >
       <Icon path={ICONS.report} className="size-8" strokeWidth={2.6} />
     </Link>
@@ -73,7 +73,7 @@ export function BottomNav() {
 
   return (
     <nav aria-label="Navigare aplicație de teren" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-      <div className="glass-float mx-auto grid max-w-md grid-cols-5 items-center rounded-[26px] px-2 py-1.5">
+      <div className="glass-float mx-auto grid max-w-md grid-cols-[1fr_1fr_4rem_1fr_1fr] items-center rounded-[26px] px-2 py-1.5">
         {left.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
         ))}

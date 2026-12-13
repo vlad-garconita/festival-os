@@ -25,6 +25,7 @@ export const AUTO_DISPATCH_ACTOR = "Sistem · dispecerat automat";
 const CHECK_MS = 1500;
 const RETRY_MS = 15_000;
 const RESERVE_MS = 60_000;
+const LOST_RESERVE_MS = 8_000;
 // Reluarea notificărilor: doar pentru aprobări recente, după ce scriitorul inițial a avut timp să termine.
 const RECOVER_AFTER_MS = 20_000;
 const RECOVER_WINDOW_MS = 10 * 60_000;
@@ -216,7 +217,12 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
         job.next = Date.now() + RETRY_MS;
         return;
       }
-      if (result === "lost") return; // altcineva (alt telefon / managerul) a decis deja: nu scriem nimic
+      if (result === "lost") {
+        // Altcineva (alt telefon / managerul) a decis deja: nu scriem nimic. Cel mai probabil a trimis aceeași echipă,
+        // iar noi încă nu am primit vestea: n-o dăm între timp următorului incident.
+        reserved.current.set(plan.primary.teamId, Date.now() + LOST_RESERVE_MS);
+        return;
+      }
 
       for (const pick of [plan.primary, ...plan.support]) reserved.current.set(pick.teamId, Date.now() + RESERVE_MS);
       await announce(incident, plan, plan.primary, false);

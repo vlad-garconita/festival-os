@@ -46,7 +46,7 @@ function HeaderActions() {
       {isManager && (
         <Link
           href="/field/manager"
-          className="grid h-10 place-items-center rounded-xl border border-[rgb(155_107_255/0.45)] bg-[rgb(155_107_255/0.12)] px-3 text-[11px] font-extrabold uppercase tracking-wider text-[#d4c2ff] shadow-[0_0_18px_-8px_var(--violet)]"
+          className="keep-words grid h-10 shrink-0 place-items-center rounded-xl border border-[rgb(155_107_255/0.45)] bg-[rgb(155_107_255/0.12)] px-3 text-[12px] font-extrabold uppercase tracking-wider text-[#d4c2ff] shadow-[0_0_18px_-8px_var(--violet)]"
         >
           AI
         </Link>
@@ -81,7 +81,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
           <Link href="/field" className="flex min-w-0 items-center gap-3">
             <span className="min-w-0 leading-tight">
               <BrandLogo className="h-6 w-auto drop-shadow-[0_0_10px_rgb(57_230_255/0.35)]" priority />
-              <span className="mt-1 block truncate text-[11px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
+              <span className="mt-1 block truncate text-[12px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
             </span>
           </Link>
           <HeaderActions />
