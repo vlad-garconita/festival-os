@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
+import { BrandLogo } from "./brand";
 
 const LINKS = [
   { href: "/command-center", label: "Centru de comandă" },
@@ -19,8 +20,10 @@ export function AppHeader() {
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">
-      <div className="flex items-baseline gap-4">
-        <span className="font-sign text-2xl font-extrabold">FESTIVAL OS</span>
+      <div className="flex items-center gap-4">
+        <Link href="/command-center" aria-label="FESTIVAL OS, Centru de comandă">
+          <BrandLogo className="h-7 w-auto" priority />
+        </Link>
         <span className="hidden text-sm text-muted sm:inline">
           {FESTIVAL.name}, {FESTIVAL.day.toLowerCase()}
         </span>

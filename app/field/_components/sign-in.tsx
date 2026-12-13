@@ -7,6 +7,7 @@ import { useFieldSession } from "@/lib/field/session";
 import { zoneName } from "@/lib/labels";
 import { DEPARTMENTS, FESTIVAL, TEAMS } from "@/lib/mock-data";
 import type { DepartmentId } from "@/lib/types";
+import { BrandLogo } from "@/components/brand";
 import { GlassCard } from "./ui/glass-card";
 import { FuturisticInput, FuturisticSelect } from "./ui/fields";
 import { MagneticButton } from "./ui/magnetic-button";
@@ -48,13 +49,11 @@ export function SignIn() {
 
   return (
     <main className="page-enter mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
-      <div className="relative mb-8 grid size-20 place-items-center rounded-[26px] glass-panel neon-ring">
-        <span className="font-sign text-3xl font-extrabold text-holo">OS</span>
-      </div>
+      <BrandLogo className="mx-auto mb-10 h-20 w-auto drop-shadow-[0_0_24px_rgb(57_230_255/0.35)]" priority />
       <p className="eyebrow">{FESTIVAL.name} · {FESTIVAL.day}</p>
-      <h1 className="mt-3 font-sign text-6xl font-extrabold leading-[0.9]">
-        <span className="text-holo">FESTIVAL OS</span>
-        <span className="mt-1 block text-3xl font-bold text-muted">Field Operations</span>
+      <h1 className="mt-3 font-sign text-4xl font-extrabold leading-[0.95]">
+        <span className="sr-only">FESTIVAL OS · </span>
+        <span className="text-holo">Field Operations</span>
       </h1>
       <p className="mt-4 leading-relaxed text-muted">Intră în tură ca să vezi ce ai de făcut și să raportezi incidente în câteva secunde.</p>
 

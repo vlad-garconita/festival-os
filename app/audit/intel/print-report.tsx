@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { BrandLogo } from "@/components/brand";
 import { HISTORY_LABEL, SEVERITY_COLOR, SEVERITY_LABEL, departmentName, teamName, zoneName } from "@/lib/labels";
 import { categoryLabel, formatClock, formatDayLong, itemDetails, itemTitle, shortId } from "../history-format";
 import { SEVERITY_ORDER } from "../history-model";
@@ -37,7 +38,7 @@ export function PrintReport({ report, insights }: { report: AuditReport; insight
     <div className="intel-print ds-scope bg-bg p-2 text-[11px] leading-relaxed text-fg">
       <header className="mb-7 flex items-start justify-between gap-6 border-b border-accent/40 pb-4">
         <div>
-          <p className="font-sign text-3xl font-bold tracking-[0.2em] text-accent [text-shadow:0_0_18px_rgb(57_230_255/0.45)]">FESTIVAL OS</p>
+          <BrandLogo className="h-10 w-auto" />
           <p className="mt-1 text-xs uppercase tracking-[0.3em] text-fg-muted">Executive audit report</p>
         </div>
         <div className="text-right text-xs text-fg-muted">

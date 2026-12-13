@@ -9,6 +9,7 @@ import { useAutoTriage } from "@/lib/field/auto-triage";
 import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
 import { useFieldSession } from "@/lib/field/session";
 import { useFieldSync } from "@/lib/field/sync";
+import { BrandLogo } from "@/components/brand";
 import { BottomNav } from "./bottom-nav";
 import { EmergencyAlert } from "./emergency-alert";
 import { SignIn } from "./sign-in";
@@ -77,13 +78,10 @@ export function FieldShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <div className="glass-float mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-          <Link href="/field" className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--cyan)] to-[var(--violet)] font-sign text-sm font-extrabold text-night shadow-[0_0_20px_-4px_var(--cyan)]">
-              OS
-            </span>
-            <span className="leading-tight">
-              <span className="block font-sign text-lg font-extrabold tracking-wide">FESTIVAL OS</span>
-              <span className="block text-[11px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
+          <Link href="/field" className="flex min-w-0 items-center gap-3">
+            <span className="min-w-0 leading-tight">
+              <BrandLogo className="h-6 w-auto drop-shadow-[0_0_10px_rgb(57_230_255/0.35)]" priority />
+              <span className="mt-1 block truncate text-[11px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
             </span>
           </Link>
           <HeaderActions />
