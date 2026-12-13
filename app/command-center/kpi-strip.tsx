@@ -33,10 +33,13 @@ const TONE_EDGE: Record<Tone, string | null> = {
   decision: "via-accent",
 };
 
+// Separatorul vertical apare doar între tile-uri de pe același rând:
+// 3 pe rând (md–lg) și 5 pe rând (xl+). Pe telefon (2 pe rând) nu există separatoare.
 const TILE =
-  "relative min-w-0 px-5 py-3.5 md:before:absolute md:before:inset-y-4 md:before:left-0 md:before:w-px md:before:bg-hairline md:first:before:hidden " +
+  "relative min-w-0 px-5 py-3.5 before:absolute before:inset-y-4 before:left-0 before:hidden before:w-px before:bg-hairline " +
+  "md:not-nth-[3n+1]:before:block xl:nth-[3n+1]:not-first:before:block " +
   "last:col-span-2 md:last:col-span-1";
-const LABEL = "text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-muted";
+const LABEL = "text-[12px] font-semibold uppercase leading-snug tracking-[0.14em] text-fg-muted";
 
 function plural(count: number, one: string, many: string) {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
@@ -93,8 +96,8 @@ export function KpiStrip({ summary, live, online }: KpiStripProps) {
       : { label: "Fără conexiune", detail: "ultimele date primite", tone: "high", live: false };
 
   return (
-    <section aria-label="Indicatori operaționali" className={`${surfaceClass("panel")} flex flex-col overflow-hidden xl:flex-row`}>
-      <dl aria-busy={summary === null} className="grid flex-1 grid-cols-2 gap-y-1 py-1 md:grid-cols-5 md:gap-y-0">
+    <section aria-label="Indicatori operaționali" className={`${surfaceClass("panel")} flex shrink-0 flex-col overflow-hidden 2xl:flex-row`}>
+      <dl aria-busy={summary === null} className="grid min-w-0 flex-1 grid-cols-2 gap-y-1 py-1 md:grid-cols-3 xl:grid-cols-5 xl:gap-y-0">
         {summary === null
           ? PLACEHOLDER_LABELS.map((label) => (
               <div key={label} className={TILE}>
@@ -117,18 +120,18 @@ export function KpiStrip({ summary, live, online }: KpiStripProps) {
                   <dd className={`mt-1 font-sign text-4xl font-bold leading-none tabular-nums ${TONE_CLASS[kpi.tone]}`}>
                     {kpi.value}
                   </dd>
-                  <dd className="mt-1.5 truncate text-xs text-fg-subtle">{kpi.detail}</dd>
+                  <dd className="mt-1.5 text-xs leading-snug text-pretty text-fg-subtle">{kpi.detail}</dd>
                 </div>
               );
             })}
       </dl>
-      <div className="flex items-center justify-between gap-4 border-t border-hairline px-5 py-2.5 xl:w-60 xl:flex-col xl:items-start xl:justify-center xl:gap-2 xl:border-l xl:border-t-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline px-5 py-2.5 2xl:w-60 2xl:shrink-0 2xl:flex-col 2xl:flex-nowrap 2xl:items-start 2xl:justify-center 2xl:gap-2 2xl:border-l 2xl:border-t-0">
         <p role="status" className="flex items-center gap-2 text-sm">
           <StatusDot tone={connection.tone} live={connection.live} />
           <span className="font-semibold">{connection.label}</span>
-          <span className="text-fg-muted xl:hidden">· {connection.detail}</span>
+          <span className="text-fg-muted 2xl:hidden">· {connection.detail}</span>
         </p>
-        <p className="hidden text-xs text-fg-subtle xl:block">{connection.detail}</p>
+        <p className="hidden text-xs text-fg-subtle 2xl:block">{connection.detail}</p>
         <Badge>Date simulate</Badge>
       </div>
     </section>

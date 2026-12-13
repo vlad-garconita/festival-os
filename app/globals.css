@@ -24,6 +24,11 @@ button {
   cursor: pointer;
 }
 
+/* În tabele, coloanele se fac cât cuvintele, nu invers; tabelele late derulează în cadrul lor. */
+table {
+  overflow-wrap: break-word;
+}
+
 /* Textele fixe ale aplicației nu se rup la mijlocul cuvântului („Alert-e”) pe ecrane înguste.
    Ce scriu oamenii (titluri, descrieri) rămâne pe „anywhere”, ca un cuvânt uriaș să nu lățească pagina. */
 .text-holo,

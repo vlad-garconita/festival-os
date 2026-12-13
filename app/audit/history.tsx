@@ -10,12 +10,15 @@ import { useIncidents } from "@/lib/incident-store";
 import { DailyReview } from "./daily-review";
 import { availableDays, buildHistory } from "./history-model";
 import { IncidentRegister, type FocusRequest } from "./incident-register";
+import { useAuditAccess } from "./intel/access";
+import { IntelCenter } from "./intel/intel-center";
 
-type Tab = "register" | "daily";
+type Tab = "register" | "daily" | "intel";
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "register", label: "Registru", hint: "Toate incidentele, cu filtre și cronologie completă" },
   { id: "daily", label: "Raport zilnic", hint: "Daily Review pentru o zi aleasă" },
+  { id: "intel", label: "Operational Intelligence", hint: "KPI, grafice, echipe, hartă de risc, cronologie, AI, export PDF și Excel" },
 ];
 
 /**
@@ -38,6 +41,7 @@ export function History() {
     [data, includeDemo],
   );
   const days = useMemo(() => availableDays(records), [records]);
+  const access = useAuditAccess();
 
   function openIncident(id: string) {
     setFocus((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
@@ -47,7 +51,7 @@ export function History() {
   return (
     <main className="ds-scope relative isolate flex-1 px-3 py-6 sm:px-5 sm:py-8" data-density="console">
       <div aria-hidden className="ds-backdrop" />
-      <div className={`mx-auto w-full space-y-5 ${tab === "register" ? "max-w-[96rem]" : "max-w-6xl"}`}>
+      <div className={`mx-auto w-full space-y-5 ${tab === "daily" ? "max-w-6xl" : "max-w-[96rem]"}`}>
         <header className="flex flex-wrap items-end justify-between gap-4 px-1">
           <div>
             <h1 className="font-sign text-4xl font-bold tracking-wide text-fg">Istoric operațional</h1>
@@ -61,7 +65,12 @@ export function History() {
           )}
         </header>
 
-        {!live ? (
+        {access.status === "checking" ? null : access.status === "denied" ? (
+          <p role="alert" className={`${surfaceClass("panel")} p-5 leading-relaxed text-fg`}>
+            Audit-ul conține rapoarte administrative și e disponibil doar directorului operațional și managerilor. Ești conectat în Field App ca
+            șef de echipă sau personal pe acest dispozitiv.
+          </p>
+        ) : !live ? (
           <p role="status" className={`${surfaceClass("panel")} p-5 leading-relaxed text-fg`}>
             Istoricul folosește doar înregistrările din Supabase. Aplicația rulează acum cu date locale de demonstrație,
             care nu sunt folosite aici. Configurează conexiunea la Supabase ca să vezi istoricul.
@@ -128,6 +137,8 @@ export function History() {
             <section id={`history-panel-${tab}`} role="tabpanel" aria-labelledby={`history-tab-${tab}`}>
               {tab === "register" ? (
                 <IncidentRegister records={records} days={days} focus={focus} />
+              ) : tab === "intel" ? (
+                <IntelCenter records={records} access={access} onOpenIncident={openIncident} />
               ) : (
                 <DailyReview records={records} days={days} onOpenIncident={openIncident} />
               )}

@@ -1,0 +1,39 @@
+/* Raportul executiv pentru tipărire / PDF: tipărim doar raportul, cu culorile temei. */
+.intel-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #04060d !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body > *:not(.intel-print) {
+    display: none !important;
+  }
+
+  .intel-print {
+    display: block;
+  }
+
+  .intel-print .print-break {
+    break-before: page;
+  }
+
+  .intel-print figure,
+  .intel-print svg,
+  .intel-print tr {
+    break-inside: avoid;
+  }
+}

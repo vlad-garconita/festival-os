@@ -236,8 +236,8 @@ export async function systemNotify(severity: Severity, title: string, body: stri
     tag,
     requireInteraction: urgent,
     silent: false,
-    icon: "/icons/icon.svg",
-    badge: "/icons/icon.svg",
+    icon: "/brand/fos-icon-192.png",
+    badge: "/brand/fos-icon-96.png",
     // `vibrate` e citit doar pe Android; TypeScript nu îl are în tipurile standard.
     ...({ vibrate: ALERT_LEVELS[severity].vibration, renotify: true } as Record<string, unknown>),
   });

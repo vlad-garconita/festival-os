@@ -55,13 +55,16 @@ export function LayerToolbar({
   layers,
   onToggle,
   compact,
+  crowdLabel,
 }: {
   layers: MapLayers;
   onToggle: (key: keyof MapLayers) => void;
   compact: boolean;
+  /** eticheta stratului de densitate, când harta primește altă sursă decât simularea */
+  crowdLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const buttons = LAYER_LABELS.map(({ key, label, icon }) => (
+  const buttons = LAYER_LABELS.map(({ key, label: base, icon }) => ({ key, icon, label: key === "crowd" && crowdLabel ? crowdLabel : base })).map(({ key, label, icon }) => (
     <button key={key} type="button" className={ICON_BUTTON} aria-pressed={layers[key]} onClick={() => onToggle(key)} title={label} aria-label={label}>
       <Icon path={ICONS[icon]} />
     </button>
@@ -475,7 +478,12 @@ export function UnlocatedIncidents({ incidents, onSelect }: { incidents: Inciden
 
 // ---- Legendă ---------------------------------------------------------------------------------
 
-export function MapLegend({ theme, crowd, defaultOpen }: { theme: MapTheme; crowd: boolean; defaultOpen: boolean }) {
+export interface CrowdLegend {
+  title: string;
+  levels: readonly { id: string; label: string; color: string }[];
+}
+
+export function MapLegend({ theme, crowd, defaultOpen, crowdLegend }: { theme: MapTheme; crowd: boolean; defaultOpen: boolean; crowdLegend?: CrowdLegend }) {
   const [open, setOpen] = useState(defaultOpen);
   if (!open) {
     return (
@@ -527,7 +535,18 @@ export function MapLegend({ theme, crowd, defaultOpen }: { theme: MapTheme; crow
           Gard: acces restricționat
         </li>
       </ul>
-      {crowd && (
+      {crowd && crowdLegend && (
+        <>
+          <p className="mb-1 mt-2 font-semibold text-muted">{crowdLegend.title}</p>
+          <div className="h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${crowdLegend.levels.map((level) => level.color).join(", ")})` }} aria-hidden />
+          <div className="mt-1 flex justify-between gap-1 text-muted">
+            {crowdLegend.levels.map((level) => (
+              <span key={level.id}>{level.label}</span>
+            ))}
+          </div>
+        </>
+      )}
+      {crowd && !crowdLegend && (
         <>
           <p className="mb-1 mt-2 font-semibold text-muted">
             Densitate public · <span className="text-high">SIMULARE</span>
