@@ -1,8 +1,8 @@
 "use client";
 
-import { Line, useCursor } from "@react-three/drei";
+import { Line } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import type { Color, Group, Mesh, MeshBasicMaterial } from "three";
 import { ZONES } from "@/lib/mock-data";
 import type { Zone } from "@/lib/types";
@@ -18,20 +18,42 @@ const isDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
 
 export type HoverTarget = { kind: "incident" | "team"; id: string } | null;
 
+/**
+ * Cursorul „mână” peste obiectele clicabile, ținut într-un ref, nu în stare React: hover-ul nu
+ * re-randează componenta. Dacă obiectul dispare cât e sub cursor, cursorul se resetează.
+ */
+function useHoverCursor(onChange?: (hovered: boolean) => void) {
+  const hovered = useRef(false);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  useEffect(
+    () => () => {
+      if (hovered.current) document.body.style.cursor = "";
+    },
+    [],
+  );
+  return useMemo(
+    () => ({
+      onPointerOver(event: ThreeEvent<PointerEvent>) {
+        event.stopPropagation();
+        hovered.current = true;
+        document.body.style.cursor = "pointer";
+        onChangeRef.current?.(true);
+      },
+      onPointerOut() {
+        hovered.current = false;
+        document.body.style.cursor = "";
+        onChangeRef.current?.(false);
+      },
+    }),
+    [],
+  );
+}
+
 function useHover(kind: "incident" | "team", id: string, onHover: (target: HoverTarget) => void) {
-  const [hovered, setHovered] = useState(false);
-  useCursor(hovered);
-  return {
-    onPointerOver(event: ThreeEvent<PointerEvent>) {
-      event.stopPropagation();
-      setHovered(true);
-      onHover({ kind, id });
-    },
-    onPointerOut() {
-      setHovered(false);
-      onHover(null);
-    },
-  };
+  return useHoverCursor((hovered) => onHover(hovered ? { kind, id } : null));
 }
 
 // ---- Incidente -----------------------------------------------------------------------------
@@ -158,7 +180,7 @@ const TeamMarker = memo(function TeamMarker({ item, palette, selected, busy, tou
   const hover = useHover("team", team.id, onHover);
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, 0.45, 0]} castShadow>
+      <mesh position={[0, 0.45, 0]}>
         <cylinderGeometry args={[0.55, 0.55, 0.9, 6]} />
         <meshStandardMaterial color={color} roughness={0.5} emissive={color} emissiveIntensity={0.25} flatShading />
       </mesh>
@@ -213,9 +235,8 @@ export function TeamMarkers(props: {
 
 // ---- Zone: suprafețe de selecție și evidențiere ----------------------------------------------
 
-function ZoneHitArea({ zone, onSelect }: { zone: Zone; onSelect: (id: string) => void }) {
-  const [hovered, setHovered] = useState(false);
-  useCursor(hovered);
+const ZoneHitArea = memo(function ZoneHitArea({ zone, onSelect }: { zone: Zone; onSelect: (id: string) => void }) {
+  const hover = useHoverCursor();
   const [x, , z] = toWorld(zone.x, zone.y);
   return (
     <mesh
@@ -225,17 +246,13 @@ function ZoneHitArea({ zone, onSelect }: { zone: Zone; onSelect: (id: string) =>
         event.stopPropagation();
         onSelect(zone.id);
       }}
-      onPointerOver={(event) => {
-        event.stopPropagation();
-        setHovered(true);
-      }}
-      onPointerOut={() => setHovered(false)}
+      {...hover}
     >
       <boxGeometry args={[zone.width, zone.height, zone.depth]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
     </mesh>
   );
-}
+});
 
 export const ZoneHitAreas = memo(function ZoneHitAreas({ onSelect }: { onSelect: (id: string) => void }) {
   return (

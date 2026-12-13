@@ -19,16 +19,12 @@ export interface InstanceTransform {
 export function Instanced({
   items,
   children,
-  castShadow = false,
-  receiveShadow = false,
 }: {
   items: readonly InstanceTransform[];
   children: ReactNode;
-  castShadow?: boolean;
-  receiveShadow?: boolean;
 }) {
   return (
-    <InstancedInner key={items.length} items={items} castShadow={castShadow} receiveShadow={receiveShadow}>
+    <InstancedInner key={items.length} items={items}>
       {children}
     </InstancedInner>
   );
@@ -37,13 +33,9 @@ export function Instanced({
 function InstancedInner({
   items,
   children,
-  castShadow,
-  receiveShadow,
 }: {
   items: readonly InstanceTransform[];
   children: ReactNode;
-  castShadow: boolean;
-  receiveShadow: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -67,7 +59,7 @@ function InstancedInner({
 
   if (items.length === 0) return null;
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={castShadow} receiveShadow={receiveShadow}>
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]}>
       {children}
     </instancedMesh>
   );
@@ -82,7 +74,6 @@ export function Segment({
   elevation = 0,
   color,
   opacity,
-  receiveShadow = false,
 }: {
   from: MapPoint;
   to: MapPoint;
@@ -91,7 +82,6 @@ export function Segment({
   elevation?: number;
   color: string;
   opacity?: number;
-  receiveShadow?: boolean;
 }) {
   const [ax, , az] = toWorld(from[0], from[1]);
   const [bx, , bz] = toWorld(to[0], to[1]);
@@ -100,7 +90,6 @@ export function Segment({
     <mesh
       position={[(ax + bx) / 2, elevation + height / 2, (az + bz) / 2]}
       rotation={[0, -Math.atan2(bz - az, bx - ax), 0]}
-      receiveShadow={receiveShadow}
     >
       <boxGeometry args={[length, height, width]} />
       <meshStandardMaterial
