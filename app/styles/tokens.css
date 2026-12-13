@@ -12,17 +12,17 @@
   --color-bg-deep: #020309;
   --color-surface: #0a1120;
   --color-raised: #111a2e;
-  --color-glass: rgb(10 17 32 / 0.45);
-  --color-glass-strong: rgb(10 17 32 / 0.8);
+  --color-glass: rgb(10 17 32 / 0.74);
+  --color-glass-strong: rgb(10 17 32 / 0.92);
 
   /* Contururi */
   --color-hairline: rgb(140 190 255 / 0.14);
   --color-hairline-strong: rgb(140 190 255 / 0.24);
 
-  /* Text (contrast AA pe bg, surface și raised) */
+  /* Text. Contrastul de cel puțin 4,5 se măsoară pe sticlă, în colțul ei cel mai luminat, nu pe fundalul gol. */
   --color-fg: #ecf6ff;
-  --color-fg-muted: #8c9bb7;
-  --color-fg-subtle: #7a89a6;
+  --color-fg-muted: #bac7dd;
+  --color-fg-subtle: #a9b7d0;
 
   /* Accent principal: cyan, pentru acțiuni, selecție, „live”, decizii */
   --color-accent: #39e6ff;
@@ -40,10 +40,10 @@
   --color-focus: #8af1ff;
 
   /* Severitate și stare */
-  --color-critical: #ff4f6e;
+  --color-critical: #ff758d;
   --color-high: #ffb04a;
   --color-medium: #6fa8ff;
-  --color-low: #7d8aa6;
+  --color-low: #a3b0c8;
   --color-done: #3dfca3;
 
   /* Numele vechi, folosite de paginile existente și de hartă: aceleași valori, fără dubluri. */

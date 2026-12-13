@@ -19,7 +19,7 @@ export function SyncBadge() {
     <span
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
+      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[12px] font-bold uppercase tracking-wider"
       style={{ color }}
     >
       <span aria-hidden className={`status-dot ${live ? "status-dot--live" : ""}`} style={{ ["--dot" as string]: color }} />

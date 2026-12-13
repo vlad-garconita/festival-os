@@ -292,7 +292,7 @@ export function EmergencyAlert() {
             )}
           </div>
           {!alertsReady() && (
-            <p className="text-center text-[11px] text-muted">Atinge ecranul o dată ca să pornească sunetul alertelor.</p>
+            <p className="text-center text-[12px] text-muted">Atinge ecranul o dată ca să pornească sunetul alertelor.</p>
           )}
         </div>
       </div>

@@ -21,7 +21,7 @@ const MODE_LABEL: Record<AIIncidentAnalysis["mode_used"], string> = {
 function Check({ title, text }: { title: string; text: string }) {
   return (
     <div className="rounded-2xl border border-white/5 bg-black/25 p-3">
-      <p className="eyebrow text-[10px]!">{title}</p>
+      <p className="eyebrow text-[12px]!">{title}</p>
       <p className="mt-1 text-sm leading-relaxed">{text}</p>
     </div>
   );
@@ -35,7 +35,7 @@ export function AnalysisPanel({ analysis, model, corrections }: { analysis: AIIn
     <div className="ai-panel">
       <div className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="eyebrow text-[10px]! text-[#c3a8ff]!">
+          <p className="eyebrow text-[12px]! text-[#c3a8ff]!">
             AI · {MODE_LABEL[analysis.mode_used]} · val {analysis.ping_wave} ({analysis.current_radius_meters} m)
           </p>
           <AnimatedBadge color={color}>{SEVERITY_LABEL[severity]} · recomandat</AnimatedBadge>
@@ -58,7 +58,7 @@ export function AnalysisPanel({ analysis, model, corrections }: { analysis: AIIn
         )}
 
         <div>
-          <p className="eyebrow text-[10px]!">Soluție propusă</p>
+          <p className="eyebrow text-[12px]!">Soluție propusă</p>
           <p className="mt-1 leading-relaxed">{analysis.solution_summary}</p>
           {analysis.recommended_actions.length > 0 && (
             <ul className="mt-2 space-y-1 text-sm">
@@ -79,7 +79,7 @@ export function AnalysisPanel({ analysis, model, corrections }: { analysis: AIIn
         </div>
 
         <div>
-          <p className="eyebrow text-[10px]!">De notificat</p>
+          <p className="eyebrow text-[12px]!">De notificat</p>
           {analysis.ping_targets.length === 0 ? (
             <p className="mt-1 text-sm text-high">
               Nicio echipă eligibilă în raza curentă.
@@ -99,7 +99,7 @@ export function AnalysisPanel({ analysis, model, corrections }: { analysis: AIIn
                         : ""}
                     </span>
                   </span>
-                  <span className={`text-[10px] font-bold uppercase ${target.alert_intensity === "MAX_EMERGENCY_OVERRIDE" ? "text-critical" : "text-muted"}`}>
+                  <span className={`text-[12px] font-bold uppercase ${target.alert_intensity === "MAX_EMERGENCY_OVERRIDE" ? "text-critical" : "text-muted"}`}>
                     {INTENSITY_LABEL[target.alert_intensity] ?? target.alert_intensity}
                   </span>
                 </li>

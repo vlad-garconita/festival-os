@@ -19,7 +19,7 @@ export function StatusIndicator({ color, label, live = false, className = "" }: 
 export function AnimatedBadge({ color, children }: { color: string; children: ReactNode }) {
   return (
     <span
-      className="pop-in inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider"
+      className="pop-in inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider"
       style={{ color, background: `color-mix(in oklab, ${color} 14%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${color} 40%, transparent), 0 0 16px -6px ${color}` }}
     >
       {children}

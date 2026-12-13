@@ -11,7 +11,8 @@ import { DEPARTMENT_COLOR_KEY, THEME_VARIABLES, type MapTheme } from "./theme";
 
 // Interfața DOM peste scena 3D: butoane reale, accesibile de la tastatură, în afara canvasului.
 
-const PANEL = "rounded-lg border border-line bg-surface/90 shadow-xl backdrop-blur-md";
+// --map-panel: fundal opac pentru butoane și panouri acolo unde pagina face --color-surface translucid.
+const PANEL = "rounded-lg border border-line bg-[var(--map-panel,var(--color-surface))] shadow-xl";
 const ICON_BUTTON =
   "grid size-9 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink aria-pressed:bg-raised aria-pressed:text-accent-strong disabled:opacity-40";
 
@@ -128,7 +129,7 @@ export function CameraControls({
       </button>
       <button
         type="button"
-        className={`${ICON_BUTTON} w-auto px-2 text-[11px] font-bold tracking-wide`}
+        className={`${ICON_BUTTON} w-auto px-2 text-[12px] font-bold tracking-wide`}
         onClick={onToggleMode}
         aria-label={mode === "3d" ? "Treci la vederea 2D de sus" : "Treci la vederea 3D"}
         title="2D / 3D"
@@ -255,7 +256,7 @@ export function MapSearch({
               if (compact) setOpen(false);
             }
           }}
-          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted/70 focus:outline-none"
+          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
         />
         {compact && (
           <button type="button" className="text-muted hover:text-ink" aria-label="Închide căutarea" onClick={() => setOpen(false)}>
@@ -283,7 +284,7 @@ export function MapSearch({
                 aria-hidden
               />
               <span className="min-w-0 flex-1 truncate text-ink">{result.title}</span>
-              <span className="shrink-0 text-[11px] text-muted">{result.detail}</span>
+              <span className="shrink-0 text-[12px] text-muted">{result.detail}</span>
             </li>
           ))}
         </ul>
@@ -302,7 +303,7 @@ function Panel({ title, kicker, onClose, children, compact }: { title: string; k
     >
       <header className="flex items-start gap-2 border-b border-line px-3.5 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">{kicker}</p>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">{kicker}</p>
           <h3 className="truncate text-sm font-bold text-ink">{title}</h3>
         </div>
         <button type="button" onClick={onClose} className="-mr-1 rounded p-1 text-muted hover:text-ink" aria-label="Închide panoul">
@@ -317,7 +318,7 @@ function Panel({ title, kicker, onClose, children, compact }: { title: string; k
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">{label}</p>
       <div className="mt-0.5 text-ink">{children}</div>
     </div>
   );
@@ -394,7 +395,7 @@ export function ZonePanel({
           </ul>
         )}
       </Field>
-      <p className="border-t border-line pt-2 text-[11px] text-muted">
+      <p className="border-t border-line pt-2 text-[12px] text-muted">
         Amplasament fictiv (scenariu demo). Programul artiștilor nu există încă în aplicație.
       </p>
     </Panel>
@@ -490,9 +491,9 @@ export function MapLegend({ theme, crowd, defaultOpen }: { theme: MapTheme; crow
     { label: "Neanalizat", color: "var(--color-low)" },
   ];
   return (
-    <section aria-label="Legendă" className={`${PANEL} w-56 px-3 py-2.5 text-[11px] leading-tight`}>
+    <section aria-label="Legendă" className={`${PANEL} w-56 px-3 py-2.5 text-[12px] leading-tight`}>
       <header className="mb-2 flex items-center justify-between">
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Legendă</h3>
+        <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Legendă</h3>
         <button type="button" onClick={() => setOpen(false)} className="text-muted hover:text-ink" aria-label="Ascunde legenda" aria-expanded>
           <Icon path={ICONS.close} className="size-3.5" />
         </button>

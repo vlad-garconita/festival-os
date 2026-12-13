@@ -36,7 +36,7 @@ const TONE_EDGE: Record<Tone, string | null> = {
 const TILE =
   "relative min-w-0 px-5 py-3.5 md:before:absolute md:before:inset-y-4 md:before:left-0 md:before:w-px md:before:bg-hairline md:first:before:hidden " +
   "last:col-span-2 md:last:col-span-1";
-const LABEL = "text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-fg-muted";
+const LABEL = "text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-muted";
 
 function plural(count: number, one: string, many: string) {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;

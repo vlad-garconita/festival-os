@@ -319,12 +319,12 @@ export function FestivalMap({
           {/* sus-centru: avertismente despre natura datelor */}
           <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex flex-col items-center gap-1.5 px-14 @md:top-16">
             {show2D && (
-              <p className="pointer-events-auto rounded-md border border-line bg-surface/90 px-2.5 py-1 text-[11px] text-muted">
+              <p className="pointer-events-auto rounded-md border border-line bg-[var(--map-panel,var(--color-surface))] px-2.5 py-1 text-[12px] text-muted">
                 Plan 2D: browserul nu poate afișa harta 3D.
               </p>
             )}
             {layers.crowd && !show2D && (
-              <p className="pointer-events-auto rounded-md border border-high/50 bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-high">
+              <p className="pointer-events-auto rounded-md border border-high/50 bg-[var(--map-panel,var(--color-surface))] px-2.5 py-1 text-[12px] font-semibold text-high">
                 Densitate public: SIMULARE, nu sunt măsurători reale
               </p>
             )}
@@ -344,7 +344,7 @@ export function FestivalMap({
           )}
 
           {/* jos-stânga: legendă și incidente fără zonă */}
-          <div className="pointer-events-none absolute bottom-2 left-2 z-30 flex flex-col items-start gap-2 @md:bottom-3 @md:left-3">
+          <div className="pointer-events-none absolute bottom-14 left-2 z-30 flex flex-col items-start gap-2 @md:left-3 @lg:bottom-3">
             <div className="pointer-events-auto">
               <UnlocatedIncidents incidents={unlocated} onSelect={selectIncident} />
             </div>
@@ -362,7 +362,7 @@ export function FestivalMap({
                 <span
                   ref={scaleRef}
                   aria-hidden
-                  className="pointer-events-none block border-x-2 border-b-2 border-ink pb-0.5 text-center text-xs font-semibold leading-none text-ink [text-shadow:0_0_4px_var(--color-night),0_0_4px_var(--color-night)]"
+                  className="pointer-events-none block border-x-2 border-b-2 border-ink bg-night py-0.5 text-center text-xs font-semibold leading-none text-ink"
                 />
               )}
               <CameraControls

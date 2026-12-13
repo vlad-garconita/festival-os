@@ -161,7 +161,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
 
           {task.triage && task.triage.actions.length > 0 && (
             <div className="mt-3 rounded-2xl border border-white/5 bg-black/20 p-3">
-              <p className="eyebrow text-[10px]!">{task.triage.source === "manual" ? "Stabilit de manager" : auto ? "Recomandat de AI · trimis automat" : "Recomandat de AI · aprobat de manager"}</p>
+              <p className="eyebrow text-[12px]!">{task.triage.source === "manual" ? "Stabilit de manager" : auto ? "Recomandat de AI · trimis automat" : "Recomandat de AI · aprobat de manager"}</p>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
                 {task.triage.actions.map((action) => (
                   <li key={action} className="flex gap-2">

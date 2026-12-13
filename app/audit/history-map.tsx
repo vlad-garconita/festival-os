@@ -32,7 +32,7 @@ function useNarrowScreen() {
 
 /** Aceleași nuanțe translucide ca în Command Center, ca harta să arate la fel pe sticlă. */
 const MAP_TONES =
-  "[--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
+  "[--map-panel:#0c1730] [--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
 
 interface HistoryMapProps {
   /** incidentele de pus pe hartă (lista filtrată din registru sau incidentele zilei) */
@@ -59,7 +59,7 @@ export function HistoryMap({ records, selectedId, onSelect, title, onOpen, class
 
   return (
     <section aria-label={title} className={`${surfaceClass("panel")} flex flex-col overflow-hidden ${className}`}>
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
         <span className="flex items-center gap-2">
           <StatusDot tone="secondary" />
           {title}

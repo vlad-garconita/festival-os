@@ -51,7 +51,7 @@ export default function NotificationsPage() {
               <li key={item.id}>
                 <Link href={item.href} className="block">
                   <GlassCard depth="card" lift glow={item.urgent ? "var(--color-critical)" : unread ? style.color : undefined} className="p-4">
-                    <div className="flex items-center justify-between gap-3 text-[11px] font-bold uppercase tracking-wider">
+                    <div className="flex items-center justify-between gap-3 text-[12px] font-bold uppercase tracking-wider">
                       <span style={{ color: style.color }}>
                         {unread && <span aria-label="necitită" className="mr-2 inline-block size-2 rounded-full align-middle" style={{ background: style.color, boxShadow: `0 0 10px ${style.color}` }} />}
                         {style.label}

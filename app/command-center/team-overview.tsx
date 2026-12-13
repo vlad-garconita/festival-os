@@ -25,7 +25,7 @@ export function TeamOverview({ teams, incidents, selectedId, onSelectIncident }:
   return (
     <section aria-labelledby="team-overview-title" className="px-4 py-3">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 id="team-overview-title" className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-fg-muted">
+        <h2 id="team-overview-title" className="text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
           Echipe
         </h2>
         <p className="text-xs text-fg-subtle">
