@@ -68,7 +68,8 @@ export function managerTimeLeft(incident: Incident, now: number) {
 function answers(events: Event[], incidentId: string) {
   const last = new Map<string, unknown>();
   for (const event of events) {
-    if (event.incident_id === incidentId && event.kind === "response" && event.team_id) {
+    // SOSIT (echipa a ajuns) nu înlocuiește un refuz sau o cerere de întăriri.
+    if (event.incident_id === incidentId && event.kind === "response" && event.team_id && event.payload.answer !== "SOSIT") {
       last.set(event.team_id, event.payload.answer);
     }
   }

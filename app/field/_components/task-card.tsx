@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { autoDispatchEvent } from "@/lib/dispatch/plan";
-import { claimedBy, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
+import { claimedBy, hasArrived, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, departmentName, formatTime, teamName, zoneName } from "@/lib/labels";
@@ -43,7 +43,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
   const severity = task.triage?.severity;
   const accent = severity ? SEVERITY_COLOR[severity] : undefined;
   const myAnswer = team ? lastAnswer(events, task.id, team.id) : null;
-  const arrived = myAnswer === "SOSIT";
+  const arrived = team ? hasArrived(events, task.id, team.id) : false;
   const auto = autoDispatchEvent(events, task.id) !== undefined;
   const helpers = claimedBy(events, task.id).filter((id) => id !== task.teamId);
   // Sprijinul nu începe și nu închide intervenția în locul echipei principale, decât dacă ea a refuzat.

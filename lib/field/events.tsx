@@ -202,8 +202,10 @@ export function pingedTeamIds(events: OpsEvent[], incidentId: string) {
   return [...new Set(eventsFor(events, incidentId).filter((e) => e.kind === "ping" && e.team_id).map((e) => e.team_id!))];
 }
 
+// Ultimul răspuns de disponibilitate. SOSIT (sosirea) NU e un răspuns de disponibilitate: nu anulează
+// o cerere de întăriri sau un refuz anterior. Sosirea se citește cu `hasArrived`.
 export function lastAnswer(events: OpsEvent[], incidentId: string, teamId: string): StaffAnswer | null {
-  const answers = eventsFor(events, incidentId).filter((e) => e.kind === "response" && e.team_id === teamId);
+  const answers = eventsFor(events, incidentId).filter((e) => e.kind === "response" && e.team_id === teamId && e.payload.answer !== "SOSIT");
   return (answers.at(-1)?.payload.answer as StaffAnswer | undefined) ?? null;
 }
 
@@ -213,6 +215,10 @@ export function declinedTeamIds(events: OpsEvent[], incidentId: string) {
     const answer = lastAnswer(events, incidentId, teamId);
     return answer === "NU_POT" || answer === "OCUPAT";
   });
+}
+
+export function hasArrived(events: OpsEvent[], incidentId: string, teamId: string) {
+  return eventsFor(events, incidentId).some((e) => e.kind === "response" && e.team_id === teamId && e.payload.answer === "SOSIT");
 }
 
 export function reinforcementsRequested(events: OpsEvent[], incidentId: string) {

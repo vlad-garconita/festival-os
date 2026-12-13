@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { canJoinCall, roomState } from "@/lib/call/access";
-import { dispatchStage, dispatchedTeamIds, needsAutoDispatch, planDispatch, requiredDepartments } from "@/lib/dispatch/plan";
+import { committedElsewhere, dispatchStage, dispatchedTeamIds, needsAutoDispatch, planDispatch, requiredDepartments } from "@/lib/dispatch/plan";
 import { adviceFor } from "@/lib/emergency-advice";
+import { escalationOf } from "@/lib/hierarchy";
 import type { DepartmentId, Incident, Severity } from "@/lib/types";
 
 function incident(over: Partial<Incident> & { severity?: Severity; department?: DepartmentId; type?: string } = {}): Incident {
@@ -39,6 +40,17 @@ describe("reguli de severitate", () => {
 });
 
 describe("selecția echipelor", () => {
+  it("echipa notificată pentru o sarcină mai puțin gravă poate fi luată la un caz critic", () => {
+    const faint = incident({ department: "medical", type: "Persoană inconștientă", description: "Un om e inconștient." });
+    const held = ["med-1", "med-2", "med-3"].map((teamId, index) => {
+      const base = incident({ id: `M${index}`, severity: "scazuta", department: "medical" });
+      return { ...base, status: "aprobat" as const, teamId };
+    });
+    const pings = held.map((item) => ({ incident_id: item.id, kind: "ping", team_id: item.teamId, payload: { role: "assigned" } }));
+    const plan = planDispatch(faint, [faint, ...held], [], pings)!;
+    assert.equal(plan.primary?.departmentId, "medical");
+    assert.equal(plan.primary?.leaves.length, 1);
+  });
   it("critic de aglomerație → securitate + medical, cele mai apropiate", () => {
     const plan = planDispatch(incident(), [])!;
     assert.equal(plan.primary?.departmentId, "securitate");
@@ -170,5 +182,44 @@ describe("accesul la apel", () => {
     assert.equal(roomState(active, [{ incident_id: "INC-T1", kind: "manager_decision", team_id: null, payload: { decision: "CALL_ROOM_CREATED" } }], 0), "CREATED");
     assert.equal(roomState(active, events, 1), "WAITING_FOR_PARTICIPANTS");
     assert.equal(roomState(active, events, 2), "ACTIVE");
+  });
+});
+
+describe("reparații după review", () => {
+  it("echipa trimisă ca sprijin la alt incident deschis nu mai e liberă", () => {
+    const other = { ...incident({ id: "A" }), id: "A", status: "aprobat" as const, teamId: "sec-2" };
+    const events = [{ incident_id: "A", kind: "ping", team_id: "med-2", payload: { role: "reinforcement" } }];
+    assert.deepEqual(committedElsewhere(incident(), [other], events), ["med-2"]);
+    const med = incident({ department: "medical", type: "Persoană leșinată", zoneId: "main-stage", description: "A leșinat." });
+    const plan = planDispatch(med, [other], [], events)!;
+    assert.notEqual(plan.primary?.teamId, "med-2");
+  });
+  it("sprijinul care a refuzat la alt incident redevine liber", () => {
+    const other = { ...incident({ id: "A" }), id: "A", status: "aprobat" as const, teamId: "sec-2" };
+    const events = [
+      { incident_id: "A", kind: "ping", team_id: "med-2", payload: {} },
+      { incident_id: "A", kind: "response", team_id: "med-2", payload: { answer: "NU_POT" } },
+    ];
+    assert.deepEqual(committedElsewhere(incident(), [other], events), []);
+  });
+  it("echipele rezervate de un dispecerat abia pornit nu sunt alese din nou", () => {
+    const plan = planDispatch(incident(), [], [], [], ["sec-1"])!;
+    assert.notEqual(plan.primary?.teamId, "sec-1");
+  });
+  it("incident ridicat: sprijinul nu golește un punct medical (zonă critică)", () => {
+    const camping = incident({ severity: "ridicata", zoneId: "camping", type: "Bătaie", description: "Bătaie în camping, un om e rănit." });
+    const plan = planDispatch(camping, [])!;
+    const ids = [plan.primary?.teamId, ...plan.support.map((pick) => pick.teamId)];
+    assert.ok(!ids.includes("med-1") && !ids.includes("med-3"), `ales: ${ids.join(", ")}`);
+    assert.ok(!ids.includes("sec-1"));
+  });
+  it("„Am ajuns” (SOSIT) nu anulează cererea de întăriri / escaladarea la director", () => {
+    const active = { ...incident(), status: "in_lucru" as const, teamId: "sec-1" };
+    const busyOthers = [busy("X2", "sec-2"), busy("X3", "sec-3")];
+    const events = [
+      { incident_id: "INC-T1", kind: "response", team_id: "sec-1", payload: { answer: "INTARIRI" } },
+      { incident_id: "INC-T1", kind: "response", team_id: "sec-1", payload: { answer: "SOSIT" } },
+    ];
+    assert.equal(escalationOf(active, [active, ...busyOthers], events, Date.now())?.reason, "fara_echipe");
   });
 });

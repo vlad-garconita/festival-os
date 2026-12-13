@@ -21,8 +21,12 @@ Trei extensii peste fluxul existent (AI Incident Manager, ierarhia pe 4 roluri, 
 
 - Nu pleacă automat incidentele analizate acum mai mult de 10 minute și nici cele modificate sau respinse de manager.
 
-### Idempotență
-- Lacătul e actualizarea condiționată `update … where status = 'analizat'` (reușește o singură dată).
+### Idempotență și concurență
+- Lacătul e actualizarea condiționată `update … where status = 'analizat'`. Doar dispozitivul care a schimbat
+  efectiv rândul scrie dispeceratul; dacă managerul a aprobat între timp, nu se scrie nimic automat.
+- Un singur dispecerat odată pe dispozitiv; echipele tocmai trimise sunt rezervate 60 s. Echipele trimise ca
+  sprijin la alt incident deschis (notificate sau care au preluat) nu sunt considerate libere.
+- Dacă dispozitivul cade după aprobare, dar înainte de notificări, alt dispozitiv le reia după 20 s.
 - Evenimentele au id-uri deterministe, deci o a doua rulare nu dublează nimic (cheia primară respinge duplicatul):
   `auto-<incident>`, `dispatch-<incident>-<echipă>`, `call-<incident>`, `autofail-<incident>`, `nocrew-<incident>`.
 
@@ -84,7 +88,10 @@ nu e permisă de trigger-ul bazei de date: se trimit întăriri în locul ei.
 | Mediu | 2 tonuri, câștig 0,55 | 2 impulsuri | 2 cicluri |
 | Scăzut | 2 tonuri scurte, câștig 0,4 | 1 impuls | o dată |
 
-Toate trec printr-un compresor, ca să sune cât mai tare la volumul ales de utilizator.
+Sunetul e generat ca WAV în memorie și redat printr-un singur element `<audio>`, deblocat la prima atingere a ecranului.
+După deblocare, alarma pornește singură când vine o alertă din rețea, fără să mai apeși „Test”. Dacă vine înainte de
+prima atingere, sună la prima atingere. Alertele neconfirmate sună din nou când revii în aplicație.
+Incidentele critice din zona echipei tale te alertează și dacă nu ești tu cel trimis.
 Alerta pe tot ecranul arată: severitate, tip, locație, reper, descriere, distanță, echipă, acțiunea de făcut, ora.
 Acțiuni: **Accept / Confirm**, **Nu pot**, **Întăriri**, **Deschide incidentul**, **Intră în apel**.
 Confirmarea oprește sunetul. Nu rezolvă incidentul: notificarea rămâne în centrul de notificări.
@@ -93,7 +100,7 @@ Test și activare: **Profil → Alerte de urgență**.
 
 ### Limite reale (iOS / Android)
 - Volumul hardware nu poate fi ridicat din browser. Modul silențios, „Nu deranja” și restricțiile sistemului au prioritate.
-- Primul sunet cere o atingere a ecranului (regula de autoplay). Aplicația redă alerta cu sunet la prima atingere.
+- Primul sunet cere o atingere a ecranului (regula de autoplay). După aceea, alertele sună singure.
 - **iPhone**: vibrația din web nu există. Sunetul merge doar cu aplicația deschisă. Pe iOS 16.4+ încercăm sesiunea
   audio „playback”, ca să se audă și cu butonul de silențios. Notificările în fundal merg doar cu aplicația adăugată
   pe ecranul principal, după ce utilizatorul le permite.
@@ -156,5 +163,5 @@ Totul vine prin `useIncidents()` + `useOpsEvents()` (realtime existent):
 
 ## Teste
 
-`npm test`: 14 teste pentru regulile de severitate, selecția echipelor (ocupate/refuzate excluse, sprijin pe tip,
-fără echipă eligibilă), ciclul de viață, accesul la apel și stările camerei.
+`npm test`: 19 teste pentru regulile de severitate, selecția echipelor (ocupate/refuzate excluse, sprijin pe tip,
+fără echipă eligibilă, sprijin deja angajat, rezervări, protecția zonelor critice), sosirea care nu anulează întăririle, ciclul de viață, accesul la apel și stările camerei.
