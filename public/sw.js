@@ -2,7 +2,7 @@
 // Strategie: rețea întâi, cache ca rezervă. Așa aplicația se deschide și fără internet
 // după ce a fost încărcată o dată. Rapoartele offline NU trec pe aici: stau în IndexedDB.
 const CACHE = "festival-os-field-v1";
-const SHELL = ["/field", "/field/tasks", "/field/report", "/field/reports", "/field/map", "/field/profile"];
+const SHELL = ["/field", "/field/tasks", "/field/report", "/field/scan", "/field/reports", "/field/map", "/field/profile"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { scanReasonFor } from "@/lib/bracelets";
 import { useFieldSession } from "@/lib/field/session";
 import { useNotifications } from "@/lib/field/notifications";
 import { useFieldSync } from "@/lib/field/sync";
@@ -91,6 +92,12 @@ export default function FieldHome() {
           +
         </span>
       </MagneticLink>
+
+      {scanReasonFor(session?.departmentId) && (
+        <MagneticLink href="/field/scan" variant="secondary" block>
+          Scanează brățara unui vizitator
+        </MagneticLink>
+      )}
 
       <nav aria-label="Acțiuni rapide" className="grid grid-cols-4 gap-2">
         {[

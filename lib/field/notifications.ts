@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { BRACELET_SCAN } from "@/lib/bracelets";
 import { useIncidents } from "@/lib/incident-store";
 import { HISTORY_LABEL, zoneName } from "@/lib/labels";
 import { TEAMS } from "@/lib/mock-data";
@@ -89,7 +90,7 @@ export function useNotifications() {
           href: `/field/incident/${event.incident_id}`,
         });
       }
-      if (event.kind === "message" && (event.team_id === team?.id || event.team_id === null)) {
+      if (event.kind === "message" && event.payload.kind !== BRACELET_SCAN && (event.team_id === team?.id || event.team_id === null)) {
         list.push({
           id: `msg-${event.id}`,
           kind: "manager_message",

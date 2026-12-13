@@ -5,6 +5,7 @@ import { useState } from "react";
 import { rankTeams } from "@/app/command-center/metrics";
 import { FestivalMap } from "@/components/map-3d/festival-map";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
+import { braceletScans, scanReasonFor } from "@/lib/bracelets";
 import { teamPing } from "@/lib/dispatch/ping";
 import { dispatchedTeamIds, dispatchStage, STAGE_LABEL } from "@/lib/dispatch/plan";
 import { adviceFor } from "@/lib/emergency-advice";
@@ -27,7 +28,7 @@ import { useToast } from "../../_components/ui/toast";
 export function IncidentView({ incidentId }: { incidentId: string }) {
   const { incidents, loading } = useIncidents();
   const { events } = useOpsEvents();
-  const { team, isManager } = useFieldSession();
+  const { session, team, isManager } = useFieldSession();
   const incident = incidents.find((item) => item.id === incidentId);
 
   if (!incident) {
@@ -45,6 +46,8 @@ export function IncidentView({ incidentId }: { incidentId: string }) {
   const critical = open && severity === "critica";
   const advice = critical ? adviceFor(`${incident.description} ${incident.triage?.type ?? ""}`) : null;
   const sent = dispatchedTeamIds(events, incident);
+  const scans = braceletScans(events, incident.id);
+  const canScan = scanReasonFor(session?.departmentId) !== null;
 
   const mine = team !== null && (incident.teamId === team.id || claimedBy(events, incident.id).includes(team.id));
   const invited = team !== null && !mine && open && pingedTeamIds(events, incident.id).includes(team.id);
@@ -125,6 +128,22 @@ export function IncidentView({ incidentId }: { incidentId: string }) {
           </>
         )}
       </GlassCard>
+
+      {(scans.length > 0 || (canScan && open)) && (
+        <GlassCard depth="card" className="space-y-3 p-4">
+          <h2 className="font-bold">Persoana implicată</h2>
+          {scans.map((scan) => (
+            <p key={`${scan.code}-${scan.reason}`}>
+              Brățara {scan.code}, scanată la {formatTime(scan.at)} din motiv {scan.reason === "medical" ? "medical" : "de securitate"}
+            </p>
+          ))}
+          {canScan && open && (
+            <Link href={`/field/scan?incident=${encodeURIComponent(incident.id)}`} className="mbtn mbtn--secondary mbtn--block">
+              Scanează brățara
+            </Link>
+          )}
+        </GlassCard>
+      )}
 
       {isManager && open && incident.triage && <SendTeam incident={incident} sent={sent} />}
     </main>

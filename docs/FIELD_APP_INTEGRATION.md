@@ -120,3 +120,11 @@ Pentru AI: `GROQ_API_KEY` (doar server). Opționale: `AI_PROVIDER`, `AI_MODEL`, 
    - [ ] cu „Simulează offline” (sau modul avion) apare „Salvat pe telefon”; la revenire raportul ajunge singur;
    - [ ] după câteva secunde raportul trece în „Așteaptă aprobare” (dacă AI-ul e configurat).
 4. Notează pe ce telefon / browser a mers și ce nu, în lista de bug-uri.
+
+## Scanarea brățării NFC (`/field/scan`)
+
+- Pot scana doar echipele și managerii de la Medical și Securitate. Medicii văd datele medicale, paza vede biletul și accesul.
+- Persoanele sunt fictive (`lib/bracelets.ts`). Nu există încă o legătură cu sistemul de brățări al unui festival.
+- Citirea reală merge în Chrome pe Android, prin HTTPS. Un cip necunoscut se leagă de o persoană demonstrativă, doar pe acel telefon.
+- În `incident_events` ajunge un mesaj cu codul brățării, motivul și cine a scanat. Numele și datele medicale nu se salvează.
+- Limită: rolul se alege la intrare, deci separarea e doar în interfață. Pentru date reale, fișa trebuie cerută de la un server care verifică rolul.
