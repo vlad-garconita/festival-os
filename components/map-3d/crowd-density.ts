@@ -23,8 +23,11 @@ export interface CrowdSnapshot {
 }
 
 export interface CrowdDensitySource {
-  kind: "simulare" | "senzori";
+  /** „incidente” = câmp derivat din incidentele reale (ex. riscul pe zone din Audit) */
+  kind: "simulare" | "senzori" | "incidente";
   label: string;
+  /** culorile proprii ale stratului (prag 0..1 → culoare CSS hex); lipsă = nivelurile de densitate */
+  levels?: readonly { id: string; label: string; from: number; color: string }[];
   /** primește instantanee noi; întoarce funcția de dezabonare */
   subscribe(listener: (snapshot: CrowdSnapshot) => void): () => void;
 }

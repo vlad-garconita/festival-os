@@ -6,13 +6,14 @@ import { teamWorkload } from "@/app/command-center/metrics";
 import { zoneName } from "@/lib/labels";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
-import { createSimulatedCrowdSource } from "./crowd-density";
+import { createSimulatedCrowdSource, type CrowdDensitySource } from "./crowd-density";
 import { FestivalMap2D } from "./festival-map-2d";
 import type { MapLayers, UserLocation } from "./festival-scene";
 import { placeIncidents, placeTeams, routeBetweenZones, ZONE_BY_ID, type MapPoint } from "./layout";
 import {
   CameraControls,
   LayerToolbar,
+  type CrowdLegend,
   MapLegend,
   MapSearch,
   TeamPanel,
@@ -44,6 +45,11 @@ export interface FestivalMapProps {
   /** "mobile" = controale touch, mai puține detalii */
   variant?: "desktop" | "mobile";
   className?: string;
+  /**
+   * Alt strat de căldură în locul simulării de densitate (ex. riscul pe zone calculat din incidente, în Audit).
+   * Fără el, harta arată exact ca în Command Center și Field App.
+   */
+  heat?: { source: CrowdDensitySource; layerLabel: string; banner: string | null; legend: CrowdLegend };
 }
 
 const FestivalScene = dynamic(() => import("./festival-scene").then((module) => module.FestivalScene), {
@@ -64,6 +70,7 @@ export function FestivalMap({
   userLocation = null,
   variant = "desktop",
   className = "",
+  heat,
 }: FestivalMapProps) {
   const compact = variant === "mobile";
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -94,10 +101,11 @@ export function FestivalMap({
   );
 
   const [mode, setMode] = useState<ViewMode>("3d");
-  const [layers, setLayers] = useState<MapLayers>(DEFAULT_LAYERS);
+  const [layers, setLayers] = useState<MapLayers>(() => (heat ? { ...DEFAULT_LAYERS, crowd: true } : DEFAULT_LAYERS));
   const [selection, setSelection] = useState<Selection>(null);
   const [sceneFailed, setSceneFailed] = useState(false);
-  const crowdSource = useMemo(() => createSimulatedCrowdSource(), []);
+  const simulatedSource = useMemo(() => createSimulatedCrowdSource(), []);
+  const crowdSource = heat?.source ?? simulatedSource;
 
   // ---- date derivate (incidentele reale → marcaje; echipele → postul alocat) ----
   const { placed, unlocated } = useMemo(() => placeIncidents(incidents), [incidents]);
@@ -310,6 +318,7 @@ export function FestivalMap({
                 <LayerToolbar
                   layers={layers}
                   compact={compact}
+                  crowdLabel={heat?.layerLabel}
                   onToggle={(key) => setLayers((current) => ({ ...current, [key]: !current[key] }))}
                 />
               </div>
@@ -323,10 +332,13 @@ export function FestivalMap({
                 Plan 2D: browserul nu poate afișa harta 3D.
               </p>
             )}
-            {layers.crowd && !show2D && (
+            {layers.crowd && !show2D && !heat && (
               <p className="pointer-events-auto rounded-md border border-high/50 bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-high">
                 Densitate public: SIMULARE, nu sunt măsurători reale
               </p>
+            )}
+            {layers.crowd && !show2D && heat?.banner && (
+              <p className="pointer-events-auto rounded-md border border-accent/40 bg-surface/90 px-2.5 py-1 text-[11px] font-semibold text-accent">{heat.banner}</p>
             )}
           </div>
 
@@ -350,7 +362,7 @@ export function FestivalMap({
             </div>
             {!(compact && panel) && (
               <div className="pointer-events-auto">
-                <MapLegend theme={theme} crowd={layers.crowd} defaultOpen={!compact && roomyMap} />
+                <MapLegend theme={theme} crowd={layers.crowd} defaultOpen={!compact && roomyMap} crowdLegend={heat?.legend} />
               </div>
             )}
           </div>

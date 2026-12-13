@@ -32,11 +32,13 @@ export function CrowdHeatmap({ source, palette, resolution }: { source: CrowdDen
 
   const stops = useMemo<Stop[]>(
     () =>
-      DENSITY_LEVELS.map((level) => {
-        const color = palette[level.colorKey];
-        return { at: level.from, rgb: [color.r, color.g, color.b].map((channel) => linearToSrgb(channel) * 255) };
-      }),
-    [palette],
+      source.levels
+        ? source.levels.map((level) => ({ at: level.from, rgb: hexToRgb(level.color) }))
+        : DENSITY_LEVELS.map((level) => {
+            const color = palette[level.colorKey];
+            return { at: level.from, rgb: [color.r, color.g, color.b].map((channel) => linearToSrgb(channel) * 255) };
+          }),
+    [palette, source.levels],
   );
 
   // Textura și bufferele trăiesc cât stratul e pornit; abonarea la sursă la fel.
@@ -86,6 +88,11 @@ export function CrowdHeatmap({ source, palette, resolution }: { source: CrowdDen
       <meshBasicMaterial ref={material} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
+}
+
+function hexToRgb(hex: string) {
+  const value = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
 function linearToSrgb(value: number) {
