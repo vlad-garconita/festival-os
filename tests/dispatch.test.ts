@@ -40,6 +40,17 @@ describe("reguli de severitate", () => {
 });
 
 describe("selecția echipelor", () => {
+  it("echipa notificată pentru o sarcină mai puțin gravă poate fi luată la un caz critic", () => {
+    const faint = incident({ department: "medical", type: "Persoană inconștientă", description: "Un om e inconștient." });
+    const held = ["med-1", "med-2", "med-3"].map((teamId, index) => {
+      const base = incident({ id: `M${index}`, severity: "scazuta", department: "medical" });
+      return { ...base, status: "aprobat" as const, teamId };
+    });
+    const pings = held.map((item) => ({ incident_id: item.id, kind: "ping", team_id: item.teamId, payload: { role: "assigned" } }));
+    const plan = planDispatch(faint, [faint, ...held], [], pings)!;
+    assert.equal(plan.primary?.departmentId, "medical");
+    assert.equal(plan.primary?.leaves.length, 1);
+  });
   it("critic de aglomerație → securitate + medical, cele mai apropiate", () => {
     const plan = planDispatch(incident(), [])!;
     assert.equal(plan.primary?.departmentId, "securitate");

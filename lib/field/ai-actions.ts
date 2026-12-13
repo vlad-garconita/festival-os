@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useIncidents } from "@/lib/incident-store";
+import { teamPing } from "@/lib/dispatch/ping";
 import { supabase } from "@/lib/supabase";
 import type { AIIncidentAnalysis } from "@/lib/ai/schema";
 import { readAnalysis, toTriage } from "@/lib/ai/triage";
@@ -163,7 +164,9 @@ export function useAIActions() {
         actor,
         payload: { decision: "APPROVE", team_id: teamId, followed_ai: analysis?.primary_staff?.id === teamId },
       });
-      if (analysis) {
+      if (!analysis) {
+        await add(teamPing(incident, teamId, actor, "assigned"));
+      } else {
         await sendPings(incident, analysis, [teamId], "assigned");
         const extra = analysis.ping_staff_ids.filter((id) => id !== teamId);
         if (extra.length) await sendPings(incident, analysis, extra, "reinforcement");

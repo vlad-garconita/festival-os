@@ -146,16 +146,20 @@ interface PlanEvent {
   payload: Record<string, unknown>;
 }
 
-// Echipe deja angajate la ALT incident deschis: atribuite, notificate ca sprijin sau care au preluat sprijinul
+// Echipe angajate ca SPRIJIN la alt incident deschis: notificate sau care au preluat sprijinul
 // (și nu au refuzat). `buildStaff` vede doar echipa principală (`teamId`), deci sprijinul l-am adăuga dublu.
 export function committedElsewhere(incident: Incident, incidents: Incident[], events: PlanEvent[]) {
-  const open = new Set(
-    incidents.filter((other) => other.id !== incident.id && (other.status === "aprobat" || other.status === "in_lucru")).map((other) => other.id),
+  const open = new Map(
+    incidents
+      .filter((other) => other.id !== incident.id && (other.status === "aprobat" || other.status === "in_lucru"))
+      .map((other) => [other.id, other.teamId]),
   );
   const committed = new Set<string>();
   const declined = new Set<string>();
   for (const event of events) {
     if (!open.has(event.incident_id) || !event.team_id) continue;
+    // Echipa principală primește și ea o notificare, dar nu e sprijin: `pickBusy` hotărăște dacă poate fi luată de acolo.
+    if (open.get(event.incident_id) === event.team_id) continue;
     const key = `${event.incident_id}:${event.team_id}`;
     if (event.kind === "ping" || event.kind === "claim") committed.add(key);
     if (event.kind === "response") {

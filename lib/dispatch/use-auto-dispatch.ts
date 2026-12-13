@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { readAnalysis, SEVERITY_TO_AI } from "@/lib/ai/triage";
-import { declinedTeamIds, useOpsEvents, type OpsEvent } from "@/lib/field/events";
+import { declinedTeamIds, pingedTeamIds, useOpsEvents, type OpsEvent } from "@/lib/field/events";
 import { useIncidents } from "@/lib/incident-store";
 import { departmentName, zoneName } from "@/lib/labels";
 import { supabase } from "@/lib/supabase";
@@ -169,7 +169,10 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
 
     async function dispatch(incident: Incident, job: { next: number; failedLogged: boolean }) {
       const { store: s, ops: o } = latest.current;
-      const plan = planDispatch(incident, s.incidents, declinedTeamIds(o.events, incident.id), o.events, reservedTeams());
+      // Sprijinul trimis deja aici rămâne al acestui incident: la reîncercare nu chemăm altă echipă în locul lui.
+      const sentHere = pingedTeamIds(o.events, incident.id);
+      const reservedElsewhere = reservedTeams().filter((teamId) => !sentHere.includes(teamId));
+      const plan = planDispatch(incident, s.incidents, declinedTeamIds(o.events, incident.id), o.events, reservedElsewhere);
       if (!plan) return;
 
       if (!plan.primary) {

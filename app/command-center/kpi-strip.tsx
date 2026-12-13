@@ -66,12 +66,12 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
       tone: summary.awaitingDecision > 0 ? "decision" : "neutral",
     },
     {
-      label: "Timp mediu de răspuns",
+      label: "Răspuns mediu în 24 h",
       value: formatDuration(summary.avgTimeToApproval),
       detail:
         summary.avgTimeToResolution === null
-          ? "Raportare → echipă trimisă, ultimele 24 h"
-          : `Rezolvare: ${formatDuration(summary.avgTimeToResolution)} (ultimele 24 h)`,
+          ? "Raportare → echipă trimisă"
+          : `Până la rezolvare: ${formatDuration(summary.avgTimeToResolution)}`,
       tone: "neutral",
     },
     {
@@ -83,7 +83,7 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
   ];
 }
 
-const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Timp mediu de răspuns", "Echipe disponibile"];
+const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Răspuns mediu în 24 h", "Echipe disponibile"];
 
 export function KpiStrip({ summary, live, online }: KpiStripProps) {
   const connection: { label: string; detail: string; tone: StatusTone; live: boolean } = !live

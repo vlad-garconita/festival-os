@@ -46,6 +46,9 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
   const arrived = team ? hasArrived(events, task.id, team.id) : false;
   const auto = autoDispatchEvent(events, task.id) !== undefined;
   const helpers = claimedBy(events, task.id).filter((id) => id !== task.teamId);
+  // Sprijinul nu începe și nu închide intervenția în locul echipei principale, decât dacă ea a refuzat.
+  const mainAnswer = task.teamId ? lastAnswer(events, task.id, task.teamId) : null;
+  const leads = team !== null && (task.teamId === team.id || mainAnswer === "NU_POT" || mainAnswer === "OCUPAT");
   const approvedAt = [...task.history].reverse().find((entry) => entry.status === "aprobat")?.at;
 
   const display: DisplayStatus =
@@ -188,7 +191,25 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
               </MagneticButton>
             </div>
           )}
-          {view === "assigned" && task.status === "aprobat" && (
+          {view === "assigned" && !leads && (
+            <>
+              <p className="text-sm leading-relaxed text-muted">Ești sprijin. {teamName(task.teamId)} începe și închide intervenția.</p>
+              {!arrived && (
+                <MagneticButton variant="secondary" block onClick={arrive} disabled={busy !== null}>
+                  {busy === "sosit" ? "Se salvează…" : "Am ajuns la incident"}
+                </MagneticButton>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <MagneticButton variant="ghost" block onClick={() => decline("NU_POT")} disabled={busy !== null}>
+                  Nu pot
+                </MagneticButton>
+                <MagneticButton variant="danger" block onClick={reinforce} disabled={busy !== null}>
+                  Întăriri
+                </MagneticButton>
+              </div>
+            </>
+          )}
+          {view === "assigned" && leads && task.status === "aprobat" && (
             <>
               <MagneticButton variant="primary" block onClick={start} disabled={busy !== null}>
                 {busy === "start" ? "Se salvează…" : "Începe intervenția"}
@@ -203,12 +224,12 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
               </div>
             </>
           )}
-          {view === "assigned" && task.status === "in_lucru" && !arrived && (
+          {view === "assigned" && leads && task.status === "in_lucru" && !arrived && (
             <MagneticButton variant="secondary" block onClick={arrive} disabled={busy !== null}>
               {busy === "sosit" ? "Se salvează…" : "Am ajuns la incident"}
             </MagneticButton>
           )}
-          {view === "assigned" && task.status === "in_lucru" && (
+          {view === "assigned" && leads && task.status === "in_lucru" && (
             <div className="grid grid-cols-[2fr_1fr] gap-2">
               <MagneticButton variant="success" block onClick={complete} disabled={busy !== null}>
                 {busy === "complete" ? "Se salvează…" : "Finalizează"}

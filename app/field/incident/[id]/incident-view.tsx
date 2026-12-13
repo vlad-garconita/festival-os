@@ -5,6 +5,7 @@ import { useState } from "react";
 import { rankTeams } from "@/app/command-center/metrics";
 import { FestivalMap } from "@/components/map-3d/festival-map";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
+import { teamPing } from "@/lib/dispatch/ping";
 import { dispatchedTeamIds, dispatchStage, STAGE_LABEL } from "@/lib/dispatch/plan";
 import { adviceFor } from "@/lib/emergency-advice";
 import { latestAnalysis, useAIActions } from "@/lib/field/ai-actions";
@@ -12,7 +13,6 @@ import { claimedBy, pingedTeamIds, useOpsEvents } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, departmentName, formatTime, teamName, zoneName } from "@/lib/labels";
-import { SEVERITY_TO_AI } from "@/lib/ai/triage";
 import { TEAMS, ZONES } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
 import { TaskCard } from "../../_components/task-card";
@@ -152,21 +152,7 @@ function SendTeam({ incident, sent }: { incident: Incident; sent: string[] }) {
     // Echipa principală vine din departamentul incidentului; celelalte merg ca sprijin.
     const asMain = incident.status === "analizat" && ownDepartment;
     const ok = asMain ? await approve(incident, teamId, analysis) : true;
-    if (ok && !(asMain && analysis)) {
-      await add({
-        incident_id: incident.id,
-        kind: "ping",
-        team_id: teamId,
-        actor: signature,
-        payload: {
-          role: asMain ? "assigned" : "reinforcement",
-          wave: 1,
-          message: `${incident.triage.type} · ${zoneName(incident.zoneId)}: ${incident.triage.summary}`,
-          alert_intensity: incident.triage.severity === "critica" ? "MAX_EMERGENCY_OVERRIDE" : "NORMAL",
-          severity: SEVERITY_TO_AI[incident.triage.severity],
-        },
-      });
-    }
+    if (ok && !asMain) await add(teamPing(incident, teamId, signature, "reinforcement"));
     setBusy(false);
     toast(
       ok
