@@ -96,9 +96,6 @@ export function IncidentView({ incidentId }: { incidentId: string }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <a href="tel:112" className="mbtn mbtn--danger mbtn--block mt-4">
-            Sună la 112
-          </a>
         </GlassCard>
       )}
 
