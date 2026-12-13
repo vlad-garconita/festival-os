@@ -47,32 +47,32 @@ export function Terrain({ palette, lowDetail, animate }: DetailProps) {
   return (
     <group>
       {/* placa de uscat */}
-      <mesh position={[cx, -SLAB_THICKNESS / 2, cz]} receiveShadow>
+      <mesh position={[cx, -SLAB_THICKNESS / 2, cz]}>
         <boxGeometry args={[landWidth, SLAB_THICKNESS, landDepth]} />
         <meshStandardMaterial color={palette.soil} roughness={1} />
       </mesh>
       {/* plaja */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.005, shoreZ + beachDepth / 2]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.005, shoreZ + beachDepth / 2]}>
         <planeGeometry args={[landWidth, beachDepth]} />
         <meshStandardMaterial color={palette.sand} roughness={1} />
       </mesh>
       {/* promenada */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.005, shoreZ + beachDepth + promenadeDepth / 2]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.005, shoreZ + beachDepth + promenadeDepth / 2]}>
         <planeGeometry args={[landWidth, promenadeDepth]} />
         <meshStandardMaterial color={palette.promenade} roughness={1} />
       </mesh>
       {/* bordura dintre plajă și promenadă: o treaptă joasă */}
-      <mesh position={[cx, 0.09, shoreZ + beachDepth]} receiveShadow>
+      <mesh position={[cx, 0.09, shoreZ + beachDepth]}>
         <boxGeometry args={[landWidth, 0.18, 0.5]} />
         <meshStandardMaterial color={palette.structureLight} roughness={0.9} />
       </mesh>
       {/* dunele */}
-      <Instanced items={dunes} receiveShadow>
+      <Instanced items={dunes}>
         <sphereGeometry args={[1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color={palette.sandDune} roughness={1} />
       </Instanced>
       {/* malul în pantă spre apă */}
-      <mesh position={[cx, -0.45, shoreZ - 1.1]} rotation={[-Math.PI / 2 + 0.36, 0, 0]} receiveShadow>
+      <mesh position={[cx, -0.45, shoreZ - 1.1]} rotation={[-Math.PI / 2 + 0.36, 0, 0]}>
         <planeGeometry args={[landWidth, 2.4]} />
         <meshStandardMaterial color={palette.sandDune} roughness={1} />
       </mesh>
@@ -145,7 +145,6 @@ export function Roads({ palette }: { palette: MapPalette }) {
           width={ROAD_WIDTH[kind]}
           height={kind === "promenada" ? 0.16 : 0.06}
           color={kind === "promenada" ? palette.boardwalk : palette.road}
-          receiveShadow
         />
       ))}
       {/* marginile aleilor principale */}
@@ -162,7 +161,7 @@ export function Roads({ palette }: { palette: MapPalette }) {
       {caps.map(([id, { width, boardwalk }]) => {
         const [x, , z] = toWorld(...PATH_NODES[id]);
         return (
-          <mesh key={id} position={[x, boardwalk ? 0.08 : 0.03, z]} receiveShadow>
+          <mesh key={id} position={[x, boardwalk ? 0.08 : 0.03, z]}>
             <cylinderGeometry args={[width / 2, width / 2, boardwalk ? 0.16 : 0.06, 20]} />
             <meshStandardMaterial color={boardwalk ? palette.boardwalk : palette.road} roughness={0.9} />
           </mesh>
@@ -170,7 +169,7 @@ export function Roads({ palette }: { palette: MapPalette }) {
       })}
       {Object.entries(ZONE_ACCESS).map(([zoneId, { node, door }]) =>
         ZONE_BY_ID.has(zoneId) ? (
-          <Segment key={zoneId} from={PATH_NODES[node]} to={door} width={1.1} height={0.05} color={palette.road} receiveShadow />
+          <Segment key={zoneId} from={PATH_NODES[node]} to={door} width={1.1} height={0.05} color={palette.road} />
         ) : null,
       )}
     </group>
@@ -188,7 +187,7 @@ export function AudienceAreas({ palette }: { palette: MapPalette }) {
       {areas.map((area) => {
         const [x, , z] = toWorld(area.x, area.y);
         return (
-          <mesh key={`${area.x}-${area.y}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.015, z]} receiveShadow>
+          <mesh key={`${area.x}-${area.y}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.015, z]}>
             <planeGeometry args={[area.width, area.depth]} />
             <meshStandardMaterial color={palette.plaza} roughness={1} transparent opacity={0.55} depthWrite={false} />
           </mesh>
@@ -258,11 +257,11 @@ export function Vegetation({ palette, lowDetail }: Pick<DetailProps, "palette" |
 
   return (
     <group>
-      <Instanced items={palmTrunks} castShadow={!lowDetail}>
+      <Instanced items={palmTrunks}>
         <cylinderGeometry args={[0.1, 0.17, 2.8, 6]} />
         <meshStandardMaterial color={palette.trunk} roughness={1} flatShading />
       </Instanced>
-      <Instanced items={palmCrowns} castShadow={!lowDetail}>
+      <Instanced items={palmCrowns}>
         <coneGeometry args={[1.4, 0.9, 7, 1, true]} />
         <meshStandardMaterial color={palette.foliage} roughness={0.9} flatShading side={DoubleSide} />
       </Instanced>
@@ -270,7 +269,7 @@ export function Vegetation({ palette, lowDetail }: Pick<DetailProps, "palette" |
         <cylinderGeometry args={[0.1, 0.14, 1.2, 6]} />
         <meshStandardMaterial color={palette.trunk} roughness={1} />
       </Instanced>
-      <Instanced items={treeCrowns} castShadow={!lowDetail}>
+      <Instanced items={treeCrowns}>
         <icosahedronGeometry args={[0.95, 0]} />
         <meshStandardMaterial color={palette.foliageDark} roughness={0.95} flatShading />
       </Instanced>

@@ -304,7 +304,7 @@ export function CameraRig({
     <OrbitControls
       makeDefault
       enableDamping
-      dampingFactor={0.12}
+      dampingFactor={0.2}
       screenSpacePanning={false}
       zoomToCursor
       zoomSpeed={0.9}

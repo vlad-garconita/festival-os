@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { useMemo, type Ref, type RefObject } from "react";
+import { memo, useMemo, type Ref, type RefObject } from "react";
 import type { Zone } from "@/lib/types";
 import type { CrowdDensitySource } from "./crowd-density";
 import type { MapPoint, PlacedIncident, PlacedTeam } from "./layout";
@@ -58,8 +58,12 @@ export interface FestivalSceneProps {
   onClearSelection: () => void;
 }
 
-/** Scena 3D. Se încarcă doar în browser (next/dynamic, ssr: false) din `festival-map.tsx`. */
-export function FestivalScene(props: FestivalSceneProps) {
+/**
+ * Scena 3D. Se încarcă doar în browser (next/dynamic, ssr: false) din `festival-map.tsx`.
+ * `memo`: hover-ul pe un marcaj schimbă starea hărții (pentru etichete), dar nu și props-urile
+ * scenei, așa că nu re-randează tot arborele 3D (teren, construcții, vegetație).
+ */
+export const FestivalScene = memo(function FestivalScene(props: FestivalSceneProps) {
   const { theme, lowDetail, touch, animate, layers } = props;
   const palette = useMemo(() => buildPalette(theme), [theme]);
   const keyLight = useMemo(() => `#${palette.ink.clone().lerp(palette.accentStrong, 0.25).getHexString()}`, [palette]);
@@ -68,29 +72,14 @@ export function FestivalScene(props: FestivalSceneProps) {
     <Canvas
       orthographic
       camera={{ position: [60, 90, 110], zoom: 6, near: 0.1, far: 1000 }}
-      dpr={[1, 2]}
-      shadows={!lowDetail}
+      dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       onPointerMissed={props.onClearSelection}
       aria-hidden
     >
       <hemisphereLight args={[keyLight, palette.night, 1.05]} />
       <ambientLight intensity={0.25} />
-      <directionalLight
-        position={[-45, 80, 25]}
-        intensity={1.9}
-        color={keyLight}
-        castShadow={!lowDetail}
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-62}
-        shadow-camera-right={62}
-        shadow-camera-top={55}
-        shadow-camera-bottom={-55}
-        shadow-camera-near={1}
-        shadow-camera-far={220}
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.04}
-      />
+      <directionalLight position={[-45, 80, 25]} intensity={1.9} color={keyLight} />
 
       <CameraRig
         commandsRef={props.commandsRef}
@@ -148,4 +137,4 @@ export function FestivalScene(props: FestivalSceneProps) {
       )}
     </Canvas>
   );
-}
+});
