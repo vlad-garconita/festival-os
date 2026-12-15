@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIncidentId } from "@/lib/id";
 import { supabase } from "@/lib/supabase";
 
@@ -27,7 +27,10 @@ export interface OpsEvent {
 export type EventsMode = "supabase" | "local" | "loading";
 
 interface EventsStore {
+  /** ce e valabil acum: fără chemările și răspunsurile echipelor retrase între timp de director */
   events: OpsEvent[];
+  /** tot jurnalul, pentru Istoric */
+  log: OpsEvent[];
   mode: EventsMode;
   pendingWrites: number;
   add: (event: Omit<OpsEvent, "id" | "created_at"> & { id?: string }) => Promise<OpsEvent>;
@@ -183,7 +186,8 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  return <EventsContext.Provider value={{ events, mode, pendingWrites, add }}>{children}</EventsContext.Provider>;
+  const current = useMemo(() => withoutRecalled(events), [events]);
+  return <EventsContext.Provider value={{ events: current, log: events, mode, pendingWrites, add }}>{children}</EventsContext.Provider>;
 }
 
 export function useOpsEvents() {
@@ -193,6 +197,21 @@ export function useOpsEvents() {
 }
 
 // ---------- Derivări folosite de ecrane ----------
+
+/** Directorul a retras echipa de la incident: ce s-a întâmplat între ele înainte de asta nu mai contează. */
+export const RECALL = "RECALL";
+
+export function withoutRecalled(events: OpsEvent[]) {
+  const recalledAt = new Map<string, number>();
+  const key = (event: OpsEvent) => `${event.incident_id}:${event.team_id}`;
+  events.forEach((event, index) => {
+    if (event.kind === "manager_decision" && event.payload.decision === RECALL) recalledAt.set(key(event), index);
+  });
+  if (recalledAt.size === 0) return events;
+  return events.filter(
+    (event, index) => !["ping", "claim", "response"].includes(event.kind) || index > (recalledAt.get(key(event)) ?? -1),
+  );
+}
 
 export function eventsFor(events: OpsEvent[], incidentId: string) {
   return events.filter((event) => event.incident_id === incidentId);

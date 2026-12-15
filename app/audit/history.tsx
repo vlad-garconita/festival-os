@@ -29,7 +29,7 @@ export function History() {
   // `loading`: prima încărcare nu s-a terminat. `online`: ultima încărcare din Supabase a reușit și
   // browserul e conectat (store-ul îl pune pe false la eroare de încărcare sau offline).
   const { incidents, loading, live, online } = useIncidents();
-  const { events, mode } = useOpsEvents();
+  const { log: events, mode } = useOpsEvents();
   const [tab, setTab] = useState<Tab>("register");
   const [includeDemo, setIncludeDemo] = useState(false);
   const [focus, setFocus] = useState<FocusRequest | null>(null);

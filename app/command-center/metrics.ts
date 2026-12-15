@@ -44,9 +44,13 @@ export function parseTime(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** Momentul în care incidentul a ajuns prima dată în `status` (din `history`), sau `null`. */
+/**
+ * Momentul în care incidentul a ajuns prima dată în `status` (din `history`), sau `null`.
+ * Pentru `rezolvat`, ultima dată: directorul îl poate redeschide.
+ */
 export function statusReachedAt(incident: Incident, status: IncidentStatus): number | null {
-  for (const entry of incident.history ?? []) {
+  const history = incident.history ?? [];
+  for (const entry of status === "rezolvat" ? [...history].reverse() : history) {
     if (entry.status === status) {
       const ms = parseTime(entry.at);
       if (ms !== null) return ms;

@@ -2,6 +2,7 @@
 
 import { IncidentCallPanel } from "@/components/call/incident-call-panel";
 import { useState } from "react";
+import { DirectorPanel } from "@/components/director/director-panel";
 import { Button } from "@/components/ui/button";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { SelectField } from "@/components/ui/select-field";
@@ -278,11 +279,13 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
         )
       )}
 
+      <DirectorPanel incident={incident} />
+
       <div>
         <h3 className="font-semibold text-fg">Istoric</h3>
         <ol className="mt-3 space-y-2.5 border-l border-hairline-strong pl-4 text-sm">
           {incident.history.map((entry, index) => (
-            <li key={entry.status} className="relative flex gap-3">
+            <li key={index} className="relative flex gap-3">
               <span
                 aria-hidden
                 className={`absolute -left-[1.3125rem] top-1.5 size-2 rounded-full ring-2 ring-bg ${

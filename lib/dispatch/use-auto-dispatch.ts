@@ -47,10 +47,10 @@ function enteredAt(incident: Incident, status: Incident["status"]) {
   return entry ? Date.parse(entry.at) : null;
 }
 
-// Managerul a modificat sau a respins propunerea: decizia e a lui.
+// Managerul sau directorul a modificat ori a respins propunerea: decizia e a lui.
 function managerDecided(events: OpsEvent[], incidentId: string) {
   return events.some(
-    (event) => event.incident_id === incidentId && (event.payload.decision === "MODIFY" || event.payload.decision === "REJECT"),
+    (event) => event.incident_id === incidentId && ["MODIFY", "REJECT", "DIRECTOR_EDIT"].includes(String(event.payload.decision)),
   );
 }
 

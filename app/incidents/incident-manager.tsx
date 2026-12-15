@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ConfirmButton } from "@/components/director/confirm-button";
+import { DirectorGate } from "@/components/director/director-gate";
+import { DirectorPanel } from "@/components/director/director-panel";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { FilterChip } from "@/components/ui/filter-chips";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -10,7 +14,7 @@ import { surfaceClass } from "@/components/ui/surface";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, departmentName, formatTime, teamName, zoneName } from "@/lib/labels";
 import type { Incident, IncidentStatus, Severity } from "@/lib/types";
-import { elapsedSinceReport, formatDuration } from "../command-center/metrics";
+import { elapsedSinceReport, formatDuration, isOpen } from "../command-center/metrics";
 import { useNow } from "../command-center/use-now";
 
 const PRIORITY: Record<Severity, number> = { critica: 0, ridicata: 1, medie: 2, scazuta: 3 };
@@ -25,6 +29,17 @@ const SEVERITY_FILTERS: { id: SeverityFilter; label: string }[] = [
   { id: "scazuta", label: SEVERITY_LABEL.scazuta },
   { id: "neanalizat", label: "Neanalizate" },
 ];
+
+type StateFilter = "deschise" | "rezolvate" | "toate";
+
+const STATE_FILTERS: { id: StateFilter; label: string }[] = [
+  { id: "deschise", label: "Deschise" },
+  { id: "rezolvate", label: "Rezolvate" },
+  { id: "toate", label: "Toate" },
+];
+
+const inState = (incident: Incident, state: StateFilter) => state === "toate" || isOpen(incident) === (state === "deschise");
+const countLabel = (count: number) => (count === 1 ? "1 incident" : count < 20 ? `${count} incidente` : `${count} de incidente`);
 
 /** Statusul: cyan cere acțiunea managerului, verde = rezolvat, restul neutru. */
 const STATUS_TONE: Record<IncidentStatus, BadgeTone> = {
@@ -62,16 +77,18 @@ export function IncidentManager() {
   const { incidents } = useIncidents();
   const now = useNow();
   const [filter, setFilter] = useState<SeverityFilter>("toate");
+  const [state, setState] = useState<StateFilter>("deschise");
   const [query, setQuery] = useState("");
 
-  const open = incidents
-    .filter((incident) => incident.status !== "rezolvat")
+  const open = incidents.filter(isOpen);
+  const listed = incidents
+    .filter((incident) => inState(incident, state))
     .sort((a, b) => {
       const first = a.triage ? PRIORITY[a.triage.severity] : -1;
       const second = b.triage ? PRIORITY[b.triage.severity] : -1;
-      return first - second;
+      return Number(isOpen(b)) - Number(isOpen(a)) || first - second;
     });
-  const visible = open.filter((incident) => matchesFilter(incident, filter) && matchesQuery(incident, query));
+  const visible = listed.filter((incident) => matchesFilter(incident, filter) && matchesQuery(incident, query));
   const critical = open.filter((incident) => incident.triage?.severity === "critica").length;
   const awaiting = open.filter((incident) => incident.status === "analizat").length;
 
@@ -99,12 +116,23 @@ export function IncidentManager() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tip, zonă, departament, echipă sau descriere"
           />
+          <div role="group" aria-label="Filtrează după stare" className="flex flex-wrap gap-1.5">
+            {STATE_FILTERS.map((item) => (
+              <FilterChip
+                key={item.id}
+                label={item.label}
+                count={incidents.filter((incident) => inState(incident, item.id)).length}
+                active={item.id === state}
+                onClick={() => setState(item.id)}
+              />
+            ))}
+          </div>
           <div role="group" aria-label="Filtrează după severitate" className="flex flex-wrap gap-1.5">
             {SEVERITY_FILTERS.map((item) => (
               <FilterChip
                 key={item.id}
                 label={item.label}
-                count={open.filter((incident) => matchesFilter(incident, item.id)).length}
+                count={listed.filter((incident) => matchesFilter(incident, item.id)).length}
                 active={item.id === filter}
                 onClick={() => setFilter(item.id)}
               />
@@ -112,12 +140,14 @@ export function IncidentManager() {
           </div>
         </section>
 
-        {open.length === 0 ? (
-          <p className={`${surfaceClass("panel")} p-5 text-fg`}>Niciun incident deschis.</p>
+        <BulkActions incidents={visible} />
+
+        {listed.length === 0 ? (
+          <p className={`${surfaceClass("panel")} p-5 text-fg`}>{state === "deschise" ? "Niciun incident deschis." : state === "rezolvate" ? "Niciun incident rezolvat." : "Niciun incident."}</p>
         ) : visible.length === 0 ? (
           <p className={`${surfaceClass("panel")} p-5 text-fg-muted`}>Niciun incident nu corespunde căutării și filtrelor.</p>
         ) : (
-          <ul aria-label="Incidente deschise" className="space-y-3">
+          <ul aria-label="Incidente" className="space-y-3">
             {visible.map((incident) => (
               <IncidentCard key={incident.id} incident={incident} now={now} />
             ))}
@@ -125,6 +155,74 @@ export function IncidentManager() {
         )}
       </div>
     </main>
+  );
+}
+
+/** Directorul închide sau șterge dintr-odată ce vede în listă. Ce nu trece de filtre rămâne neatins. */
+function BulkActions({ incidents }: { incidents: Incident[] }) {
+  const { directorDelete, directorSave } = useIncidents();
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const closable = incidents.filter(isOpen);
+
+  if (!open) {
+    return (
+      <div className="px-1">
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)} aria-expanded={false}>
+          Gestionează toate incidentele
+        </Button>
+      </div>
+    );
+  }
+
+  async function closeAll() {
+    let closed = 0;
+    for (const incident of closable) {
+      const { description, zoneId, triage, teamId } = incident;
+      if (await directorSave(incident, { description, zoneId, triage, teamId, status: "rezolvat" })) closed += 1;
+    }
+    setResult(closed === closable.length ? `Am închis ${countLabel(closed)}.` : `Am închis ${closed} din ${closable.length}. Restul s-au schimbat între timp sau nu s-au putut salva.`);
+  }
+
+  async function deleteAll() {
+    const count = incidents.length;
+    setResult((await directorDelete(incidents.map((incident) => incident.id))) ? `Am șters ${countLabel(count)}.` : "Ștergerea nu a reușit. Încearcă din nou.");
+  }
+
+  return (
+    <section aria-label="Acțiunile directorului" className={`${surfaceClass("panel", "accent")} space-y-3 p-4`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-fg">Acțiunile directorului</h2>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-expanded>
+          Închide
+        </Button>
+      </div>
+      <DirectorGate>
+        <p className="text-sm text-fg-muted">Se aplică doar la ce vezi în lista de mai jos, după filtre și căutare: {countLabel(incidents.length)}.</p>
+        <div className="flex flex-wrap gap-2">
+          <ConfirmButton
+            variant="secondary"
+            label={`Închide ca rezolvate (${closable.length})`}
+            question={`Marchezi ca rezolvate ${countLabel(closable.length)}? Echipele trimise acolo devin libere.`}
+            confirm="Închide-le"
+            disabled={closable.length === 0}
+            onConfirm={closeAll}
+          />
+          <ConfirmButton
+            label={`Șterge (${incidents.length})`}
+            question={`Ștergi definitiv ${countLabel(incidents.length)}, cu tot istoricul lor? Nu se poate anula.`}
+            confirm="Șterge definitiv"
+            disabled={incidents.length === 0}
+            onConfirm={deleteAll}
+          />
+        </div>
+        {result && (
+          <p role="status" className="text-sm text-fg">
+            {result}
+          </p>
+        )}
+      </DirectorGate>
+    </section>
   );
 }
 
@@ -221,6 +319,9 @@ function IncidentCard({ incident, now }: { incident: Incident; now: number | nul
             Decide în centrul de comandă
           </Link>
         )}
+      </div>
+      <div className="sm:col-span-2">
+        <DirectorPanel incident={incident} />
       </div>
     </li>
   );

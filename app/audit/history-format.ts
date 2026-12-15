@@ -114,6 +114,8 @@ const DECISION_LABEL: Record<string, string> = {
   AUTO_DISPATCH: "Dispecerat automat",
   MANUAL_TRIAGE: "Analiză manuală",
   MODIFY: "Soluția AI modificată",
+  DIRECTOR_EDIT: "Modificat de director",
+  RECALL: "Echipă retrasă de director",
   REJECT: "Propunerea AI respinsă",
   CALL_ROOM_CREATED: "Cameră de apel creată",
 };
