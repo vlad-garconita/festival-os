@@ -1,5 +1,9 @@
+"use client";
+
+import { useState } from "react";
 import { StatusDot } from "@/components/ui/status-dot";
 import { surfaceClass } from "@/components/ui/surface";
+import { TeamMembers } from "@/components/ui/team-members";
 import { departmentName, zoneName } from "@/lib/labels";
 import type { Incident, Team } from "@/lib/types";
 import { teamWorkload, teamsByDepartment } from "./metrics";
@@ -17,6 +21,7 @@ const ASSIGNMENT_LABEL: Partial<Record<Incident["status"], string>> = {
 };
 
 export function TeamOverview({ teams, incidents, selectedId, onSelectIncident }: TeamOverviewProps) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const workload = new Map(teamWorkload(teams, incidents).map((entry) => [entry.team.id, entry]));
   const incidentById = new Map(incidents.map((incident) => [incident.id, incident]));
   const departments = [...teamsByDepartment(teams)];
@@ -54,31 +59,42 @@ export function TeamOverview({ teams, incidents, selectedId, onSelectIncident }:
                     const current = entry?.activeIncidentIds[0] ? incidentById.get(entry.activeIncidentIds[0]) : undefined;
                     const extra = (entry?.activeIncidentIds.length ?? 0) - 1;
                     return (
-                      <li key={team.id} className="flex min-h-7 items-center gap-2 text-sm">
-                        <StatusDot tone={entry?.busy ? "high" : "done"} />
-                        <span className="shrink-0 font-medium text-fg">{team.name}</span>
-                        {current ? (
+                      <li key={team.id} className="text-sm">
+                        <div className="flex min-h-7 items-center gap-2">
+                          <StatusDot tone={entry?.busy ? "high" : "done"} />
                           <button
                             type="button"
-                            onClick={() => onSelectIncident(current.id)}
-                            aria-pressed={current.id === selectedId}
-                            aria-label={`${team.name}: ${ASSIGNMENT_LABEL[current.status] ?? "ocupată"}, ${
-                              current.triage?.type ?? "incident"
-                            }, ${zoneName(current.zoneId)}. Deschide incidentul`}
-                            className={`min-w-0 truncate rounded-full border px-2 py-0.5 text-left text-xs transition-colors duration-200 ${
-                              current.id === selectedId
-                                ? "border-accent/50 bg-accent/10 text-fg"
-                                : "border-transparent text-fg-muted hover:border-hairline-strong hover:bg-white/[0.05] hover:text-fg"
-                            }`}
+                            onClick={() => setOpenId(team.id === openId ? null : team.id)}
+                            aria-expanded={team.id === openId}
+                            aria-label={`${team.name}: membrii echipei`}
+                            className="shrink-0 font-medium text-fg underline decoration-fg-subtle/50 decoration-dotted underline-offset-4 hover:decoration-fg"
                           >
-                            <span className="text-high">{ASSIGNMENT_LABEL[current.status] ?? "Ocupată"}</span>
-                            {" · "}
-                            {current.triage?.type ?? "Incident"}, {zoneName(current.zoneId)}
-                            {extra > 0 && ` (+${extra})`}
+                            {team.name}
                           </button>
-                        ) : (
-                          <span className="min-w-0 truncate text-xs text-fg-subtle">Liberă · {zoneName(team.zoneId)}</span>
-                        )}
+                          {current ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectIncident(current.id)}
+                              aria-pressed={current.id === selectedId}
+                              aria-label={`${team.name}: ${ASSIGNMENT_LABEL[current.status] ?? "ocupată"}, ${
+                                current.triage?.type ?? "incident"
+                              }, ${zoneName(current.zoneId)}. Deschide incidentul`}
+                              className={`min-w-0 truncate rounded-full border px-2 py-0.5 text-left text-xs transition-colors duration-200 ${
+                                current.id === selectedId
+                                  ? "border-accent/50 bg-accent/10 text-fg"
+                                  : "border-transparent text-fg-muted hover:border-hairline-strong hover:bg-white/[0.05] hover:text-fg"
+                              }`}
+                            >
+                              <span className="text-high">{ASSIGNMENT_LABEL[current.status] ?? "Ocupată"}</span>
+                              {" · "}
+                              {current.triage?.type ?? "Incident"}, {zoneName(current.zoneId)}
+                              {extra > 0 && ` (+${extra})`}
+                            </button>
+                          ) : (
+                            <span className="min-w-0 truncate text-xs text-fg-subtle">Liberă · {zoneName(team.zoneId)}</span>
+                          )}
+                        </div>
+                        {team.id === openId && <TeamMembers teamId={team.id} className="mb-2 ml-4 border-l border-hairline pl-3 text-xs" />}
                       </li>
                     );
                   })}

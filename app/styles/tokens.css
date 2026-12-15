@@ -46,6 +46,13 @@
   --color-low: #a3b0c8;
   --color-done: #3dfca3;
 
+  /* echipe pe hartă: lizibile pe insigna albă; nicio culoare de severitate, AI sau decizie */
+  --color-team-medical: #dc1f2e;
+  --color-team-security: #2563eb;
+  --color-team-technical: #0b7f8c;
+  --color-team-logistics: #95560f;
+  --color-team-cleaning: #15803d;
+
   /* Numele vechi, folosite de paginile existente și de hartă: aceleași valori, fără dubluri. */
   --color-night: var(--color-bg);
   --color-line: var(--color-hairline);

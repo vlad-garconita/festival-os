@@ -24,6 +24,11 @@ export const THEME_VARIABLES = {
   medium: "--color-medium",
   low: "--color-low",
   done: "--color-done",
+  teamMedical: "--color-team-medical",
+  teamSecurity: "--color-team-security",
+  teamTechnical: "--color-team-technical",
+  teamLogistics: "--color-team-logistics",
+  teamCleaning: "--color-team-cleaning",
 } as const;
 
 export type ThemeKey = keyof typeof THEME_VARIABLES;
@@ -79,14 +84,11 @@ export function readTheme(element: HTMLElement): MapTheme {
   return { colors, css };
 }
 
-/**
- * Culoarea departamentului pentru marcajele echipelor (prisme hexagonale, deci diferențiate de
- * incidente și prin formă). Violetul e rezervat AI-ului în design system, deci nu e folosit aici.
- */
+/** Culoarea departamentului: insigna echipei, traseul și punctul de sosire. Pictogramele sunt în `team-icons.tsx`. */
 export const DEPARTMENT_COLOR_KEY: Record<DepartmentId, ThemeKey> = {
-  securitate: "secondary",
-  medical: "done",
-  tehnic: "accentStrong",
-  logistica: "accent",
-  curatenie: "muted",
+  securitate: "teamSecurity",
+  medical: "teamMedical",
+  tehnic: "teamTechnical",
+  logistica: "teamLogistics",
+  curatenie: "teamCleaning",
 };

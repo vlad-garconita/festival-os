@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { FestivalMap } from "@/components/map-3d/festival-map";
+import { useOpsEvents } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL, ZONES } from "@/lib/mock-data";
@@ -13,6 +14,7 @@ import { AnimatedBadge, StatusIndicator } from "../_components/ui/status-indicat
 
 export default function FieldMapPage() {
   const { incidents } = useIncidents();
+  const { events } = useOpsEvents();
   const { team } = useFieldSession();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -45,6 +47,8 @@ export default function FieldMapPage() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           focusZoneId={team?.zoneId ?? null}
+          events={events}
+          ownTeamId={team?.id ?? null}
           variant="mobile"
           userLocation={userLocation}
         />

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useBackupTriage } from "@/lib/ai/backup-triage";
 import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
+import { useOpsEvents } from "@/lib/field/events";
 import { useIncidents } from "@/lib/incident-store";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
@@ -65,6 +66,7 @@ interface DashboardProps {
 
 function Dashboard({ incidents, live, online }: DashboardProps) {
   const now = useNow();
+  const { events } = useOpsEvents();
   const newIds = useNewArrivals(incidents, now);
   const [selectedId, setSelectedId] = useState<string | null>(
     () => (incidents.find((incident) => incident.status === "analizat") ?? incidents[0])?.id ?? null,
@@ -100,7 +102,7 @@ function Dashboard({ incidents, live, online }: DashboardProps) {
               <span className="normal-case tracking-normal text-fg-subtle">incidente deschise, după severitate</span>
             </div>
             <div className={`min-h-0 flex-1 p-3 ${MAP_TONES}`}>
-              <FestivalMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />
+              <FestivalMap incidents={incidents} events={events} selectedId={selectedId} onSelect={setSelectedId} />
             </div>
           </section>
           <div className={`${PANEL} lg:max-h-[42%] lg:shrink-0 lg:overflow-y-auto`}>

@@ -6,6 +6,7 @@ import { ZONES } from "@/lib/mock-data";
 import type { Zone } from "@/lib/types";
 import type { MapLayers } from "./festival-scene";
 import { incidentMarkerSize, markerHeight, toWorld, type PlacedIncident, type PlacedTeam } from "./layout";
+import { formatMeters, type TeamMovement } from "./movements";
 import type { HoverTarget } from "./scene/markers";
 
 // Etichetele hărții: DOM obișnuit (fontul și culorile aplicației), poziționate pe fiecare cadru de
@@ -30,6 +31,8 @@ export function MapLabels({
   layers,
   incidents,
   teams,
+  movements,
+  highlightedTeamIds,
   selectedId,
   selectedTeamId,
   selectedZone,
@@ -41,6 +44,8 @@ export function MapLabels({
   layers: MapLayers;
   incidents: PlacedIncident[];
   teams: PlacedTeam[];
+  movements: TeamMovement[];
+  highlightedTeamIds: ReadonlySet<string>;
   selectedId: string | null;
   selectedTeamId: string | null;
   selectedZone: Zone | null;
@@ -55,6 +60,12 @@ export function MapLabels({
   const teamLabels = layers.teams
     ? teams.filter(({ team }) => team.id === selectedTeamId || (hover?.kind === "team" && hover.id === team.id))
     : [];
+
+  // Un singur chip pentru fiecare loc de sosire, cu toate echipele evidențiate care vin acolo.
+  const arrivals = new Map<string, TeamMovement[]>();
+  for (const item of layers.teams ? movements : []) {
+    if (highlightedTeamIds.has(item.team.id)) arrivals.set(item.incidentId, [...(arrivals.get(item.incidentId) ?? []), item]);
+  }
 
   return (
     <div ref={layerRef} aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -100,11 +111,29 @@ export function MapLabels({
           </Anchor>
         );
       })}
+      {[...arrivals].map(([incidentId, items]) => (
+        <Anchor key={`sosire-${incidentId}`} at={toWorld(...items[0].points[items[0].points.length - 1], 0.4)}>
+          {/* spațiul de sus ține chipul sub vârful pinului */}
+          <div style={{ paddingTop: `${items.length * 1.25 + 2.25}rem` }}>
+            <div className={CHIP}>
+              {items.map(({ team, meters }) => (
+                <div key={team.id} className="leading-5">
+                  {team.name}
+                  <span className="ml-1.5 font-normal text-muted">{formatMeters(meters)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Anchor>
+      ))}
       {teamLabels.map(({ team, point }) => (
-        <Anchor key={team.id} marker at={toWorld(point[0], point[1], 2.4)}>
-          <div className={CHIP}>
-            {team.name}
-            <span className="ml-1.5 font-normal text-muted">post alocat</span>
+        <Anchor key={team.id} at={toWorld(point[0], point[1], 0.3)}>
+          {/* deasupra insignei, care are mărime fixă în pixeli */}
+          <div className="pb-28">
+            <div className={CHIP}>
+              {team.name}
+              <span className="ml-1.5 font-normal text-muted">post alocat</span>
+            </div>
           </div>
         </Anchor>
       ))}

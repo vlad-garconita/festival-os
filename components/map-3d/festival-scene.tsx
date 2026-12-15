@@ -5,13 +5,15 @@ import { memo, useMemo, type Ref, type RefObject } from "react";
 import type { Zone } from "@/lib/types";
 import type { CrowdDensitySource } from "./crowd-density";
 import type { MapPoint, PlacedIncident, PlacedTeam } from "./layout";
+import type { TeamMovement } from "./movements";
 import { buildPalette } from "./palette";
 import { CameraRig, type CameraCommands, type ViewMode } from "./scene/camera-rig";
 import { CrowdHeatmap } from "./scene/crowd-heatmap";
 import { AudienceAreas, Fences, Roads, Terrain, Vegetation } from "./scene/environment";
 import { LabelProjector } from "./scene/label-projector";
-import { IncidentMarkers, MetricGrid, RouteLine, TeamMarkers, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
+import { IncidentMarkers, MetricGrid, RouteLine, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
 import { Structures } from "./scene/structures";
+import { TeamMarkers, TeamMovements } from "./scene/teams";
 import type { MapTheme } from "./theme";
 
 /** Unde e telefonul, din GPS. */
@@ -38,12 +40,16 @@ export interface FestivalSceneProps {
   incidents: PlacedIncident[];
   teams: PlacedTeam[];
   busyTeamIds: ReadonlySet<string>;
+  movements: TeamMovement[];
+  /** echipele ale căror trasee ies în evidență; gol = toate la fel */
+  highlightedTeamIds: ReadonlySet<string>;
   selectedIncidentId: string | null;
   selectedZone: Zone | null;
   selectedTeamId: string | null;
   focusZone: Zone | null;
   initialFocus: readonly [number, number] | null;
   route: MapPoint[] | null;
+  ownRoute: MapPoint[] | null;
   userLocation: UserLocation | null;
   crowdSource: CrowdDensitySource | null;
   commandsRef: Ref<CameraCommands>;
@@ -87,6 +93,7 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
         scaleRef={props.scaleRef}
         mode={props.mode}
         initialFocus={props.initialFocus}
+        ownRoute={props.ownRoute}
         touch={touch}
         animate={animate}
       />
@@ -113,6 +120,9 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
       {props.userLocation && <UserMarker {...props.userLocation} color={palette.accent} ink={palette.ink} />}
 
       <LabelProjector layerRef={props.labelLayerRef} />
+      {layers.teams && (
+        <TeamMovements items={props.movements} highlightedIds={props.highlightedTeamIds} palette={palette} animate={animate} />
+      )}
       {layers.teams && (
         <TeamMarkers
           items={props.teams}

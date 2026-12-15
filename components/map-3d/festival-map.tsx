@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { teamWorkload } from "@/app/command-center/metrics";
+import type { OpsEvent } from "@/lib/field/events";
 import { zoneName } from "@/lib/labels";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
@@ -21,6 +22,7 @@ import {
   ZonePanel,
   type SearchResult,
 } from "./map-overlay";
+import { formatMeters, teamMovements } from "./movements";
 import { MapLabels } from "./map-labels";
 import type { CameraCommands, ViewMode } from "./scene/camera-rig";
 import type { HoverTarget } from "./scene/markers";
@@ -40,6 +42,10 @@ export interface FestivalMapProps {
   /** zona echipei: camera se centrează acolo, iar traseele pornesc de acolo */
   focusZoneId?: string | null;
   onSelectZone?: (zoneId: string) => void;
+  /** jurnalul operațional; cu el, harta arată traseele echipelor aflate pe drum */
+  events?: OpsEvent[];
+  /** echipa acestui telefon: traseul ei pornește din `userLocation`, dacă o știm */
+  ownTeamId?: string | null;
   /** poziția telefonului; când apare, camera merge acolo */
   userLocation?: UserLocation | null;
   /** "mobile" = controale touch, mai puține detalii */
@@ -67,6 +73,8 @@ export function FestivalMap({
   onSelect,
   focusZoneId = null,
   onSelectZone,
+  events,
+  ownTeamId = null,
   userLocation = null,
   variant = "desktop",
   className = "",
@@ -111,22 +119,51 @@ export function FestivalMap({
   const { placed, unlocated } = useMemo(() => placeIncidents(incidents), [incidents]);
   const placedTeams = useMemo(() => placeTeams(TEAMS), []);
   const workload = useMemo(() => teamWorkload(TEAMS, incidents), [incidents]);
-  const busyTeamIds = useMemo(() => new Set(workload.filter((item) => item.busy).map((item) => item.team.id)), [workload]);
+
+  const ownPoint = userLocation?.point ?? null;
+  const movements = useMemo(
+    () => (events ? teamMovements(placed, placedTeams, events, ownTeamId && ownPoint ? { teamId: ownTeamId, point: ownPoint } : null) : []),
+    [events, placed, placedTeams, ownTeamId, ownPoint],
+  );
+
+  // Și echipa de sprijin aflată pe drum e ocupată, deși incidentul nu e „al ei”.
+  const busyTeamIds = useMemo(
+    () => new Set([...workload.filter((item) => item.busy), ...movements].map((item) => item.team.id)),
+    [workload, movements],
+  );
 
   const focusZone = (focusZoneId && ZONE_BY_ID.get(focusZoneId)) || null;
   const selectedZone = selection?.kind === "zone" ? (ZONE_BY_ID.get(selection.id) ?? null) : null;
   const selectedTeam = selection?.kind === "team" ? (TEAMS.find((team) => team.id === selection.id) ?? null) : null;
   const selectedPlaced = placed.find((item) => item.incident.id === selectedId) ?? null;
 
+  // Traseele care ies în evidență: echipa aleasă, altfel echipele incidentului ales, altfel echipa telefonului.
+  const highlightedTeamIds = useMemo(() => {
+    const ids = (match: (item: (typeof movements)[number]) => boolean) => movements.filter(match).map((item) => item.team.id);
+    const teamId = selectedTeam?.id;
+    const groups = teamId ? [ids((item) => item.team.id === teamId)] : [ids((item) => item.incidentId === selectedId), ids((item) => item.team.id === ownTeamId)];
+    return new Set(groups.find((group) => group.length > 0) ?? []);
+  }, [movements, selectedTeam, selectedId, ownTeamId]);
+  // Echipa are deja traseul ei spre incidentul ales: al doilea, de la același post, ar fi doar dublură.
+  const ownMovementShown =
+    layers.teams && !selectedZone && !selectedTeam && movements.some((item) => item.team.id === ownTeamId && item.incidentId === selectedId);
+
   const routeTarget = selectedZone?.id ?? selectedTeam?.zoneId ?? selectedPlaced?.zone.id ?? null;
   const exactTarget = !selectedZone && !selectedTeam && selectedPlaced?.exact ? selectedPlaced.point : null;
   const route = useMemo<MapPoint[] | null>(
     () => {
-      const path = focusZone && routeTarget ? routeBetweenZones(focusZone.id, routeTarget) : null;
+      const path = focusZone && routeTarget && !ownMovementShown ? routeBetweenZones(focusZone.id, routeTarget) : null;
       // Ultimul segment duce până la pin, nu doar până la intrarea în zonă.
       return path && exactTarget ? [...path, exactTarget] : path;
     },
-    [focusZone, routeTarget, exactTarget],
+    [focusZone, routeTarget, exactTarget, ownMovementShown],
+  );
+  // Fără un incident ales, telefonul unei echipe trimise undeva arată tot drumul ei, o dată pentru fiecare incident.
+  const ownMovement = selectedId === null ? movements.find((item) => item.team.id === ownTeamId) : undefined;
+  const ownRouteKey = ownMovement ? ownMovement.points.join(";") : null;
+  const ownRoute = useMemo<MapPoint[] | null>(
+    () => ownRouteKey?.split(";").map((point) => point.split(",").map(Number) as unknown as MapPoint) ?? null,
+    [ownRouteKey],
   );
   // Deschisă cu un incident deja ales, harta pornește de la el, nu de la postul echipei.
   const [initialFocus] = useState<MapPoint | null>(() => selectedPlaced?.point ?? (focusZone ? [focusZone.x, focusZone.y] : null));
@@ -217,11 +254,14 @@ export function FestivalMap({
     );
   } else if (selectedTeam) {
     const load = workload.find((item) => item.team.id === selectedTeam.id);
+    const movement = movements.find((item) => item.team.id === selectedTeam.id);
+    const destination = movement && placed.find((item) => item.incident.id === movement.incidentId);
     const activeIds = new Set(load?.activeIncidentIds ?? []);
     panel = (
       <TeamPanel
         team={selectedTeam}
-        busy={load?.busy ?? false}
+        busy={busyTeamIds.has(selectedTeam.id)}
+        heading={movement && destination ? `Pe drum spre ${destination.zone.name}, ${formatMeters(movement.meters)}` : null}
         activeIncidents={incidents.filter((incident) => activeIds.has(incident.id))}
         onSelectIncident={selectIncident}
         onShowPost={() => selectZone(selectedTeam.zoneId)}
@@ -253,10 +293,14 @@ export function FestivalMap({
         <div className="absolute inset-0 p-3 pt-14">
           <FestivalMap2D
             incidents={placed}
+            teams={placedTeams}
+            movements={movements}
+            highlightedTeamIds={highlightedTeamIds}
             selectedId={selectedId}
             focusZoneId={focusZoneId}
             onSelect={selectIncident}
             onSelectZone={selectZone}
+            onSelectTeam={selectTeam}
           />
         </div>
       ) : (
@@ -272,12 +316,15 @@ export function FestivalMap({
               incidents={placed}
               teams={placedTeams}
               busyTeamIds={busyTeamIds}
+              movements={movements}
+              highlightedTeamIds={highlightedTeamIds}
               selectedIncidentId={selectedId}
               selectedZone={selectedZone}
               selectedTeamId={selectedTeam?.id ?? null}
               focusZone={focusZone}
               initialFocus={initialFocus}
               route={route}
+              ownRoute={ownRoute}
               crowdSource={layers.crowd ? crowdSource : null}
               commandsRef={commandsRef}
               compassRef={compassRef}
@@ -297,6 +344,8 @@ export function FestivalMap({
             layers={layers}
             incidents={placed}
             teams={placedTeams}
+            movements={movements}
+            highlightedTeamIds={highlightedTeamIds}
             selectedId={selectedId}
             selectedTeamId={selectedTeam?.id ?? null}
             selectedZone={selectedZone}
@@ -362,7 +411,7 @@ export function FestivalMap({
             </div>
             {!(compact && panel) && (
               <div className="pointer-events-auto">
-                <MapLegend theme={theme} crowd={layers.crowd} defaultOpen={!compact && roomyMap} crowdLegend={heat?.legend} />
+                <MapLegend theme={theme} movements={events !== undefined} crowd={layers.crowd} defaultOpen={!compact && roomyMap} crowdLegend={heat?.legend} />
               </div>
             )}
           </div>

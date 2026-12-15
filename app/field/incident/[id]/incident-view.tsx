@@ -73,6 +73,8 @@ export function IncidentView({ incidentId }: { incidentId: string }) {
           selectedId={incident.id}
           onSelect={() => undefined}
           focusZoneId={team?.zoneId ?? null}
+          events={events}
+          ownTeamId={team?.id ?? null}
           variant="mobile"
         />
       </div>

@@ -1,13 +1,15 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { TeamMembers } from "@/components/ui/team-members";
 import { departmentName, SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
 import { DEPARTMENTS, ZONES } from "@/lib/mock-data";
-import type { Incident, Team, Zone, ZoneKind } from "@/lib/types";
+import type { DepartmentId, Incident, Team, Zone, ZoneKind } from "@/lib/types";
 import { DENSITY_LEVELS } from "./crowd-density";
 import type { MapLayers } from "./festival-scene";
 import { RESTRICTED_ZONE_IDS } from "./layout";
-import { DEPARTMENT_COLOR_KEY, THEME_VARIABLES, type MapTheme } from "./theme";
+import { TeamBadge } from "./team-icons";
+import type { MapTheme } from "./theme";
 
 // Interfața DOM peste scena 3D: butoane reale, accesibile de la tastatură, în afara canvasului.
 
@@ -159,7 +161,7 @@ export function CameraControls({
 export type SearchResult =
   | { kind: "zone"; id: string; title: string; detail: string }
   | { kind: "incident"; id: string; title: string; detail: string; color: string }
-  | { kind: "team"; id: string; title: string; detail: string };
+  | { kind: "team"; id: string; title: string; detail: string; departmentId: DepartmentId };
 
 const normalize = (text: string) =>
   text
@@ -205,7 +207,7 @@ export function MapSearch({
       }));
     const crews: SearchResult[] = teams
       .filter((team) => matches(team.name, team.id, departmentName(team.departmentId)))
-      .map((team) => ({ kind: "team", id: team.id, title: team.name, detail: `Echipă · ${zoneName(team.zoneId)}` }));
+      .map((team) => ({ kind: "team", id: team.id, title: team.name, detail: `Echipă · ${zoneName(team.zoneId)}`, departmentId: team.departmentId }));
     return [...zones, ...found, ...crews].slice(0, 8);
   }, [query, incidents, teams]);
 
@@ -281,11 +283,15 @@ export function MapSearch({
               onClick={() => pick(result)}
               className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${index === active ? "bg-raised" : ""}`}
             >
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ background: result.kind === "incident" ? result.color : result.kind === "team" ? "var(--color-secondary)" : "var(--color-accent-strong)" }}
-                aria-hidden
-              />
+              {result.kind === "team" ? (
+                <TeamBadge departmentId={result.departmentId} />
+              ) : (
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ background: result.kind === "incident" ? result.color : "var(--color-accent-strong)" }}
+                  aria-hidden
+                />
+              )}
               <span className="min-w-0 flex-1 truncate text-ink">{result.title}</span>
               <span className="shrink-0 text-[12px] text-muted">{result.detail}</span>
             </li>
@@ -389,7 +395,7 @@ export function ZonePanel({
             {teams.map((team) => (
               <li key={team.id}>
                 <button type="button" onClick={() => onSelectTeam(team.id)} className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-raised">
-                  <DepartmentSwatch team={team} />
+                  <TeamBadge departmentId={team.departmentId} />
                   <span className="min-w-0 flex-1 truncate">{team.name}</span>
                   <span className="shrink-0 text-muted">{departmentName(team.departmentId)}</span>
                 </button>
@@ -405,16 +411,10 @@ export function ZonePanel({
   );
 }
 
-/** Culoarea CSS a departamentului (aceeași variabilă ca marcajul 3D). */
-const departmentCss = (team: Pick<Team, "departmentId">) => `var(${THEME_VARIABLES[DEPARTMENT_COLOR_KEY[team.departmentId]]})`;
-
-function DepartmentSwatch({ team }: { team: Team }) {
-  return <span className="size-2.5 shrink-0 rotate-45 rounded-[2px]" style={{ background: departmentCss(team) }} aria-hidden />;
-}
-
 export function TeamPanel({
   team,
   busy,
+  heading,
   activeIncidents,
   onSelectIncident,
   onShowPost,
@@ -423,6 +423,8 @@ export function TeamPanel({
 }: {
   team: Team;
   busy: boolean;
+  /** unde merge acum, dacă e pe drum */
+  heading: string | null;
   activeIncidents: Incident[];
   onSelectIncident: (id: string) => void;
   onShowPost: () => void;
@@ -436,6 +438,10 @@ export function TeamPanel({
           <span className="size-2 rounded-full" style={{ background: busy ? "var(--color-high)" : "var(--color-done)" }} aria-hidden />
           {busy ? "Ocupată (intervenție aprobată sau în lucru)" : "Disponibilă"}
         </span>
+        {heading && <p className="mt-1 font-semibold">{heading}</p>}
+      </Field>
+      <Field label="Membri">
+        <TeamMembers teamId={team.id} />
       </Field>
       <Field label="Locație">
         <button type="button" onClick={onShowPost} className="text-left font-semibold underline decoration-line underline-offset-2 hover:decoration-accent">
@@ -483,7 +489,7 @@ export interface CrowdLegend {
   levels: readonly { id: string; label: string; color: string }[];
 }
 
-export function MapLegend({ theme, crowd, defaultOpen, crowdLegend }: { theme: MapTheme; crowd: boolean; defaultOpen: boolean; crowdLegend?: CrowdLegend }) {
+export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }: { theme: MapTheme; movements: boolean; crowd: boolean; defaultOpen: boolean; crowdLegend?: CrowdLegend }) {
   const [open, setOpen] = useState(defaultOpen);
   if (!open) {
     return (
@@ -519,10 +525,23 @@ export function MapLegend({ theme, crowd, defaultOpen, crowdLegend }: { theme: M
       <ul className="mb-2 grid grid-cols-2 gap-x-2 gap-y-1">
         {DEPARTMENTS.map((department) => (
           <li key={department.id} className="flex items-center gap-1.5 text-ink">
-            <span className="size-2 rounded-[1px]" style={{ background: departmentCss({ departmentId: department.id }) }} aria-hidden />
+            <TeamBadge departmentId={department.id} />
             {department.name}
           </li>
         ))}
+        <li className="flex items-center gap-1.5 text-ink">
+          <span className="mx-1.5 size-2 rounded-full bg-high" aria-hidden />
+          Ocupată
+        </li>
+        {movements && (
+          <li className="col-span-2 flex items-center gap-1.5 text-ink">
+            <svg viewBox="0 0 40 10" aria-hidden className="h-2.5 w-10 shrink-0">
+              <path d="M2 5h36" stroke="var(--color-team-medical)" strokeWidth="5" strokeLinecap="round" />
+              <path d="m10 2 5 3-5 3zm14 0 5 3-5 3z" fill="#fff" />
+            </svg>
+            Echipă pe drum spre incident
+          </li>
+        )}
       </ul>
       <p className="mb-1 font-semibold text-muted">Zone</p>
       <ul className="mb-1 space-y-1 text-ink">

@@ -7,15 +7,14 @@ import type { Color, Group, LineSegments, Mesh, MeshBasicMaterial } from "three"
 import { METERS_PER_UNIT } from "@/lib/geo";
 import { ZONES } from "@/lib/mock-data";
 import type { Zone } from "@/lib/types";
-import { LAND, incidentMarkerSize, markerHeight, markerScale, toWorld, type MapPoint, type PlacedIncident, type PlacedTeam } from "../layout";
+import { LAND, incidentMarkerSize, markerHeight, markerScale, toWorld, type MapPoint, type PlacedIncident } from "../layout";
 import { severityColor, type MapPalette } from "../palette";
-import { DEPARTMENT_COLOR_KEY } from "../theme";
 
 // Marcajele 3D. Etichetele lor sunt DOM obișnuit, în stratul de etichete din `festival-map.tsx`
 // (poziționat de `LabelProjector`); aici doar raportăm selecția și hover-ul.
 
 /** Un click care vine după o tragere a hărții nu e o selecție. */
-const isDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
+export const isDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
 
 export type HoverTarget = { kind: "incident" | "team"; id: string } | null;
 
@@ -53,7 +52,7 @@ function useHoverCursor(onChange?: (hovered: boolean) => void) {
   );
 }
 
-function useHover(kind: "incident" | "team", id: string, onHover: (target: HoverTarget) => void) {
+export function useHover(kind: "incident" | "team", id: string, onHover: (target: HoverTarget) => void) {
   return useHoverCursor((hovered) => onHover(hovered ? { kind, id } : null));
 }
 
@@ -160,80 +159,6 @@ export function IncidentMarkers(props: {
     <group>
       {items.map((item) => (
         <IncidentMarker key={item.incident.id} item={item} selected={item.incident.id === selectedId} {...rest} />
-      ))}
-    </group>
-  );
-}
-
-// ---- Echipe (la postul alocat, nu poziții GPS) ---------------------------------------------
-
-interface TeamMarkerProps {
-  item: PlacedTeam;
-  palette: MapPalette;
-  selected: boolean;
-  busy: boolean;
-  touch: boolean;
-  onSelect: (id: string) => void;
-  onHover: (target: HoverTarget) => void;
-}
-
-const TeamMarker = memo(function TeamMarker({ item, palette, selected, busy, touch, onSelect, onHover }: TeamMarkerProps) {
-  const { team, point } = item;
-  const color = palette[DEPARTMENT_COLOR_KEY[team.departmentId]];
-  const [x, , z] = toWorld(point[0], point[1]);
-  const hover = useHover("team", team.id, onHover);
-  const root = useRef<Group>(null);
-  useFrame(({ camera }) => root.current?.scale.setScalar(markerScale(camera.zoom)));
-  return (
-    <group ref={root} position={[x, 0, z]}>
-      <mesh position={[0, 0.45, 0]}>
-        <cylinderGeometry args={[0.55, 0.55, 0.9, 6]} />
-        <meshStandardMaterial color={color} roughness={0.5} emissive={color} emissiveIntensity={0.25} flatShading />
-      </mesh>
-      <mesh position={[0, 0.95, 0]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.12, 6]} />
-        <meshBasicMaterial color={busy ? palette.high : palette.done} toneMapped={false} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
-        <ringGeometry args={[0.75, selected ? 1.05 : 0.88, 6]} />
-        <meshBasicMaterial color={selected ? palette.ink : color} transparent opacity={selected ? 1 : 0.6} toneMapped={false} />
-      </mesh>
-      <mesh
-        position={[0, 0.6, 0]}
-        onClick={(event) => {
-          if (isDrag(event)) return;
-          event.stopPropagation();
-          onSelect(team.id);
-        }}
-        {...hover}
-      >
-        <cylinderGeometry args={[touch ? 1.6 : 1.1, touch ? 1.6 : 1.1, 1.6, 8]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
-      </mesh>
-    </group>
-  );
-});
-
-export function TeamMarkers(props: {
-  items: PlacedTeam[];
-  palette: MapPalette;
-  selectedTeamId: string | null;
-  busyTeamIds: ReadonlySet<string>;
-  touch: boolean;
-  onSelect: (id: string) => void;
-  onHover: (target: HoverTarget) => void;
-}) {
-  const { items, selectedTeamId, busyTeamIds, ...rest } = props;
-  return (
-    <group>
-      {items.map((item) => (
-        <TeamMarker
-          key={item.team.id}
-          item={item}
-          selected={item.team.id === selectedTeamId}
-          busy={busyTeamIds.has(item.team.id)}
-          {...rest}
-        />
       ))}
     </group>
   );

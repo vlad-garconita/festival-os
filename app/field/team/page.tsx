@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { TeamMembers } from "@/components/ui/team-members";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { DEPARTMENTS, TEAMS } from "@/lib/mock-data";
@@ -7,17 +9,19 @@ import { departmentName, zoneName } from "@/lib/labels";
 import { GlassCard } from "../_components/ui/glass-card";
 import { StatusIndicator } from "../_components/ui/status-indicator";
 
-// Echipa și departamentul. Unitatea de personal în schema actuală e echipa (TEAMS);
-// lista de membri individuali nu există încă în baza de date, deci nu o afișăm inventată.
+// Echipa și departamentul. Incidentele se alocă echipelor (TEAMS), nu persoanelor;
+// membrii sunt fictivi (lib/team-members.ts) până există evidența personalului în baza de date.
 export default function TeamPage() {
   const { team, session, title } = useFieldSession();
   const { incidents } = useIncidents();
+  const [openId, setOpenId] = useState<string | null>(null);
   if (!session) return null;
 
   const workload = (teamId: string) => {
     const active = incidents.filter((incident) => incident.teamId === teamId && (incident.status === "aprobat" || incident.status === "in_lucru"));
     return { active: active.length, inProgress: active.some((incident) => incident.status === "in_lucru") };
   };
+  const me = { name: session.name, lead: session.role === "team_lead" };
   const colleagues = TEAMS.filter((item) => item.departmentId === session.departmentId);
   const mine = team ? workload(team.id) : null;
 
@@ -42,6 +46,8 @@ export default function TeamPage() {
               className="text-sm font-semibold"
             />
           </div>
+          <h2 className="mt-5 mb-2 font-bold">Membrii echipei</h2>
+          <TeamMembers teamId={team.id} me={me} className="text-sm" />
         </GlassCard>
       )}
 
@@ -54,20 +60,28 @@ export default function TeamPage() {
               key={item.id}
               depth="card"
               glow={item.id === team?.id ? "var(--cyan)" : undefined}
-              className="flex items-center justify-between gap-3 p-4"
+              className="p-4"
             >
-              <div>
-                <p className="font-semibold">
-                  {item.name}
-                  {item.id === team?.id && <span className="ml-2 text-xs text-[var(--cyan)]">tu</span>}
-                </p>
-                <p className="text-xs text-muted">{zoneName(item.zoneId)}</p>
-              </div>
-              <StatusIndicator
-                color={load.inProgress ? "var(--color-high)" : load.active ? "var(--cyan)" : "var(--color-done)"}
-                label={load.inProgress ? "Ocupată" : load.active ? "Are sarcini" : "Liberă"}
-                className="text-xs font-semibold"
-              />
+              <button
+                type="button"
+                onClick={() => setOpenId(item.id === openId ? null : item.id)}
+                aria-expanded={item.id === openId}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <div>
+                  <p className="font-semibold">
+                    {item.name}
+                    {item.id === team?.id && <span className="ml-2 text-xs text-[var(--cyan)]">tu</span>}
+                  </p>
+                  <p className="text-xs text-muted">{zoneName(item.zoneId)}</p>
+                </div>
+                <StatusIndicator
+                  color={load.inProgress ? "var(--color-high)" : load.active ? "var(--cyan)" : "var(--color-done)"}
+                  label={load.inProgress ? "Ocupată" : load.active ? "Are sarcini" : "Liberă"}
+                  className="text-xs font-semibold"
+                />
+              </button>
+              {item.id === openId && <TeamMembers teamId={item.id} me={item.id === team?.id ? me : undefined} className="mt-3 border-t border-line pt-3 text-sm" />}
             </GlassCard>
           );
         })}
@@ -77,8 +91,7 @@ export default function TeamPage() {
         Celelalte departamente:{" "}
         {DEPARTMENTS.filter((item) => item.id !== session.departmentId)
           .map((item) => item.name)
-          .join(", ")}
-        . Membrii individuali ai echipelor vor apărea aici când evidența personalului există în baza de date.
+          .join(", ")}.
       </GlassCard>
     </main>
   );

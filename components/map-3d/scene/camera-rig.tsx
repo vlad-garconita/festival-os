@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from "react";
 import { MOUSE, TOUCH, Vector3, type OrthographicCamera } from "three";
 import { METERS_PER_UNIT, roundDistance } from "@/lib/geo";
+import { MAP_SIZE } from "@/lib/mock-data";
 import { toWorld } from "../layout";
 
 /** Ce poate cere interfața (butoane, căutare) camerei. */
@@ -109,6 +110,7 @@ export function CameraRig({
   scaleRef,
   mode,
   initialFocus,
+  ownRoute,
   touch,
   animate,
 }: {
@@ -119,6 +121,8 @@ export function CameraRig({
   mode: ViewMode;
   /** punctul pe care se deschide harta (ex. postul echipei), în spațiul hărții */
   initialFocus: readonly [number, number] | null;
+  /** traseul echipei acestui telefon; harta îl încadrează singură, dacă omul n-a mișcat-o încă */
+  ownRoute: readonly (readonly [number, number])[] | null;
   touch: boolean;
   animate: boolean;
 }) {
@@ -178,6 +182,19 @@ export function CameraRig({
     current.camera.zoom = fit;
     current.camera.updateProjectionMatrix();
   }, [rig, fit]);
+
+  useEffect(() => {
+    const current = rig();
+    if (!current || !ownRoute || userMoved.current) return;
+    const [xs, ys] = [ownRoute.map(([x]) => x), ownRoute.map(([, y]) => y)];
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    // fit arată toată harta, deci traseul încape mărit cu raportul dintre ele, cu o margine
+    const closer = 0.8 * Math.min(MAP_SIZE.width / (right - left), MAP_SIZE.depth / (bottom - top));
+    goal.current = {
+      target: new Vector3(...toWorld((left + right) / 2, (top + bottom) / 2)),
+      zoom: fitRef.current * Math.min(3, Math.max(1, closer)),
+    };
+  }, [rig, hasControls, ownRoute]);
 
   // Trecerea 2D ↔ 3D.
   useEffect(() => {

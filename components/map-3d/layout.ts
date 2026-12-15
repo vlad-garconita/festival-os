@@ -126,15 +126,8 @@ function distance(a: MapPoint, b: MapPoint) {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-/**
- * Cel mai scurt drum pe alei între două zone (Dijkstra pe rețeaua de mai sus).
- * Întoarce punctele traseului, de la ușa zonei de plecare la ușa zonei de sosire, sau null.
- */
-export function routeBetweenZones(fromZoneId: string, toZoneId: string): MapPoint[] | null {
-  const from = ZONE_ACCESS[fromZoneId];
-  const to = ZONE_ACCESS[toZoneId];
-  if (!from || !to || fromZoneId === toZoneId) return null;
-
+/** Cel mai scurt drum pe alei (Dijkstra) din nodurile de pornire, fiecare cu distanța deja parcursă până la el. */
+function shortestPath(starts: ReadonlyMap<string, number>, target: string): string[] | null {
   const neighbours = new Map<string, { id: string; cost: number }[]>();
   for (const { from: a, to: b } of PATH_EDGES) {
     const cost = distance(PATH_NODES[a], PATH_NODES[b]);
@@ -142,7 +135,7 @@ export function routeBetweenZones(fromZoneId: string, toZoneId: string): MapPoin
     neighbours.set(b, [...(neighbours.get(b) ?? []), { id: a, cost }]);
   }
 
-  const dist = new Map<string, number>([[from.node, 0]]);
+  const dist = new Map<string, number>(starts);
   const previous = new Map<string, string>();
   const pending = new Set(Object.keys(PATH_NODES));
   while (pending.size > 0) {
@@ -150,7 +143,7 @@ export function routeBetweenZones(fromZoneId: string, toZoneId: string): MapPoin
     for (const id of pending) {
       if (dist.has(id) && (current === null || dist.get(id)! < dist.get(current)!)) current = id;
     }
-    if (current === null || current === to.node) break;
+    if (current === null || current === target) break;
     pending.delete(current);
     for (const next of neighbours.get(current) ?? []) {
       const candidate = dist.get(current)! + next.cost;
@@ -160,11 +153,39 @@ export function routeBetweenZones(fromZoneId: string, toZoneId: string): MapPoin
       }
     }
   }
-  if (!dist.has(to.node)) return null;
+  if (!dist.has(target)) return null;
 
-  const nodes: string[] = [to.node];
-  while (nodes[0] !== from.node) nodes.unshift(previous.get(nodes[0])!);
-  return [from.door, ...nodes.map((id) => PATH_NODES[id]), to.door];
+  const nodes: string[] = [target];
+  while (previous.has(nodes[0])) nodes.unshift(previous.get(nodes[0])!);
+  return nodes;
+}
+
+/**
+ * Cel mai scurt drum pe alei între două zone.
+ * Întoarce punctele traseului, de la ușa zonei de plecare la ușa zonei de sosire, sau null.
+ */
+export function routeBetweenZones(fromZoneId: string, toZoneId: string): MapPoint[] | null {
+  const from = ZONE_ACCESS[fromZoneId];
+  const to = ZONE_ACCESS[toZoneId];
+  if (!from || !to || fromZoneId === toZoneId) return null;
+  const nodes = shortestPath(new Map([[from.node, 0]]), to.node);
+  return nodes && [from.door, ...nodes.map((id) => PATH_NODES[id]), to.door];
+}
+
+/** Drumul de la un punct oarecare (ex. GPS) până la ușa unei zone: întâi spre cea mai apropiată alee, apoi pe alei. */
+export function routeFromPoint(from: MapPoint, toZoneId: string): MapPoint[] | null {
+  const to = ZONE_ACCESS[toZoneId];
+  if (!to) return null;
+  const nearest = PATH_EDGES.map((path) => {
+    const [a, b] = [PATH_NODES[path.from], PATH_NODES[path.to]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((from[0] - a[0]) * dx + (from[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+    const point: MapPoint = [a[0] + dx * t, a[1] + dy * t];
+    return { path, point, gap: distance(from, point) };
+  }).reduce((best, item) => (item.gap < best.gap ? item : best));
+  const starts = new Map([nearest.path.from, nearest.path.to].map((id) => [id, distance(nearest.point, PATH_NODES[id])]));
+  const nodes = shortestPath(starts, to.node);
+  return nodes && [from, nearest.point, ...nodes.map((id) => PATH_NODES[id]), to.door];
 }
 
 export function routeLength(points: readonly MapPoint[]) {
@@ -187,6 +208,8 @@ export interface PlacedTeam {
   team: Team;
   zone: Zone;
   point: MapPoint;
+  /** locul în rândul de insigne de la aceeași ușă: 0 = centrat, -0.5 și 0.5 = două echipe alăturate */
+  slot: number;
 }
 
 /** Zona în care cade un punct sau, pe alei, cea mai apropiată. */
@@ -234,7 +257,7 @@ export function placeIncidents(incidents: readonly Incident[]) {
   return { placed, unlocated };
 }
 
-/** Echipele apar la postul alocat (`Team.zoneId`), aliniate pe marginea de sud a zonei. */
+/** Echipele apar la postul alocat (`Team.zoneId`), la ușa zonei, de unde pornesc și traseele. */
 export function placeTeams(teams: readonly Team[] = TEAMS): PlacedTeam[] {
   const byZone = new Map<string, Team[]>();
   for (const team of teams) byZone.set(team.zoneId, [...(byZone.get(team.zoneId) ?? []), team]);
@@ -242,10 +265,8 @@ export function placeTeams(teams: readonly Team[] = TEAMS): PlacedTeam[] {
   for (const [zoneId, items] of byZone) {
     const zone = ZONE_BY_ID.get(zoneId);
     if (!zone) continue;
-    items.forEach((team, index) => {
-      const x = zone.x - zone.width / 2 + 1.4 + index * 2.2;
-      placed.push({ team, zone, point: [Math.min(x, zone.x + zone.width / 2 - 1), zone.y + zone.depth / 2 + 1.6] });
-    });
+    const point = ZONE_ACCESS[zoneId]?.door ?? ([zone.x, zone.y + zone.depth / 2] as const);
+    items.forEach((team, index) => placed.push({ team, zone, point, slot: index - (items.length - 1) / 2 }));
   }
   return placed;
 }
