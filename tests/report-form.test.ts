@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { reporterCategory } from "@/app/audit/history-model";
 import { REPORT_CATEGORIES } from "@/lib/field/report-form";
+import { DEPARTMENTS } from "@/lib/mock-data";
 import { composeDescription, incidentRef, type IncidentReport } from "@/lib/field/sync";
 
 const base: IncidentReport = { title: "Coadă blocată", category: null, description: "", severity: null, departmentId: null, zoneId: "main-stage", position: null };
 
 describe("formularul de raportare", () => {
-  it("are toate cele 10 categorii, iar Audit le recunoaște pe toate", () => {
-    assert.equal(REPORT_CATEGORIES.length, 10);
+  it("categoriile sunt exact departamentele din ierarhie, iar Audit le recunoaște", () => {
+    assert.deepEqual(REPORT_CATEGORIES.map((item) => item.departmentId).sort(), DEPARTMENTS.map((item) => item.id).sort());
     for (const { label } of REPORT_CATEGORIES) {
       const ref = reporterCategory(composeDescription({ ...base, category: label, description: "Detalii" }));
       assert.equal(ref.reporterLabel, label, label);
