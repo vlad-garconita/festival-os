@@ -7,6 +7,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { surfaceClass } from "@/components/ui/surface";
 import { draftProblem, type DirectorDraft } from "@/lib/director";
+import { useOpsEvents } from "@/lib/field/events";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_LABEL, STATUS_LABEL, departmentName, zoneName } from "@/lib/labels";
 import { DEPARTMENTS, TEAMS, ZONES } from "@/lib/mock-data";
@@ -41,6 +42,7 @@ export function DirectorPanel({ incident }: { incident: Incident }) {
 
 function DirectorForm({ incident, onDone }: { incident: Incident; onDone: () => void }) {
   const { incidents, directorSave, directorDelete, error } = useIncidents();
+  const { events } = useOpsEvents();
   // Formularul păstrează incidentul de la deschidere: dacă se schimbă între timp, salvarea e refuzată, nu suprascrie.
   const [base, setBase] = useState(incident);
   const [draft, setDraft] = useState<DirectorDraft>(() => draftOf(incident));
@@ -58,7 +60,7 @@ function DirectorForm({ incident, onDone }: { incident: Incident; onDone: () => 
   const statuses = (Object.keys(STATUS_LABEL) as IncidentStatus[]).filter((status) =>
     triage ? status !== "raportat" : status === "raportat" || status === "rezolvat",
   );
-  const teams = rankTeams({ ...incident, zoneId: draft.zoneId, triage }, TEAMS, ZONES, incidents);
+  const teams = rankTeams({ ...incident, zoneId: draft.zoneId, triage }, TEAMS, ZONES, incidents, events);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

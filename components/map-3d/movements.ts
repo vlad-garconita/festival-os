@@ -1,5 +1,5 @@
-import { hasArrived, lastAnswer, type OpsEvent } from "@/lib/field/events";
-import { dispatchedTeamIds } from "@/lib/dispatch/plan";
+import { crewsOf, eventsByIncident, isActive } from "@/lib/dispatch/crews";
+import type { OpsEvent } from "@/lib/field/events";
 import { METERS_PER_UNIT } from "@/lib/geo";
 import type { Severity, Team } from "@/lib/types";
 import { routeBetweenZones, routeFromPoint, routeLength, zoneContains, type MapPoint, type PlacedIncident, type PlacedTeam } from "./layout";
@@ -12,6 +12,19 @@ export interface TeamMovement {
   /** de la echipă, pe alei, până la incident */
   points: MapPoint[];
   meters: number;
+  /** spre un incident critic: singurul traseu roșu */
+  critical: boolean;
+  /** a acceptat sau a pornit; altfel știm doar că a fost trimisă */
+  confirmed: boolean;
+  /** de când a fost trimisă */
+  since: string | null;
+}
+
+/** O echipă care a confirmat că a ajuns. */
+export interface TeamOnSite {
+  team: Team;
+  incidentId: string;
+  point: MapPoint;
 }
 
 const RANK: Record<Severity, number> = { critica: 0, ridicata: 1, medie: 2, scazuta: 3 };
@@ -25,27 +38,14 @@ function routeTo({ zone, point }: PlacedIncident, team: PlacedTeam, phone: MapPo
 }
 
 /**
- * Echipele aflate pe drum: trimise la un incident (principale sau sprijin), care nu au refuzat și nu au ajuns.
- * O echipă nu poate merge în două locuri: contează sarcina cea mai gravă, apoi cea deja începută.
- * `own`: echipa acestui telefon pornește din poziția GPS, dacă o știm, nu de la post.
+ * Unde e trimisă fiecare echipă (principală sau sprijin), dacă nu a refuzat.
+ * O echipă nu poate fi în două locuri: contează sarcina cea mai gravă, apoi cea deja începută.
  */
-export function teamMovements(
-  incidents: readonly PlacedIncident[],
-  teams: readonly PlacedTeam[],
-  events: OpsEvent[],
-  own: { teamId: string; point: MapPoint } | null = null,
-): TeamMovement[] {
+function teamTasks(incidents: readonly PlacedIncident[], teams: readonly PlacedTeam[], events: readonly OpsEvent[]) {
+  const log = eventsByIncident(events);
   const active = incidents
-    .filter(({ incident }) => incident.status === "aprobat" || incident.status === "in_lucru")
-    .map((target) => ({
-      target,
-      teamIds: new Set(
-        dispatchedTeamIds(events, target.incident).filter((teamId) => {
-          const answer = lastAnswer(events, target.incident.id, teamId);
-          return teamId === target.incident.teamId || (answer !== "NU_POT" && answer !== "OCUPAT");
-        }),
-      ),
-    }))
+    .filter(({ incident }) => isActive(incident))
+    .map((target) => ({ target, crews: crewsOf(target.incident, log.get(target.incident.id)) }))
     .sort(
       ({ target: a }, { target: b }) =>
         (a.incident.triage ? RANK[a.incident.triage.severity] : 4) - (b.incident.triage ? RANK[b.incident.triage.severity] : 4) ||
@@ -54,12 +54,45 @@ export function teamMovements(
     );
 
   return teams.flatMap((placed) => {
-    const { team } = placed;
-    const task = active.find(({ teamIds }) => teamIds.has(team.id));
-    if (!task || hasArrived(events, task.target.incident.id, team.id)) return [];
-    const points = routeTo(task.target, placed, own?.teamId === team.id ? own.point : null);
-    return [{ team, incidentId: task.target.incident.id, points, meters: routeLength(points) * METERS_PER_UNIT }];
+    for (const { target, crews } of active) {
+      const crew = crews.find((item) => item.teamId === placed.team.id);
+      if (crew) return [{ placed, target, crew }];
+    }
+    return [];
   });
+}
+
+/**
+ * Echipele trimise, care nu au ajuns încă.
+ * `own`: echipa acestui telefon pornește din poziția GPS, dacă o știm, nu de la post.
+ */
+export function teamMovements(
+  incidents: readonly PlacedIncident[],
+  teams: readonly PlacedTeam[],
+  events: OpsEvent[],
+  own: { teamId: string; point: MapPoint } | null = null,
+): TeamMovement[] {
+  return teamTasks(incidents, teams, events)
+    .filter(({ crew }) => crew.state !== "ajunsa")
+    .map(({ placed, target, crew }) => {
+      const points = routeTo(target, placed, own?.teamId === placed.team.id ? own.point : null);
+      return {
+        team: placed.team,
+        incidentId: target.incident.id,
+        points,
+        meters: routeLength(points) * METERS_PER_UNIT,
+        critical: target.incident.triage?.severity === "critica",
+        confirmed: crew.state === "confirmata",
+        since: crew.since,
+      };
+    });
+}
+
+/** Echipele care lucrează la fața locului. Vine din confirmarea lor, nu din GPS. */
+export function teamsOnSite(incidents: readonly PlacedIncident[], teams: readonly PlacedTeam[], events: OpsEvent[]): TeamOnSite[] {
+  return teamTasks(incidents, teams, events)
+    .filter(({ crew }) => crew.state === "ajunsa")
+    .map(({ placed, target }) => ({ team: placed.team, incidentId: target.incident.id, point: target.point }));
 }
 
 /** Unde ajunge echipa. Incidentele cunoscute doar după zonă au același loc, deci și echipele lor sosesc împreună. */

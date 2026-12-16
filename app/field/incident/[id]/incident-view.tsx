@@ -159,7 +159,7 @@ function SendTeam({ incident, sent }: { incident: Incident; sent: string[] }) {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const teams = rankTeams(incident, TEAMS, ZONES, incidents).filter((item) => item.team.departmentId === session?.departmentId && !sent.includes(item.team.id));
+  const teams = rankTeams(incident, TEAMS, ZONES, incidents, events).filter((item) => item.team.departmentId === session?.departmentId && !sent.includes(item.team.id));
   const teamId = teams.find((item) => item.team.id === chosenId)?.team.id ?? teams[0]?.team.id;
   const ownDepartment = incident.triage?.departmentId === session?.departmentId;
 

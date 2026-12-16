@@ -47,8 +47,23 @@ interface Placed {
   top: number;
   width: number;
   height: number;
-  /** 0 = se vede mereu; 1, 2, 3 = cedează locul dacă s-ar suprapune (întâi rămân scenele, apoi punctele medicale) */
+  /** 0 = stă pe loc și se vede mereu; restul se mută dacă s-ar suprapune, în ordinea asta: echipe, scene, puncte medicale, zone */
   yields: number;
+}
+
+type Shift = readonly [number, number];
+
+/** Cât de departe se poate muta o insignă de echipă, în pixeli: pe loc, apoi tot mai departe în jurul postului. */
+const AROUND: readonly Shift[] = [
+  [0, 0],
+  ...[26, 40, 54, 70].flatMap((radius) => [0, 180, 90, 270, 45, 135, 225, 315].map((angle): Shift => [Math.cos((angle * Math.PI) / 180) * radius, Math.sin((angle * Math.PI) / 180) * radius])),
+];
+
+/** Un nume rămâne lângă zona lui: cu un rând sau două mai jos ori mai sus, apoi puțin în lateral. */
+function nameShifts({ width, height }: Placed): Shift[] {
+  const row = height + GAP;
+  const side = Math.min(60, width / 2 + 12);
+  return [0, row, -row, row * 2, -row * 2, row * 3].flatMap((y): Shift[] => [[0, y], [side, y], [-side, y]]);
 }
 
 const overlaps = (a: Placed, b: Placed) =>
@@ -64,8 +79,8 @@ function placeLabels(layer: HTMLDivElement | null, camera: Camera & { zoom: numb
     // Eticheta unui marcaj coboară odată cu el când mărești.
     const lift = Number(y) * (element.dataset.marker === undefined ? 1 : markerScale(camera.zoom));
     point.set(Number(x), lift, Number(z)).project(camera);
-    const left = ((point.x + 1) / 2) * width;
-    const top = ((1 - point.y) / 2) * height;
+    const left = ((point.x + 1) / 2) * width + Number(element.dataset.dx ?? 0);
+    const top = ((1 - point.y) / 2) * height + Number(element.dataset.dy ?? 0);
     if (point.z < 1 && left > -80 && left < width + 80 && top > -40 && top < height + 40) {
       labels.push({ element, left, top, width: element.offsetWidth, height: element.offsetHeight, yields: Number(element.dataset.yields ?? 0) });
     } else {
@@ -73,20 +88,30 @@ function placeLabels(layer: HTMLDivElement | null, camera: Camera & { zoom: numb
     }
   }
 
-  // Două nume unul peste altul nu se pot citi: cel mai puțin important se mută cu un rând sau, dacă nu are loc, se ascunde.
+  // Ce e mai puțin important se mută puțin. Un nume care nu are loc nicăieri se ascunde; o echipă, niciodată.
   const shown: Placed[] = [];
   for (const label of labels.sort((a, b) => a.yields - b.yields)) {
-    const { top } = label;
-    const row = label.height + GAP;
-    const spot = label.yields === 0 ? 0 : [0, row, -row, row * 2].find((shift) => {
-      label.top = top + shift;
-      return !shown.some((other) => overlaps(label, other));
-    });
-    if (spot !== undefined) {
-      label.top = top + spot;
+    const { left, top, yields, element } = label;
+    const keep = element.dataset.keep !== undefined;
+    // Un nume de la margine intră întreg în hartă, dacă zona lui se vede.
+    const edge = label.width / 2 + GAP;
+    const inside = (x: number) => (yields >= 1 && left > 0 && left < width ? Math.min(width - edge, Math.max(edge, x)) : x);
+    const spot =
+      yields === 0
+        ? AROUND[0]
+        : (keep ? AROUND : nameShifts(label)).find(([x, y]) => {
+            const moved = { ...label, left: inside(left + x), top: top + y };
+            return !shown.some((other) => overlaps(moved, other));
+          }) ?? (keep ? AROUND[0] : undefined);
+    if (spot) {
+      label.left = inside(left + spot[0]);
+      label.top = top + spot[1];
       shown.push(label);
-      label.element.style.transform = `translate3d(${label.left.toFixed(1)}px, ${label.top.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      // Echipele venite la un incident stau deasupra bulei: și locul lor e ocupat.
+      const head = Number(element.dataset.head ?? 0);
+      if (head > 0) shown.push({ ...label, top: label.top - label.height / 2 - 12, width: head * 24, height: 24 });
+      element.style.transform = `translate3d(${label.left.toFixed(1)}px, ${label.top.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
-    label.element.style.visibility = spot === undefined ? "hidden" : "visible";
+    element.style.visibility = spot ? "visible" : "hidden";
   }
 }

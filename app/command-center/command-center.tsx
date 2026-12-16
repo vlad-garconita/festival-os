@@ -100,7 +100,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
   const pageRef = useRef<HTMLElement>(null);
   const selected = incidents.find((incident) => incident.id === selectedId) ?? null;
   // Fără ora curentă (la hidratare), `oldestAwaitingDecision` iese `null`; restul nu depinde de ea.
-  const summary = summarize(incidents, TEAMS, now ?? 0);
+  const summary = summarize(incidents, TEAMS, now ?? 0, events);
 
   return (
     <main ref={pageRef} className={`${MAIN_CLASS} bg-night`} data-density="console">
@@ -121,7 +121,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
               newIds={newIds}
               now={now}
               mapFilter={filter}
-              onClearMapFilter={() => setFilter(NO_FILTER)}
+              onMapFilterChange={setFilter}
             />
           </section>
         )}
@@ -137,6 +137,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
                 filter={filter}
                 onFilterChange={setFilter}
                 fullscreenRef={pageRef}
+                newIds={newIds}
               />
             </div>
           </section>
@@ -150,7 +151,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
             >
               {panels.list ? "Ascunde lista" : "Arată lista"}
             </Button>
-            <TeamOverview teams={TEAMS} incidents={incidents} selectedId={selectedId} onSelectIncident={setSelectedId}
+            <TeamOverview teams={TEAMS} incidents={incidents} events={events} selectedId={selectedId} onSelectIncident={setSelectedId}
               open={panels.teams}
               onToggle={() => savedPanels.write({ ...panels, teams: !panels.teams })}
             />

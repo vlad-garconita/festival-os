@@ -6,11 +6,14 @@ import { surfaceClass } from "@/components/ui/surface";
 import { TeamMembers } from "@/components/ui/team-members";
 import { departmentName, zoneName } from "@/lib/labels";
 import type { Incident, Team } from "@/lib/types";
+import type { CrewEvent } from "@/lib/dispatch/crews";
 import { teamWorkload, teamsByDepartment } from "./metrics";
 
 interface TeamOverviewProps {
   teams: readonly Team[];
   incidents: readonly Incident[];
+  /** jurnalul operațional: de aici știm și echipele de sprijin */
+  events: readonly CrewEvent[];
   selectedId: string | null;
   onSelectIncident: (incidentId: string) => void;
   open: boolean;
@@ -22,9 +25,9 @@ const ASSIGNMENT_LABEL: Partial<Record<Incident["status"], string>> = {
   in_lucru: "În intervenție",
 };
 
-export function TeamOverview({ teams, incidents, selectedId, onSelectIncident, open, onToggle }: TeamOverviewProps) {
+export function TeamOverview({ teams, incidents, events, selectedId, onSelectIncident, open, onToggle }: TeamOverviewProps) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const workload = new Map(teamWorkload(teams, incidents).map((entry) => [entry.team.id, entry]));
+  const workload = new Map(teamWorkload(teams, incidents, events).map((entry) => [entry.team.id, entry]));
   const incidentById = new Map(incidents.map((incident) => [incident.id, incident]));
   const departments = [...teamsByDepartment(teams)];
   const free = [...workload.values()].filter((entry) => !entry.busy).length;

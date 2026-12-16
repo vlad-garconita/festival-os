@@ -3,9 +3,10 @@
 import { MAP_SIZE, ZONES } from "@/lib/mock-data";
 import { groupPlace, incidentCount, type IncidentGroup } from "./groups";
 import { BubbleArt, bubbleSize } from "./incident-bubble";
-import { PATH_EDGES, PATH_NODES, ROAD_WIDTH, type PlacedTeam } from "./layout";
-import type { TeamMovement } from "./movements";
-import { departmentCss, TeamBadge } from "./team-icons";
+import { PATH_EDGES, PATH_NODES, ROAD_WIDTH, type MapPoint, type PlacedTeam } from "./layout";
+import type { TeamMovement, TeamOnSite } from "./movements";
+import type { Team } from "@/lib/types";
+import { TeamBadge, TeamPin, type VisitState } from "./team-icons";
 
 /**
  * Plan 2D (SVG) folosit când browserul nu are WebGL sau scena 3D nu pornește.
@@ -14,7 +15,9 @@ import { departmentCss, TeamBadge } from "./team-icons";
 export function FestivalMap2D({
   groups,
   teams,
+  busyTeamIds,
   movements,
+  onSite,
   highlightedTeamIds,
   selectedId,
   focusZoneId,
@@ -24,7 +27,9 @@ export function FestivalMap2D({
 }: {
   groups: IncidentGroup[];
   teams: PlacedTeam[];
+  busyTeamIds: ReadonlySet<string>;
   movements: TeamMovement[];
+  onSite: TeamOnSite[];
   highlightedTeamIds: ReadonlySet<string>;
   selectedId: string | null;
   focusZoneId: string | null;
@@ -32,6 +37,11 @@ export function FestivalMap2D({
   onSelectZone: (id: string) => void;
   onSelectTeam: (id: string) => void;
 }) {
+  const visits: { team: Team; incidentId: string; at: MapPoint; state: VisitState }[] = [
+    ...movements.map(({ team, incidentId, points, confirmed }) => ({ team, incidentId, at: points[points.length - 1], state: confirmed ? ("confirmata" as const) : ("trimisa" as const) })),
+    ...onSite.map(({ team, incidentId, point }) => ({ team, incidentId, at: point, state: "ajunsa" as const })),
+  ];
+  const sent = new Set(visits.map((item) => item.team.id));
   return (
     <svg viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.depth}`} role="group" aria-label="Planul festivalului (2D)" className="h-full w-full">
       <rect x="0" y="0" width={MAP_SIZE.width} height="1.5" fill="var(--color-surface)" />
@@ -59,26 +69,23 @@ export function FestivalMap2D({
             stroke={zone.id === focusZoneId ? "var(--color-accent)" : "var(--color-line)"}
             strokeWidth={zone.id === focusZoneId ? 0.6 : 0.3}
           />
-          <text x={zone.x} y={zone.y + zone.depth / 2 + 2.6} textAnchor="middle" fill="var(--color-ink)" fontSize={zone.kind === "scena" ? 2.5 : 2} fontWeight="600">
-            {zone.name}
-          </text>
         </g>
       ))}
-      {movements.map(({ team, points }) => {
+      {movements.map(({ team, points, critical }) => {
         const [x, y] = points[points.length - 1];
         return (
-          <g key={team.id} opacity={highlightedTeamIds.size > 0 && !highlightedTeamIds.has(team.id) ? 0.35 : 1} stroke={departmentCss(team.departmentId)} fill="none">
+          <g key={team.id} opacity={highlightedTeamIds.size > 0 && !highlightedTeamIds.has(team.id) ? 0.35 : 1} stroke={critical ? "var(--color-critical)" : "var(--color-muted)"} fill="none">
             <polyline points={points.map((point) => point.join(",")).join(" ")} strokeWidth="0.9" strokeLinejoin="round" strokeLinecap="round" />
             <circle cx={x} cy={y} r="2.6" strokeWidth="0.7" />
           </g>
         );
       })}
-      {teams.map(({ team, point, slot }) => (
+      {teams.filter(({ team }) => !sent.has(team.id)).map(({ team, point, slot }) => (
         <g
           key={team.id}
           role="button"
           tabIndex={0}
-          aria-label={`${team.name}, echipă`}
+          aria-label={`${team.name}, echipă ${busyTeamIds.has(team.id) ? "ocupată" : "liberă"}`}
           className="cursor-pointer"
           onClick={() => onSelectTeam(team.id)}
           onKeyDown={(event) => {
@@ -88,7 +95,7 @@ export function FestivalMap2D({
             }
           }}
         >
-          <TeamBadge departmentId={team.departmentId} className="" x={point[0] - 2 + slot * 4.2} y={point[1] - 4} width={4} height={4} />
+          <TeamBadge departmentId={team.departmentId} className={busyTeamIds.has(team.id) ? "opacity-40 grayscale" : ""} x={point[0] - 2 + slot * 4.2} y={point[1] - 4} width={4} height={4} />
         </g>
       ))}
       {groups.map((group) => {
@@ -119,6 +126,35 @@ export function FestivalMap2D({
           </g>
         );
       })}
+      {visits.map(({ team, incidentId, at, state }, index) => {
+        const before = visits.slice(0, index).filter((item) => item.incidentId === incidentId).length;
+        return (
+          <g
+            key={team.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`${team.name}, ${state === "ajunsa" ? "a ajuns" : state === "confirmata" ? "vine" : "fără răspuns"}`}
+            className="cursor-pointer"
+            onClick={() => onSelectTeam(team.id)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelectTeam(team.id);
+              }
+            }}
+          >
+            <TeamPin departmentId={team.departmentId} state={state} className="" x={at[0] - 1.5 + before * 3} y={at[1] - 6.2} width={3} height={3} />
+          </g>
+        );
+      })}
+      {/* numele stau deasupra, cu contur, ca să se citească și printre bule */}
+      <g pointerEvents="none" textAnchor="middle" fill="var(--color-ink)" stroke="var(--color-night)" strokeWidth="0.7" paintOrder="stroke" strokeLinejoin="round" fontWeight="600">
+        {ZONES.map((zone) => (
+          <text key={zone.id} x={zone.x} y={zone.y + zone.depth / 2 + 2.6} fontSize={zone.kind === "scena" ? 2.5 : 2}>
+            {zone.name}
+          </text>
+        ))}
+      </g>
     </svg>
   );
 }

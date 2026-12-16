@@ -4,9 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { DataTexture, LinearFilter, RGBAFormat, SRGBColorSpace, type Mesh, type MeshBasicMaterial } from "three";
 import { MAP_SIZE } from "@/lib/mock-data";
-import { densityField, DENSITY_LEVELS, type CrowdDensitySource } from "../crowd-density";
+import { densityField, type CrowdDensitySource } from "../crowd-density";
 import { LAND } from "../layout";
-import type { MapPalette } from "../palette";
 
 interface Field {
   texture: DataTexture;
@@ -23,23 +22,14 @@ type Stop = { at: number; rgb: number[] };
  * Stratul de densitate: o textură netedă întinsă peste teren, sub marcaje.
  * Între două instantanee ale sursei, câmpul trece lin de la valorile vechi la cele noi.
  */
-export function CrowdHeatmap({ source, palette, resolution }: { source: CrowdDensitySource; palette: MapPalette; resolution: number }) {
+export function CrowdHeatmap({ source, resolution }: { source: CrowdDensitySource; resolution: number }) {
   const width = resolution;
   const height = Math.round((resolution * MAP_SIZE.depth) / MAP_SIZE.width);
   const mesh = useRef<Mesh>(null);
   const material = useRef<MeshBasicMaterial>(null);
   const field = useRef<Field | null>(null);
 
-  const stops = useMemo<Stop[]>(
-    () =>
-      source.levels
-        ? source.levels.map((level) => ({ at: level.from, rgb: hexToRgb(level.color) }))
-        : DENSITY_LEVELS.map((level) => {
-            const color = palette[level.colorKey];
-            return { at: level.from, rgb: [color.r, color.g, color.b].map((channel) => linearToSrgb(channel) * 255) };
-          }),
-    [palette, source.levels],
-  );
+  const stops = useMemo<Stop[]>(() => source.levels.map((level) => ({ at: level.from, rgb: hexToRgb(level.color) })), [source.levels]);
 
   // Textura și bufferele trăiesc cât stratul e pornit; abonarea la sursă la fel.
   useEffect(() => {
@@ -93,10 +83,6 @@ export function CrowdHeatmap({ source, palette, resolution }: { source: CrowdDen
 function hexToRgb(hex: string) {
   const value = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-function linearToSrgb(value: number) {
-  return value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
 }
 
 function paint(field: Float32Array, out: Uint8Array, width: number, height: number, stops: Stop[]) {

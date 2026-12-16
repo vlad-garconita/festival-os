@@ -9,24 +9,18 @@ import { ZONES } from "@/lib/mock-data";
 import type { Zone } from "@/lib/types";
 import { LAND, markerScale, toWorld, type MapPoint } from "../layout";
 
-// Marcajele 3D. Incidentele și etichetele sunt DOM obișnuit, în stratul de etichete din `festival-map.tsx`
-// (poziționat de `LabelProjector`); aici doar raportăm selecția și hover-ul.
+// Marcajele 3D. Incidentele, echipele și etichetele sunt DOM obișnuit, în `map-labels.tsx`
+// (poziționat de `LabelProjector`); aici sunt doar zonele, traseele și grila.
 
 /** Un click care vine după o tragere a hărții nu e o selecție. */
 export const isDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
-
-export type HoverTarget = { kind: "team"; id: string } | null;
 
 /**
  * Cursorul „mână” peste obiectele clicabile, ținut într-un ref, nu în stare React: hover-ul nu
  * re-randează componenta. Dacă obiectul dispare cât e sub cursor, cursorul se resetează.
  */
-function useHoverCursor(onChange?: (hovered: boolean) => void) {
+function useHoverCursor() {
   const hovered = useRef(false);
-  const onChangeRef = useRef(onChange);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  });
   useEffect(
     () => () => {
       if (hovered.current) document.body.style.cursor = "";
@@ -39,20 +33,14 @@ function useHoverCursor(onChange?: (hovered: boolean) => void) {
         event.stopPropagation();
         hovered.current = true;
         document.body.style.cursor = "pointer";
-        onChangeRef.current?.(true);
       },
       onPointerOut() {
         hovered.current = false;
         document.body.style.cursor = "";
-        onChangeRef.current?.(false);
       },
     }),
     [],
   );
-}
-
-export function useHover(kind: "team", id: string, onHover: (target: HoverTarget) => void) {
-  return useHoverCursor((hovered) => onHover(hovered ? { kind, id } : null));
 }
 
 // ---- Zone: suprafețe de selecție și evidențiere ----------------------------------------------

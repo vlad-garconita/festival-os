@@ -64,3 +64,9 @@ export function buildPalette(theme: MapTheme): MapPalette {
     restricted: mix(surface, night, 0.4),
   };
 }
+
+/** Luminile scenelor și ale porților: albastru stins. Cyanul rămâne doar pentru selecție și decizii. */
+export function decorPalette(palette: MapPalette): MapPalette {
+  const light = palette.secondary.clone().lerp(palette.muted, 0.45).lerp(palette.night, 0.25);
+  return { ...palette, accent: light, accentStrong: light.clone().lerp(palette.ink, 0.25), screen: mix(palette.night, light, 0.7) };
+}

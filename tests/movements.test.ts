@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { placeIncidents, placeTeams, routeFromPoint, PATH_NODES } from "@/components/map-3d/layout";
-import { teamMovements } from "@/components/map-3d/movements";
+import { teamMovements, teamsOnSite } from "@/components/map-3d/movements";
 import type { OpsEvent } from "@/lib/field/events";
 import type { Incident, Severity } from "@/lib/types";
 
@@ -48,7 +48,18 @@ describe("traseele echipelor", () => {
   it("traseul dispare când echipa a ajuns", () => {
     const task = incident("A", "food-court", "med-1", "ridicata", { status: "in_lucru" });
     assert.equal(move([task]).length, 1);
-    assert.equal(move([task], [event("A", "med-1", "response", "SOSIT")]).length, 0);
+    const arrived = [event("A", "med-1", "response", "SOSIT")];
+    assert.equal(move([task], arrived).length, 0);
+    const { placed } = placeIncidents([task]);
+    assert.deepEqual(teamsOnSite(placed, placeTeams(), arrived).map(({ team, incidentId }) => [team.id, incidentId]), [["med-1", "A"]]);
+    assert.equal(teamsOnSite(placed, placeTeams(), []).length, 0);
+  });
+
+  it("după refuz, echipa principală nu mai e desenată pe drum", () => {
+    const task = incident("A", "food-court", "med-1");
+    assert.equal(move([task])[0].confirmed, false);
+    assert.equal(move([task], [event("A", "med-1", "response", "POT")])[0].confirmed, true);
+    assert.equal(move([task], [event("A", "med-1", "response", "NU_POT")]).length, 0);
   });
 
   it("sprijinul are și el traseu, până refuză", () => {

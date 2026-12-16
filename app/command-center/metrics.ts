@@ -2,9 +2,10 @@
  * Calcule pentru Centrul de comandă.
  *
  * Toate funcțiile sunt pure: primesc datele ca parametri (incidente, echipe, zone, ora curentă)
- * și nu citesc nimic global. Fișierul importă doar tipuri, deci nu depinde de festivalul
+ * și nu citesc nimic global. Nu importă date, deci nu depinde de festivalul
  * din `lib/mock-data.ts` și poate fi testat cu date inventate.
  */
+import { busyTeamIds, crewsOf, eventsByIncident, isActive, type CrewEvent } from "@/lib/dispatch/crews";
 import type { DepartmentId, Incident, IncidentStatus, Severity, Team, Zone } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
@@ -182,7 +183,7 @@ export interface CommandCenterSummary {
 }
 
 /** Toți indicatorii pentru banda de KPI. Sigur pentru liste goale. */
-export function summarize(incidents: readonly Incident[], teams: readonly Team[], now: number): CommandCenterSummary {
+export function summarize(incidents: readonly Incident[], teams: readonly Team[], now: number, events: readonly CrewEvent[] = []): CommandCenterSummary {
   const byStatus = countByStatus(incidents);
   // Doar ultimele 24 h: un incident vechi închis azi ar strica media zilei.
   const recent = incidents.filter((incident) => {
@@ -190,7 +191,7 @@ export function summarize(incidents: readonly Incident[], teams: readonly Team[]
     return age !== null && age <= AVERAGE_WINDOW_MS;
   });
   const durations = recent.map(incidentDurations);
-  const busy = busyTeamIds(incidents);
+  const busy = busyTeamIds(incidents, events);
   const teamsBusy = teams.filter((team) => busy.has(team.id)).length;
 
   let oldestAwaitingDecision: number | null = null;
@@ -223,15 +224,6 @@ export function summarize(incidents: readonly Incident[], teams: readonly Team[]
 // Echipe
 // ---------------------------------------------------------------------------
 
-/** Id-urile echipelor cu un incident aprobat sau în lucru. */
-export function busyTeamIds(incidents: readonly Incident[]): Set<string> {
-  const ids = new Set<string>();
-  for (const incident of incidents) {
-    if (incident.teamId && ACTIVE_STATUSES.includes(incident.status)) ids.add(incident.teamId);
-  }
-  return ids;
-}
-
 export interface TeamWorkload {
   team: Team;
   busy: boolean;
@@ -239,18 +231,20 @@ export interface TeamWorkload {
   activeIncidentIds: string[];
 }
 
-/** Starea fiecărei echipe, în ordinea primită. */
-export function teamWorkload(teams: readonly Team[], incidents: readonly Incident[]): TeamWorkload[] {
+/** Starea fiecărei echipe, în ordinea primită. Cu jurnalul, și sprijinul trimis e ocupat. */
+export function teamWorkload(teams: readonly Team[], incidents: readonly Incident[], events: readonly CrewEvent[] = []): TeamWorkload[] {
+  const log = eventsByIncident(events);
+  const busy = busyTeamIds(incidents, events);
   const active = new Map<string, Incident[]>();
   for (const incident of incidents) {
-    if (!incident.teamId || !ACTIVE_STATUSES.includes(incident.status)) continue;
-    const list = active.get(incident.teamId) ?? [];
-    list.push(incident);
-    active.set(incident.teamId, list);
+    if (!isActive(incident)) continue;
+    for (const teamId of new Set([incident.teamId, ...crewsOf(incident, log.get(incident.id)).map((crew) => crew.teamId)])) {
+      if (teamId) active.set(teamId, [...(active.get(teamId) ?? []), incident]);
+    }
   }
   return teams.map((team) => {
     const list = (active.get(team.id) ?? []).sort(byNewest);
-    return { team, busy: list.length > 0, activeIncidentIds: list.map((incident) => incident.id) };
+    return { team, busy: busy.has(team.id), activeIncidentIds: list.map((incident) => incident.id) };
   });
 }
 
@@ -294,9 +288,10 @@ export function rankTeams(
   teams: readonly Team[],
   zones: readonly Zone[],
   incidents: readonly Incident[],
+  events: readonly CrewEvent[] = [],
 ): TeamCandidate[] {
   const department = incident.triage?.departmentId ?? null;
-  const busy = busyTeamIds(incidents.filter((other) => other.id !== incident.id));
+  const busy = busyTeamIds(incidents.filter((other) => other.id !== incident.id), events);
   return teams
     .map((team, index) => ({
       index,
@@ -334,9 +329,10 @@ export function recommendTeam(
   teams: readonly Team[],
   zones: readonly Zone[],
   incidents: readonly Incident[],
+  events: readonly CrewEvent[] = [],
 ): TeamRecommendation | null {
   if (!incident.triage) return null;
-  const best = rankTeams(incident, teams, zones, incidents)[0];
+  const best = rankTeams(incident, teams, zones, incidents, events)[0];
   if (!best?.inDepartment) return null;
   return {
     teamId: best.team.id,
@@ -370,9 +366,10 @@ export function sortByPriority(incidents: readonly Incident[]): Incident[] {
   return [...incidents].sort(comparePriority);
 }
 
-export type IncidentFilter = "toate" | "decizie" | "noi" | "in_lucru" | "rezolvate";
+export type IncidentFilter = "deschise" | "decizie" | "noi" | "in_lucru" | "rezolvate";
 
-const FILTER_STATUSES: Record<Exclude<IncidentFilter, "toate">, readonly IncidentStatus[]> = {
+const FILTER_STATUSES: Record<IncidentFilter, readonly IncidentStatus[]> = {
+  deschise: ["analizat", "raportat", ...ACTIVE_STATUSES],
   decizie: ["analizat"],
   noi: ["raportat"],
   in_lucru: ACTIVE_STATUSES,
@@ -381,7 +378,6 @@ const FILTER_STATUSES: Record<Exclude<IncidentFilter, "toate">, readonly Inciden
 
 /** Incidentele care corespund filtrului, în ordinea primită. */
 export function filterIncidents(incidents: readonly Incident[], filter: IncidentFilter): Incident[] {
-  if (filter === "toate") return [...incidents];
   const statuses = FILTER_STATUSES[filter];
   return incidents.filter((incident) => statuses.includes(incident.status));
 }
@@ -390,7 +386,7 @@ export function filterIncidents(incidents: readonly Incident[], filter: Incident
 export function countByFilter(incidents: readonly Incident[]): Record<IncidentFilter, number> {
   const byStatus = countByStatus(incidents);
   return {
-    toate: incidents.length,
+    deschise: incidents.length - byStatus.rezolvat,
     decizie: byStatus.analizat,
     noi: byStatus.raportat,
     in_lucru: byStatus.aprobat + byStatus.in_lucru,

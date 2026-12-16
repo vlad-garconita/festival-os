@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { BUBBLE_GAP, canSeparate, groupIncidents, incidentCount, matchesFilter, NO_FILTER, type MapView } from "@/components/map-3d/groups";
 import { placeIncidents } from "@/components/map-3d/layout";
 import { ZONES } from "@/lib/mock-data";
+import { isUncovered } from "@/lib/dispatch/crews";
 import { loadAllPages, PAGE } from "@/lib/pages";
 import type { DepartmentId, Incident, Severity } from "@/lib/types";
 
@@ -80,10 +81,30 @@ describe("gruparea incidentelor pe hartă", () => {
   });
 
   it("filtrul lasă doar nivelul și departamentul cerut", () => {
-    const shown = incidents.filter((incident) => matchesFilter(incident, { levels: ["critica"], departmentId: "medical" }));
+    const shown = incidents.filter((incident) => matchesFilter(incident, { ...NO_FILTER, levels: ["critica"], departmentId: "medical" }));
     assert.ok(shown.length > 0);
     assert.ok(shown.every(({ triage }) => triage?.severity === "critica" && triage.departmentId === "medical"));
     assert.equal(incidents.filter((incident) => matchesFilter(incident, NO_FILTER)).length, incidents.length);
+  });
+
+  it("un neanalizat nu dispare când alegi un departament: poate fi al oricăruia", () => {
+    const shown = incidents.filter((incident) => matchesFilter(incident, { ...NO_FILTER, departmentId: "medical" }));
+    assert.equal(shown.filter((incident) => incident.triage === null).length, incidents.filter((incident) => incident.triage === null).length);
+    assert.ok(shown.every(({ triage }) => triage === null || triage.departmentId === "medical"));
+  });
+
+  it("„De decis” lasă doar ce așteaptă aprobarea", () => {
+    const shown = incidents.filter((incident) => matchesFilter(incident, { ...NO_FILTER, decision: true }));
+    assert.ok(shown.length > 0 && shown.every((incident) => incident.status === "analizat"));
+  });
+
+  it("roșu plin doar cât un critic nu are echipă trimisă", () => {
+    const critical = incidents.find((incident) => incident.triage?.severity === "critica")!;
+    assert.equal(isUncovered(critical), true);
+    assert.equal(isUncovered({ ...critical, status: "aprobat", teamId: "med-1" }), false);
+    assert.equal(isUncovered(incidents.find((incident) => incident.triage === null)!), false);
+    const sum = groupIncidents(placed, overview).reduce((total, group) => total + group.urgent, 0);
+    assert.equal(sum, incidents.filter((incident) => isUncovered(incident)).length);
   });
 
   it("numără corect în română", () => {

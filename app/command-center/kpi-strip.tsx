@@ -34,11 +34,10 @@ const TONE_EDGE: Record<Tone, string | null> = {
 };
 
 // Separatorul vertical apare doar între tile-uri de pe același rând:
-// 3 pe rând (md–lg) și 5 pe rând (xl+). Pe telefon (2 pe rând) nu există separatoare.
+// de la md în sus, unde sunt toate patru. Pe telefon (2 pe rând) nu există separatoare.
 const TILE =
   "relative min-w-0 px-5 py-3.5 before:absolute before:inset-y-4 before:left-0 before:hidden before:w-px before:bg-hairline " +
-  "md:not-nth-[3n+1]:before:block xl:nth-[3n+1]:not-first:before:block " +
-  "last:col-span-2 md:last:col-span-1 " +
+  "md:not-first:before:block " +
   // Pe laptop, cifra stă lângă text: înălțimea câștigată e a hărții.
   "xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:items-center xl:gap-x-3 xl:px-4 xl:py-2 xl:before:inset-y-2.5";
 const VALUE = "mt-1 font-sign text-4xl font-bold leading-none xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:text-3xl";
@@ -73,24 +72,15 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
       tone: summary.awaitingDecision > 0 ? "decision" : "neutral",
     },
     {
-      label: "Răspuns mediu în 24 h",
-      value: formatDuration(summary.avgTimeToApproval),
-      detail:
-        summary.avgTimeToResolution === null
-          ? "Raportare → echipă trimisă"
-          : `Până la rezolvare: ${formatDuration(summary.avgTimeToResolution)}`,
-      tone: "neutral",
-    },
-    {
       label: "Echipe disponibile",
       value: summary.teamsTotal === 0 ? "–" : `${summary.teamsFree}/${summary.teamsTotal}`,
-      detail: summary.teamsTotal === 0 ? "Nicio echipă configurată" : `${plural(summary.teamsBusy, "echipă", "echipe")} în intervenție`,
+      detail: summary.teamsTotal === 0 ? "Nicio echipă configurată" : `${plural(summary.teamsBusy, "echipă ocupată", "echipe ocupate")}`,
       tone: "neutral",
     },
   ];
 }
 
-const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Răspuns mediu în 24 h", "Echipe disponibile"];
+const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Echipe disponibile"];
 
 export function KpiStrip({ summary, live, online }: KpiStripProps) {
   const connection: { label: string; detail: string; tone: StatusTone; live: boolean } = !live
@@ -101,7 +91,7 @@ export function KpiStrip({ summary, live, online }: KpiStripProps) {
 
   return (
     <section aria-label="Indicatori operaționali" className={`${surfaceClass("panel")} flex shrink-0 flex-col overflow-hidden xl:flex-row`}>
-      <dl aria-busy={summary === null} className="grid min-w-0 flex-1 grid-cols-2 gap-y-1 py-1 md:grid-cols-3 xl:grid-cols-5 xl:gap-y-0">
+      <dl aria-busy={summary === null} className="grid min-w-0 flex-1 grid-cols-2 gap-y-1 py-1 md:grid-cols-4 xl:gap-y-0">
         {summary === null
           ? PLACEHOLDER_LABELS.map((label) => (
               <div key={label} className={TILE}>

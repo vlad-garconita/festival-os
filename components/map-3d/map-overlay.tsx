@@ -1,17 +1,17 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode, type RefObject } from "react";
-import { sortByPriority } from "@/app/command-center/metrics";
+import { elapsedSinceReport, formatDuration, parseTime, sortByPriority } from "@/app/command-center/metrics";
+import { useNow } from "@/app/command-center/use-now";
 import { TeamMembers } from "@/components/ui/team-members";
 import { departmentName, SEVERITY_COLOR, STATUS_LABEL, zoneName } from "@/lib/labels";
 import { DEPARTMENTS, ZONES } from "@/lib/mock-data";
 import type { DepartmentId, Incident, Team, Zone, ZoneKind } from "@/lib/types";
-import { DENSITY_LEVELS } from "./crowd-density";
 import type { MapLayers } from "./festival-scene";
-import { groupPlace, incidentCount, levelOf, LEVELS } from "./groups";
-import { LEVEL_LABEL, LevelMark } from "./incident-bubble";
+import { awaitsDecision, groupPlace, incidentCount, levelOf, LEVELS } from "./groups";
+import { BubbleArt, LEVEL_LABEL, LevelMark } from "./incident-bubble";
 import { RESTRICTED_ZONE_IDS, type PlacedIncident } from "./layout";
-import { TeamBadge } from "./team-icons";
+import { TeamBadge, TeamPin } from "./team-icons";
 import type { MapTheme } from "./theme";
 
 // Interfața DOM peste scena 3D: butoane reale, accesibile de la tastatură, în afara canvasului.
@@ -53,7 +53,7 @@ const LAYER_LABELS: { key: keyof MapLayers; label: string; icon: keyof typeof IC
   { key: "incidents", label: "Incidente", icon: "incidents" },
   { key: "teams", label: "Echipe", icon: "teams" },
   { key: "labels", label: "Etichete zone", icon: "labels" },
-  { key: "crowd", label: "Densitate public (simulare)", icon: "crowd" },
+  { key: "crowd", label: "Strat de căldură", icon: "crowd" },
 ];
 
 export function LayerToolbar({
@@ -65,11 +65,11 @@ export function LayerToolbar({
   layers: MapLayers;
   onToggle: (key: keyof MapLayers) => void;
   compact: boolean;
-  /** eticheta stratului de densitate, când harta primește altă sursă decât simularea */
+  /** eticheta stratului de căldură; fără el, butonul nu apare */
   crowdLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const buttons = LAYER_LABELS.map(({ key, label: base, icon }) => ({ key, icon, label: key === "crowd" && crowdLabel ? crowdLabel : base })).map(({ key, label, icon }) => (
+  const buttons = LAYER_LABELS.filter(({ key }) => key !== "crowd" || crowdLabel).map(({ key, label: base, icon }) => ({ key, icon, label: key === "crowd" && crowdLabel ? crowdLabel : base })).map(({ key, label, icon }) => (
     <button key={key} type="button" className={ICON_BUTTON} aria-pressed={layers[key]} onClick={() => onToggle(key)} title={label} aria-label={label}>
       <Icon path={ICONS[icon]} />
     </button>
@@ -344,6 +344,7 @@ function IncidentRows({ incidents, onSelect, empty, selectedId, place }: {
   /** arată și zona fiecăruia */
   place?: boolean;
 }) {
+  const now = useNow();
   if (incidents.length === 0) return <p className="text-muted">{empty}</p>;
   return (
     <ul className="-mx-1.5 space-y-0.5">
@@ -360,7 +361,10 @@ function IncidentRows({ incidents, onSelect, empty, selectedId, place }: {
               <span className="block truncate">{incident.triage?.type ?? "Neanalizat"}</span>
               {place && <span className="block truncate text-muted">{zoneName(incident.zoneId)}</span>}
             </span>
-            <span className="shrink-0 text-muted">{STATUS_LABEL[incident.status]}</span>
+            <span className="shrink-0 text-right">
+              <span className={`block ${awaitsDecision(incident) ? "font-semibold text-accent" : "text-muted"}`}>{STATUS_LABEL[incident.status]}</span>
+              {now !== null && <span className="block tabular-nums text-muted">{formatDuration(elapsedSinceReport(incident, now))}</span>}
+            </span>
           </button>
         </li>
       ))}
@@ -369,8 +373,10 @@ function IncidentRows({ incidents, onSelect, empty, selectedId, place }: {
 }
 
 /** Incidentele dintr-o bulă, cele care cer o decizie primele. */
-export function GroupPanel({ items, selectedId, onSelectIncident, onClose, compact }: {
+export function GroupPanel({ items, onZoom, selectedId, onSelectIncident, onClose, compact }: {
   items: PlacedIncident[];
+  /** null = mărirea nu le-ar despărți */
+  onZoom: (() => void) | null;
   selectedId: string | null;
   onSelectIncident: (id: string) => void;
   onClose: () => void;
@@ -379,6 +385,11 @@ export function GroupPanel({ items, selectedId, onSelectIncident, onClose, compa
   const withoutPin = items.filter((item) => !item.exact).length;
   return (
     <Panel title={groupPlace(items)} kicker={incidentCount(items.length)} onClose={onClose} compact={compact}>
+      {onZoom && (
+        <button type="button" onClick={onZoom} className="w-full rounded-md border border-line px-2 py-1.5 font-semibold text-ink hover:bg-raised">
+          Apropie harta aici
+        </button>
+      )}
       {withoutPin > 0 && (
         <p className="text-muted">{withoutPin === items.length ? "Știm doar zona, nu și locul exact." : `${withoutPin} fără loc exact: știm doar zona.`}</p>
       )}
@@ -387,7 +398,7 @@ export function GroupPanel({ items, selectedId, onSelectIncident, onClose, compa
         onSelect={onSelectIncident}
         selectedId={selectedId}
         place={new Set(items.map((item) => item.zone.id)).size > 1}
-        empty="Toate incidentele de aici sunt rezolvate."
+        empty="Niciun incident deschis aici pentru filtrul ales."
       />
     </Panel>
   );
@@ -450,6 +461,7 @@ export function TeamPanel({
   team,
   busy,
   heading,
+  since,
   activeIncidents,
   onSelectIncident,
   onShowPost,
@@ -458,14 +470,18 @@ export function TeamPanel({
 }: {
   team: Team;
   busy: boolean;
-  /** unde merge acum, dacă e pe drum */
+  /** unde merge acum, dacă e trimisă */
   heading: string | null;
+  /** de când așteptăm răspunsul ei */
+  since: string | null;
   activeIncidents: Incident[];
   onSelectIncident: (id: string) => void;
   onShowPost: () => void;
   onClose: () => void;
   compact: boolean;
 }) {
+  const now = useNow();
+  const sent = parseTime(since);
   return (
     <Panel title={team.name} kicker={`Echipă · ${departmentName(team.departmentId)}`} onClose={onClose} compact={compact}>
       <Field label="Stare">
@@ -474,6 +490,7 @@ export function TeamPanel({
           {busy ? "Ocupată (intervenție aprobată sau în lucru)" : "Disponibilă"}
         </span>
         {heading && <p className="mt-1 font-semibold">{heading}</p>}
+        {sent !== null && now !== null && <p className="text-high">Așteptăm răspunsul de {formatDuration(now - sent)}.</p>}
       </Field>
       <Field label="Membri">
         <TeamMembers teamId={team.id} />
@@ -524,13 +541,23 @@ export interface CrowdLegend {
   levels: readonly { id: string; label: string; color: string }[];
 }
 
-export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }: { theme: MapTheme; movements: boolean; crowd: boolean; defaultOpen: boolean; crowdLegend?: CrowdLegend }) {
-  const [open, setOpen] = useState(defaultOpen);
+function LegendBubble({ urgent }: { urgent: number }) {
+  const counts = { critica: urgent, ridicata: 1, neanalizat: 0, medie: 4, scazuta: 0 };
+  return (
+    <svg viewBox="0 -4 54 48" aria-hidden className="h-6 w-7 shrink-0">
+      <BubbleArt group={{ total: urgent + 5, counts, worst: urgent ? "critica" : "ridicata", urgent }} selected={false} />
+    </svg>
+  );
+}
+
+export function MapLegend({ theme, movements, crowd, crowdLegend }: { theme: MapTheme; movements: boolean; crowd: boolean; crowdLegend?: CrowdLegend }) {
+  const [open, setOpen] = useState(false);
   if (!open) {
     return (
       <div className={`${PANEL} p-0.5`}>
-        <button type="button" className={ICON_BUTTON} aria-expanded={false} aria-label="Arată legenda" title="Legendă" onClick={() => setOpen(true)}>
+        <button type="button" className="flex h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-muted transition-colors hover:bg-raised hover:text-ink" aria-expanded={false} aria-label="Arată legenda" onClick={() => setOpen(true)}>
           <Icon path={ICONS.legend} />
+          Legendă
         </button>
       </div>
     );
@@ -552,7 +579,16 @@ export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }:
           </li>
         ))}
       </ul>
-      <p className="mb-2 leading-snug text-ink">Cercul cu număr: mai multe incidente apropiate. În colț, câte sunt critice.</p>
+      <ul className="mb-2 space-y-1 leading-snug text-ink">
+        <li className="flex items-center gap-1.5">
+          <LegendBubble urgent={0} />
+          Mai multe incidente apropiate
+        </li>
+        <li className="flex items-center gap-1.5">
+          <LegendBubble urgent={2} />
+          Are 2 critice fără echipă
+        </li>
+      </ul>
       <p className="mb-1 font-semibold text-muted">Echipe (post alocat, nu GPS)</p>
       <ul className="mb-2 grid grid-cols-2 gap-x-2 gap-y-1">
         {DEPARTMENTS.map((department) => (
@@ -562,25 +598,35 @@ export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }:
           </li>
         ))}
         <li className="flex items-center gap-1.5 text-ink">
-          <span className="mx-1.5 size-2 rounded-full bg-high" aria-hidden />
-          Ocupată
+          <TeamBadge departmentId="securitate" className="size-5 opacity-40 grayscale" />
+          Nu poate
         </li>
         {movements && (
-          <li className="col-span-2 flex items-center gap-1.5 text-ink">
-            <svg viewBox="0 0 40 10" aria-hidden className="h-2.5 w-10 shrink-0">
-              <path d="M2 5h36" stroke="var(--color-team-medical)" strokeWidth="5" strokeLinecap="round" />
-              <path d="m10 2 5 3-5 3zm14 0 5 3-5 3z" fill="#fff" />
-            </svg>
-            Echipă pe drum spre incident
-          </li>
+          <>
+            <li className="col-span-2 flex items-center gap-1.5 text-ink">
+              <TeamPin departmentId="securitate" state="trimisa" className="size-5" />
+              Trimisă, fără răspuns
+            </li>
+            <li className="col-span-2 flex items-center gap-1.5 text-ink">
+              <TeamPin departmentId="securitate" state="confirmata" className="size-5" />
+              A confirmat, vine
+            </li>
+            <li className="col-span-2 flex items-center gap-1.5 text-ink">
+              <TeamPin departmentId="securitate" state="ajunsa" className="size-5" />
+              A confirmat că a ajuns
+            </li>
+            <li className="col-span-2 flex items-center gap-1.5 text-ink">
+              <svg viewBox="0 0 40 10" aria-hidden className="h-2.5 w-10 shrink-0">
+                <path d="M2 5h36" stroke="var(--color-critical)" strokeWidth="5" strokeLinecap="round" />
+                <path d="m10 2 5 3-5 3zm14 0 5 3-5 3z" fill="#fff" />
+              </svg>
+              Drum spre un incident critic
+            </li>
+          </>
         )}
       </ul>
       <p className="mb-1 font-semibold text-muted">Zone</p>
       <ul className="mb-1 space-y-1 text-ink">
-        <li className="flex items-center gap-1.5">
-          <span className="h-2 w-3 border" style={{ borderColor: theme.css.accentStrong }} aria-hidden />
-          Zonă selectată
-        </li>
         <li className="flex items-center gap-1.5">
           <span className="h-2 w-3 border" style={{ borderColor: theme.css.critical, opacity: 0.8 }} aria-hidden />
           Gard: acces restricționat
@@ -592,25 +638,6 @@ export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }:
           <div className="h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${crowdLegend.levels.map((level) => level.color).join(", ")})` }} aria-hidden />
           <div className="mt-1 flex justify-between gap-1 text-muted">
             {crowdLegend.levels.map((level) => (
-              <span key={level.id}>{level.label}</span>
-            ))}
-          </div>
-        </>
-      )}
-      {crowd && !crowdLegend && (
-        <>
-          <p className="mb-1 mt-2 font-semibold text-muted">
-            Densitate public · <span className="text-high">SIMULARE</span>
-          </p>
-          <div
-            className="h-1.5 rounded-full"
-            style={{
-              background: `linear-gradient(90deg, ${DENSITY_LEVELS.map((level) => theme.css[level.colorKey]).join(", ")})`,
-            }}
-            aria-hidden
-          />
-          <div className="mt-1 flex justify-between text-muted">
-            {DENSITY_LEVELS.map((level) => (
               <span key={level.id}>{level.label}</span>
             ))}
           </div>

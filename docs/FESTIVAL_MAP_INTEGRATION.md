@@ -37,14 +37,13 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 - **Fără pin** știm doar `zone_id`. Marcajul stă în zona lui, răsfirat dacă sunt mai multe, ca punct de
   afișare, nu ca locație reală. Un incident cu `zoneId` care nu există în `ZONES` **nu primește coordonate**: apare
   în lista „incidente fără zonă pe hartă”.
-- **Echipe**: `TEAMS` (`lib/mock-data.ts`), desenate la **postul alocat** (`Team.zoneId`). Ocupat/disponibil vine din
-  `teamWorkload()` (`app/command-center/metrics.ts`), aceeași logică ca în Command Center. Nu există GPS pentru
+- **Echipe**: `TEAMS` (`lib/mock-data.ts`), desenate la **postul alocat** (`Team.zoneId`) sau, cât sunt trimise, la incidentul lor.
+  Cine e trimis, cine a răspuns și cine e ocupat vine din `lib/dispatch/crews.ts`, același calcul pentru hartă, cifre și recomandare. Nu există GPS pentru
   personal; panoul echipei spune explicit asta.
 - **Zone**: `ZONES` (`lib/mock-data.ts`) cu aceleași `id`-uri ca `incidents.zone_id`. Fiecare zonă are un model 3D
   după `id` (`scene/structures.tsx`); o zonă nouă primește automat un pavilion generic după `kind`.
-- **Densitatea publicului**: aplicația nu are senzori. Stratul folosește o **simulare** (`crowd-density.ts`), oprită
-  implicit și marcată „SIMULARE” când e pornită. Pentru date reale se implementează `CrowdDensitySource` cu
-  `kind: "senzori"`; vizualizarea rămâne aceeași.
+- **Densitatea publicului**: aplicația nu are senzori, deci harta nu o arată. Stratul de căldură (`heat`) primește doar date
+  calculate din incidente reale (riscul pe zone, în Istoric).
 - **Programul artiștilor**: nu există în aplicație, deci harta nu afișează program.
 
 ## Geometrie (`layout.ts`)
@@ -66,7 +65,7 @@ Componenta umple părintele (`h-full w-full`); înălțimea o dă pagina.
 - Camera: ortografică, izometrică. Desktop: drag = deplasare, click dreapta = rotire, rotiță = zoom.
   Telefon: un deget = deplasare, două = zoom și rotire. Butoane: busolă (nord), +/−, ansamblu, 2D/3D, ecran complet.
   Tastatură (focus pe hartă): `+`, `−`, `0`.
-- Straturi: incidente, echipe, etichete, densitate (simulare).
+- Straturi: incidente, echipe, etichete; strat de căldură doar dacă pagina dă `heat`.
 
 ## Culori
 
@@ -83,7 +82,15 @@ Fără auriu; violetul e rezervat AI-ului, deci harta nu îl folosește. Suprasc
 
 ## Sute de incidente
 
-- Incidentele apropiate pe ecran devin o bulă cu număr (`groups.ts`). Numărul de bule depinde de mărimea hărții, nu de numărul de incidente. Inelul arată gravitatea, insigna roșie câte sunt critice.
+- Incidentele apropiate pe ecran devin o bulă cu număr (`groups.ts`). Numărul de bule depinde de mărimea hărții, nu de numărul de incidente. Inelul arată gravitatea; e subțire când sunt doar medii și scăzute.
+- Roșu plin = are critice de care nu se ocupă nimeni, iar în colț câte („!2”). Dacă toate echipele trimise refuză, bula redevine roșie.
+- Echipa trimisă apare o singură dată, deasupra incidentului: contur punctat = nu a răspuns, disc plin = vine, bifă verde = a ajuns.
+  După refuz nu mai are traseu. Traseul roșu duce la un incident critic, celelalte sunt neutre.
+- Un incident nou primește un inel alb 15 secunde (`newIds`). Cu cursorul pe o bulă vezi de când așteaptă cel mai vechi.
+- Cyanul înseamnă selecție sau decizie. Luminile clădirilor folosesc `decorPalette()`.
+- Click pe bulă deschide lista fără să miște harta; mărirea e un buton în listă.
+- Filtrul „De decis” e comun cu lista. Un neanalizat rămâne vizibil la orice departament, fiindcă poate fi al oricăruia.
+- Când nu e loc, se mută întâi numele zonelor, apoi echipele, niciodată bulele (`scene/label-projector.tsx`). Un nume fără loc se ascunde, o echipă nu.
 - Cele fără pin au un singur contor pe zonă. Nu primesc un loc inventat, oricât mărești.
 - Un incident neanalizat are semnul lui („?”), nu culoarea „scăzută”: poate fi oricât de grav.
 - Filtrul se aplică doar la desenare. Echipele ocupate și traseele se calculează din toate incidentele, iar incidentul ales rămâne vizibil.

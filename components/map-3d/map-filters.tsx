@@ -2,8 +2,8 @@
 
 import { DEPARTMENTS } from "@/lib/mock-data";
 import type { DepartmentId, Incident } from "@/lib/types";
-import { countLevels, inDepartment, isFiltering, LEVELS, NO_FILTER, type Level, type MapFilter } from "./groups";
-import { LEVEL_LABEL, LevelMark } from "./incident-bubble";
+import { awaitsDecision, countLevels, inDepartment, isFiltering, LEVELS, NO_FILTER, type Level, type MapFilter } from "./groups";
+import { LevelMark } from "./incident-bubble";
 
 const PLURAL: Record<Level, string> = { critica: "Critice", ridicata: "Ridicate", neanalizat: "Neanalizate", medie: "Medii", scazuta: "Scăzute" };
 
@@ -17,7 +17,9 @@ export function MapFilters({ incidents, filter, onChange, compact }: {
   onChange: (filter: MapFilter) => void;
   compact: boolean;
 }) {
-  const counts = countLevels(incidents.filter((incident) => inDepartment(incident, filter.departmentId)));
+  const inScope = incidents.filter((incident) => inDepartment(incident, filter.departmentId));
+  const waiting = inScope.filter(awaitsDecision).length;
+  const counts = countLevels(filter.decision ? inScope.filter(awaitsDecision) : inScope);
   const toggle = (level: Level) =>
     onChange({ ...filter, levels: filter.levels.includes(level) ? filter.levels.filter((item) => item !== level) : [...filter.levels, level] });
 
@@ -27,6 +29,19 @@ export function MapFilters({ incidents, filter, onChange, compact }: {
       aria-label="Filtrează incidentele de pe hartă"
       className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-line bg-[var(--map-panel,var(--color-surface))] p-0.5 shadow-xl"
     >
+      {(waiting > 0 || filter.decision) && (
+        <button
+          type="button"
+          aria-pressed={filter.decision}
+          aria-label={`Așteaptă decizia: ${waiting}`}
+          title="Arată doar ce așteaptă decizia"
+          onClick={() => onChange({ ...filter, decision: !filter.decision })}
+          className={`${CHIP} text-accent ${filter.decision ? "bg-raised ring-1 ring-accent" : "hover:bg-raised"}`}
+        >
+          De decis
+          <span className="tabular-nums">{waiting}</span>
+        </button>
+      )}
       {LEVELS.map((level) => {
         const active = filter.levels.includes(level);
         return (
@@ -35,12 +50,12 @@ export function MapFilters({ incidents, filter, onChange, compact }: {
             type="button"
             aria-pressed={active}
             aria-label={`${PLURAL[level]}: ${counts[level]}`}
-            title={LEVEL_LABEL[level]}
+            title={`Arată doar: ${PLURAL[level].toLowerCase()}`}
             onClick={() => toggle(level)}
             className={`${CHIP} ${active ? "bg-raised text-ink ring-1 ring-accent" : "text-muted hover:bg-raised hover:text-ink"} ${counts[level] === 0 && !active ? "opacity-50" : ""}`}
           >
             <LevelMark level={level} />
-            {!compact && <span className="hidden @5xl:inline">{PLURAL[level]}</span>}
+            {!compact && <span className="hidden @7xl:inline">{PLURAL[level]}</span>}
             <span className={`tabular-nums ${level === "critica" && counts.critica > 0 ? "text-critical" : "text-ink"}`}>{counts[level]}</span>
           </button>
         );

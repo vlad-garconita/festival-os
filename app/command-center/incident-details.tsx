@@ -104,8 +104,8 @@ export function IncidentDetails({ incident }: { incident: Incident }) {
   const { triage } = incident;
   // Violetul marchează doar ce vine de la AI; analiza managerului rămâne neutră.
   const fromAI = triage?.source !== "manual";
-  const ranked = rankTeams(incident, TEAMS, ZONES, incidents);
-  const recommendation = recommendTeam(incident, TEAMS, ZONES, incidents);
+  const ranked = rankTeams(incident, TEAMS, ZONES, incidents, events);
+  const recommendation = recommendTeam(incident, TEAMS, ZONES, incidents, events);
   // Se reține doar alegerea manuală a managerului. Până la ea, echipa aleasă urmează recomandarea
   // curentă, care se poate schimba în timp real (analiza sosește, o echipă devine ocupată).
   const [manualTeamId, setManualTeamId] = useState<string | null>(null);

@@ -189,7 +189,7 @@ function ApprovalCard({ incident, onModify, onReject }: { incident: Incident; on
   const lastRun = eventsFor(events, incident.id).filter((e) => e.kind === "ai_analysis" && e.payload.ok).at(-1);
   // Managerul trimite doar echipele departamentului lui; pe celelalte le mută directorul.
   const department = incident.triage?.departmentId;
-  const teams = rankTeams(incident, TEAMS, ZONES, incidents).filter((item) => item.team.departmentId === department);
+  const teams = rankTeams(incident, TEAMS, ZONES, incidents, events).filter((item) => item.team.departmentId === department);
   const recommended = teams.find((item) => item.team.id === analysis?.primary_staff?.id && !item.busy) ?? teams[0];
   const [chosenId, setChosenId] = useState<string | null>(null);
   const teamId = chosenId ?? recommended?.team.id ?? "";

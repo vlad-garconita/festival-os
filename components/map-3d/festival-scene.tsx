@@ -4,17 +4,17 @@ import { Canvas } from "@react-three/fiber";
 import { memo, useMemo, type Ref, type RefObject } from "react";
 import type { Zone } from "@/lib/types";
 import type { CrowdDensitySource } from "./crowd-density";
-import type { MapPoint, PlacedTeam } from "./layout";
+import type { MapPoint } from "./layout";
 import type { TeamMovement } from "./movements";
 import type { MapView } from "./groups";
-import { buildPalette } from "./palette";
+import { buildPalette, decorPalette } from "./palette";
 import { CameraRig, type CameraCommands, type ViewMode } from "./scene/camera-rig";
 import { CrowdHeatmap } from "./scene/crowd-heatmap";
 import { AudienceAreas, Fences, Roads, Terrain, Vegetation } from "./scene/environment";
 import { LabelProjector, ViewReporter } from "./scene/label-projector";
-import { MetricGrid, RouteLine, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
+import { MetricGrid, RouteLine, UserMarker, ZoneHitAreas, ZoneOutline } from "./scene/markers";
 import { Structures } from "./scene/structures";
-import { TeamMarkers, TeamMovements } from "./scene/teams";
+import { TeamMovements } from "./scene/teams";
 import type { MapTheme } from "./theme";
 
 /** Unde e telefonul, din GPS. */
@@ -38,13 +38,10 @@ export interface FestivalSceneProps {
   animate: boolean;
   mode: ViewMode;
   layers: MapLayers;
-  teams: PlacedTeam[];
-  busyTeamIds: ReadonlySet<string>;
   movements: TeamMovement[];
   /** echipele ale căror trasee ies în evidență; gol = toate la fel */
   highlightedTeamIds: ReadonlySet<string>;
   selectedZone: Zone | null;
-  selectedTeamId: string | null;
   focusZone: Zone | null;
   initialFocus: readonly [number, number] | null;
   route: MapPoint[] | null;
@@ -56,11 +53,9 @@ export interface FestivalSceneProps {
   scaleRef: RefObject<HTMLElement | null>;
   /** stratul DOM cu etichete, poziționat pe cadru de `LabelProjector` */
   labelLayerRef: RefObject<HTMLDivElement | null>;
-  onHover: (target: HoverTarget) => void;
   /** vederea s-a schimbat destul cât să se refacă bulele */
   onView: (view: MapView) => void;
   onSelectZone: (id: string) => void;
-  onSelectTeam: (id: string) => void;
   onClearSelection: () => void;
 }
 
@@ -72,6 +67,7 @@ export interface FestivalSceneProps {
 export const FestivalScene = memo(function FestivalScene(props: FestivalSceneProps) {
   const { theme, lowDetail, touch, animate, layers } = props;
   const palette = useMemo(() => buildPalette(theme), [theme]);
+  const decor = useMemo(() => decorPalette(palette), [palette]);
   const keyLight = useMemo(() => `#${palette.ink.clone().lerp(palette.accentStrong, 0.25).getHexString()}`, [palette]);
 
   return (
@@ -102,11 +98,11 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
       <AudienceAreas palette={palette} />
       <Roads palette={palette} />
       <Fences palette={palette} lowDetail={lowDetail} />
-      <Vegetation palette={palette} lowDetail={lowDetail} />
-      <Structures palette={palette} lowDetail={lowDetail} />
+      <Vegetation palette={decor} lowDetail={lowDetail} />
+      <Structures palette={decor} lowDetail={lowDetail} />
       <ZoneHitAreas onSelect={props.onSelectZone} />
 
-      {layers.crowd && props.crowdSource && <CrowdHeatmap source={props.crowdSource} palette={palette} resolution={lowDetail ? 100 : 160} />}
+      {layers.crowd && props.crowdSource && <CrowdHeatmap source={props.crowdSource} resolution={lowDetail ? 100 : 160} />}
 
       {props.focusZone && (
         <ZoneOutline zone={props.focusZone} color={palette.accent} fill={0.12} animate={animate} />
@@ -123,17 +119,6 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
       <LabelProjector layerRef={props.labelLayerRef} />
       {layers.teams && (
         <TeamMovements items={props.movements} highlightedIds={props.highlightedTeamIds} palette={palette} animate={animate} />
-      )}
-      {layers.teams && (
-        <TeamMarkers
-          items={props.teams}
-          palette={palette}
-          selectedTeamId={props.selectedTeamId}
-          busyTeamIds={props.busyTeamIds}
-          touch={touch}
-          onSelect={props.onSelectTeam}
-          onHover={props.onHover}
-        />
       )}
     </Canvas>
   );

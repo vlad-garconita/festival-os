@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { FilterChip } from "@/components/ui/filter-chips";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, formatTime, zoneName } from "@/lib/labels";
+import { eventsByIncident, isActive, isUncovered } from "@/lib/dispatch/crews";
 import { escalationOf } from "@/lib/hierarchy";
 import { useOpsEvents } from "@/lib/field/events";
-import { incidentCount, isFiltering, matchesFilter, type MapFilter } from "@/components/map-3d/groups";
+import { incidentCount, matchesFilter, NO_FILTER, type MapFilter } from "@/components/map-3d/groups";
 import type { Incident } from "@/lib/types";
 import {
   countByFilter,
@@ -27,11 +28,11 @@ interface IncidentListProps {
   now: number | null;
   /** filtrul hărții: lista arată aceleași incidente */
   mapFilter: MapFilter;
-  onClearMapFilter: () => void;
+  onMapFilterChange: (filter: MapFilter) => void;
 }
 
 const FILTERS: { id: IncidentFilter; label: string }[] = [
-  { id: "toate", label: "Toate" },
+  { id: "deschise", label: "Deschise" },
   { id: "decizie", label: "Așteaptă decizia" },
   { id: "noi", label: "Noi" },
   { id: "in_lucru", label: "În lucru" },
@@ -39,18 +40,21 @@ const FILTERS: { id: IncidentFilter; label: string }[] = [
 ];
 
 const EMPTY_MESSAGE: Record<IncidentFilter, string> = {
-  toate: "Niciun incident raportat încă.",
+  deschise: "Niciun incident deschis.",
   decizie: "Nicio decizie în așteptare.",
   noi: "Niciun raport nou de analizat.",
   in_lucru: "Nicio intervenție în desfășurare.",
   rezolvate: "Niciun incident rezolvat încă.",
 };
 
-export function IncidentList({ incidents, selectedId, onSelect, newIds, now, mapFilter, onClearMapFilter }: IncidentListProps) {
-  const [filter, setFilter] = useState<IncidentFilter>("toate");
+export function IncidentList({ incidents, selectedId, onSelect, newIds, now, mapFilter, onMapFilterChange }: IncidentListProps) {
+  const [ownFilter, setOwnFilter] = useState<IncidentFilter>("deschise");
+  // „Așteaptă decizia” e comun cu harta; restul filtrelor sunt doar ale listei.
+  const filter = mapFilter.decision ? "decizie" : ownFilter;
   const { events } = useOpsEvents();
   const counts = countByFilter(incidents);
-  const open = incidents.length - counts.rezolvate;
+  const open = counts.deschise;
+  const log = eventsByIncident(events);
   const onMap = incidents.filter((incident) => matchesFilter(incident, mapFilter));
   const visible = sortByPriority(filterIncidents(onMap, filter));
   const hidden = filterIncidents(incidents, filter).length - visible.length;
@@ -62,11 +66,6 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now, map
           <h2 className="font-sign text-2xl font-bold tracking-wide">
             {open === 1 ? "1 incident deschis" : open % 100 > 0 && open % 100 < 20 || open === 0 ? `${open} incidente deschise` : `${open} de incidente deschise`}
           </h2>
-          <p className={`text-sm ${counts.decizie > 0 ? "font-semibold text-accent" : "text-fg-muted"}`}>
-            {counts.decizie === 0 && "Nicio decizie în așteptare"}
-            {counts.decizie === 1 && "1 așteaptă decizia ta"}
-            {counts.decizie > 1 && `${counts.decizie} așteaptă decizia ta`}
-          </p>
         </div>
         <div role="group" aria-label="Filtrează incidentele" className="flex flex-wrap gap-1.5">
           {FILTERS.map((item) => (
@@ -76,14 +75,18 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now, map
               count={counts[item.id]}
               active={item.id === filter}
               highlight={item.id === "decizie" && counts.decizie > 0}
-              onClick={() => setFilter(item.id)}
+              onClick={() => {
+                const decision = item.id === "decizie";
+                if (!decision) setOwnFilter(item.id);
+                if (decision !== mapFilter.decision) onMapFilterChange({ ...mapFilter, decision });
+              }}
             />
           ))}
         </div>
-        {isFiltering(mapFilter) && (
+        {hidden > 0 && (
           <p className="flex items-center justify-between gap-2 text-xs text-fg-muted">
             Filtrul hărții ascunde {incidentCount(hidden)}.
-            <button type="button" onClick={onClearMapFilter} className="font-semibold text-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={() => onMapFilterChange({ ...NO_FILTER, decision: mapFilter.decision })} className="font-semibold text-accent underline-offset-2 hover:underline">
               Arată tot
             </button>
           </p>
@@ -100,6 +103,7 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now, map
               incident={incident}
               selected={incident.id === selectedId}
               isNew={newIds.has(incident.id)}
+              refused={isActive(incident) && isUncovered(incident, log.get(incident.id))}
               escalated={now !== null && escalationOf(incident, incidents, events, now) !== null}
               now={now}
               onSelect={onSelect}
@@ -115,12 +119,14 @@ interface IncidentRowProps {
   incident: Incident;
   selected: boolean;
   isNew: boolean;
+  /** critic, iar echipele trimise au răspuns că nu pot */
+  refused: boolean;
   escalated: boolean;
   now: number | null;
   onSelect: (incidentId: string) => void;
 }
 
-function IncidentRow({ incident, selected, isNew, escalated, now, onSelect }: IncidentRowProps) {
+function IncidentRow({ incident, selected, isNew, refused, escalated, now, onSelect }: IncidentRowProps) {
   const done = incident.status === "rezolvat";
   const awaiting = incident.status === "analizat";
   const severity = incident.triage?.severity ?? null;
@@ -164,8 +170,8 @@ function IncidentRow({ incident, selected, isNew, escalated, now, onSelect }: In
           <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
             {isNew && <Badge tone="info">Nou</Badge>}
             {critical && <Badge tone="critical">{SEVERITY_LABEL.critica}</Badge>}
-            <span className={awaiting ? "font-semibold text-accent" : done ? "text-done" : "text-fg-muted"}>
-              {STATUS_LABEL[incident.status]}
+            <span className={refused ? "font-semibold text-critical" : awaiting ? "font-semibold text-accent" : done ? "text-done" : "text-fg-muted"}>
+              {refused ? "Echipa nu poate" : STATUS_LABEL[incident.status]}
             </span>
             {escalated && <Badge tone="high">Urcat la director</Badge>}
           </span>

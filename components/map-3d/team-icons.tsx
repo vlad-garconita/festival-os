@@ -1,7 +1,7 @@
 import type { DepartmentId } from "@/lib/types";
 import { DEPARTMENT_COLOR_KEY, THEME_VARIABLES } from "./theme";
 
-// Pictogramele echipelor, o singură sursă pentru marcajele 3D (desenate pe canvas), planul 2D,
+// Pictogramele echipelor, o singură sursă pentru hartă, planul 2D,
 // legendă și etichete. Forme pline în pătratul 24 × 24, decupaje cu regula „evenodd”.
 
 export const TEAM_GLYPH: Record<DepartmentId, string> = {
@@ -29,6 +29,29 @@ export function TeamBadge({ departmentId, className = "size-5", ...place }: { de
     <svg viewBox="0 0 40 40" aria-hidden className={`shrink-0 ${className}`} {...place}>
       <circle cx="20" cy="20" r="18" fill="#fff" stroke={color} strokeWidth="3.5" />
       <path d={TEAM_GLYPH[departmentId]} fill={color} fillRule="evenodd" transform="translate(8 8)" />
+    </svg>
+  );
+}
+
+/** Unde e o echipă trimisă: fără răspuns, pe drum sau ajunsă. */
+export type VisitState = "trimisa" | "confirmata" | "ajunsa";
+
+/** Echipa trimisă la un incident, deasupra lui. Contur punctat = nu a răspuns încă, disc plin = vine, bifă verde = a ajuns. */
+export function TeamPin({ departmentId, state, className = "size-6", ...place }: { departmentId: DepartmentId; state: VisitState; className?: string; x?: number; y?: number; width?: number; height?: number }) {
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden className={`shrink-0 overflow-visible ${className}`} {...place}>
+      {state === "trimisa" ? (
+        <circle cx="20" cy="20" r="18" fill="var(--color-night)" stroke="#fff" strokeWidth="3.5" strokeDasharray="6 5.3" />
+      ) : (
+        <circle cx="20" cy="20" r="18" fill={departmentCss(departmentId)} stroke="#fff" strokeWidth="3.5" />
+      )}
+      <path d={TEAM_GLYPH[departmentId]} fill="#fff" fillRule="evenodd" transform="translate(8.6 8.6) scale(0.95)" />
+      {state === "ajunsa" && (
+        <g>
+          <circle cx="34" cy="7" r="9" fill="var(--color-done)" stroke="var(--color-night)" strokeWidth="2.5" />
+          <path d="m29.5 7 3.2 3.2 5.6-6" fill="none" stroke="var(--color-night)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
     </svg>
   );
 }
