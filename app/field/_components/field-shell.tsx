@@ -14,7 +14,7 @@ import { BrandLogo } from "@/components/brand";
 import { BottomNav } from "./bottom-nav";
 import { EmergencyAlert } from "./emergency-alert";
 import { SignIn } from "./sign-in";
-import { StaleNotice, SyncBadge } from "./sync-badge";
+import { HeaderStatus, StaleNotice } from "./sync-badge";
 import { LoadingScreen } from "./ui/loading-screen";
 
 function useServiceWorker() {
@@ -84,16 +84,20 @@ export function FieldShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <div className="glass-float mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-          <Link href="/field" className="flex min-w-0 items-center gap-3">
+          <Link href="/field" className="flex min-w-0 items-center gap-3" aria-label="Acasă">
+            <BrandLogo className="h-5 w-auto shrink-0 drop-shadow-[0_0_10px_rgb(57_230_255/0.35)]" priority />
             <span className="min-w-0 leading-tight">
-              <BrandLogo className="h-6 w-auto drop-shadow-[0_0_10px_rgb(57_230_255/0.35)]" priority />
-              <span className="mt-1 block truncate text-[12px] text-muted">{team ? `${title} · ${team.name}` : title}</span>
+              {/* Starea conexiunii nu se taie niciodată; se scurtează numele echipei. */}
+              <span className="flex min-w-0 items-baseline gap-1 text-[12px] font-bold uppercase tracking-[0.06em]">
+                <span className="min-w-0 truncate">FOS · {team?.name ?? title}</span>
+                <span className="shrink-0">
+                  · <HeaderStatus />
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-[12px] text-muted">{team ? title : "Raportează incidente. Echipele sunt conectate."}</span>
             </span>
           </Link>
           <HeaderActions />
-        </div>
-        <div className="mx-auto mt-2 flex max-w-md justify-end">
-          <SyncBadge />
         </div>
         <StaleNotice />
         {error && (

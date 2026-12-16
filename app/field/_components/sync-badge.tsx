@@ -10,7 +10,7 @@ const STYLE: Record<SyncState, { label: string; color: string; live: boolean }> 
   offline: { label: "Offline", color: "var(--color-high)", live: false },
   syncing: { label: "Sincronizare", color: "var(--cyan)", live: true },
   pending: { label: "În așteptare", color: "var(--color-high)", live: true },
-  error: { label: "Eroare sync", color: "var(--color-critical)", live: false },
+  error: { label: "Eroare conexiune", color: "var(--color-critical)", live: false },
   local: { label: "Mod demo local", color: "var(--color-muted)", live: false },
 };
 
@@ -29,6 +29,22 @@ export function SyncBadge() {
       {label}
       {waiting > 0 && <span className="text-muted">· {waiting}</span>}
       {simulatedOffline && <span className="text-muted normal-case">demo</span>}
+    </span>
+  );
+}
+
+/**
+ * Starea din antet („FOS · ECHIPA · ONLINE”). ONLINE apare doar când store-ul are conexiune reală,
+ * date proaspete și nimic în așteptare (vezi `state` în lib/field/sync.tsx).
+ */
+export function HeaderStatus() {
+  const { state, waiting, simulatedOffline } = useFieldSync();
+  // Etichete scurte: în antet nu trebuie să împingă afară numele echipei.
+  const label = { online: "Online", offline: "Offline", syncing: waiting > 0 ? `Sync · ${waiting}` : "Conectare", pending: "În așteptare", error: "Eroare rețea", local: "Demo" }[state];
+  return (
+    <span role="status" aria-live="polite" style={{ color: STYLE[state].color }}>
+      {label}
+      {simulatedOffline && <span className="text-muted normal-case"> (demo)</span>}
     </span>
   );
 }

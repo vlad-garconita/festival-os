@@ -22,13 +22,14 @@ export function PhotoCapture({ file, onChange, disabled = false }: PhotoCaptureP
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Previzualizarea se creează când alegi poza și se eliberează când o schimbi, o ștergi sau pleci din pagină.
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview.url);
-    },
-    [preview],
-  );
+  // Previzualizarea urmează fișierul primit (ales acum sau restaurat din ciorna salvată pe telefon)
+  // și se eliberează când se schimbă, se șterge sau pleci din pagină.
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview({ file, url }); // eslint-disable-line react-hooks/set-state-in-effect -- URL-ul blob există doar în browser
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const shown = preview && preview.file === file ? preview : null;
 
@@ -42,12 +43,10 @@ export function PhotoCapture({ file, onChange, disabled = false }: PhotoCaptureP
       return;
     }
     setError(null);
-    setPreview({ file: selected, url: URL.createObjectURL(selected) });
     onChange(selected);
   }
 
   function remove() {
-    setPreview(null);
     setError(null);
     onChange(null);
   }

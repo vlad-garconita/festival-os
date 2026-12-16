@@ -48,6 +48,13 @@ interface FieldSyncStore {
 }
 
 const MAX_DESCRIPTION = 1000; // limita coloanei incidents.description
+export const MIN_TITLE = 3; // baza de date cere cel puțin 3 caractere în descriere
+const NO_DETAILS = "Fără detalii suplimentare.";
+
+/** Referința afișată raportorului și echipelor: „FOS-” + începutul id-ului incidentului (unic, din înregistrarea reală). */
+export function incidentRef(id: string) {
+  return `FOS-${id.replace(/[^0-9a-f]/gi, "").slice(0, 6).toUpperCase()}`;
+}
 
 const myReportsValue = createLocalValue<string[]>("festival-os.field.my-reports", (raw) => {
   try {
@@ -69,8 +76,10 @@ function subscribeNetwork(listener: () => void) {
 
 // Incident nu are câmpuri separate pentru titlu, categorie, severitate estimată și departament sugerat,
 // așa că intră în descriere, lizibil pentru AI și pentru manager.
+// Formatul „titlu [Categorie]: descriere” e citit de Audit (app/audit/history-model.ts, reporterCategory): nu-l schimba.
+// Descrierea e opțională în formular; fără ea rămâne formatul, cu un text neutru după „: ”.
 export function composeDescription(raport: IncidentReport) {
-  const head = `${raport.title.trim()}${raport.category ? ` [${raport.category}]` : ""}: ${raport.description.trim()}`;
+  const head = `${raport.title.trim()}${raport.category ? ` [${raport.category}]` : ""}: ${raport.description.trim() || NO_DETAILS}`;
   const hints = [
     raport.severity ? `Severitate estimată de raportor: ${SEVERITY_LABEL[raport.severity].toLowerCase()}.` : null,
     raport.departmentId
@@ -110,8 +119,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
   // care îl micșorează, îl ține în IndexedDB până la trimitere și îl urcă în Supabase Storage.
   const reportIncident = useCallback(
     async (raport: IncidentReport, fisier: File | null, onStage?: (stage: ReportStage) => void): Promise<SubmitResult> => {
-      if (!raport.title.trim()) throw new Error("Lipsește titlul incidentului.");
-      if (raport.description.trim().length < 3) throw new Error("Descrie situația în câteva cuvinte.");
+      if (raport.title.trim().length < MIN_TITLE) throw new Error("Scrie un titlu de cel puțin 3 caractere.");
       if (fisier) {
         const problem = validatePhoto(fisier);
         if (problem) throw new Error(problem);

@@ -59,9 +59,12 @@ function ReportFab({ active }: { active: boolean }) {
       href="/field/report"
       aria-label="Raportează incident"
       aria-current={active ? "page" : undefined}
-      className="mbtn mbtn--primary fab-glow -mt-8 shrink-0 size-16! min-h-0! rounded-full! p-0!"
+      className="-mt-5 flex shrink-0 flex-col items-center gap-1 text-[11px] font-semibold"
     >
-      <Icon path={ICONS.report} className="size-8" strokeWidth={2.6} />
+      <span className="report-fab grid size-14 place-items-center rounded-2xl">
+        <Icon path={ICONS.report} className="size-7" strokeWidth={2.6} />
+      </span>
+      <span className={active ? "text-[var(--cyan)]" : "text-muted"}>Raportează</span>
     </Link>
   );
 }
@@ -73,7 +76,7 @@ export function BottomNav() {
 
   return (
     <nav aria-label="Navigare aplicație de teren" className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-      <div className="glass-float mx-auto grid max-w-md grid-cols-[1fr_1fr_4rem_1fr_1fr] items-center rounded-[26px] px-2 py-1.5">
+      <div className="glass-float mx-auto grid max-w-md grid-cols-[1fr_1fr_5rem_1fr_1fr] items-center rounded-[26px] px-2 py-1.5">
         {left.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
         ))}

@@ -713,3 +713,204 @@ select.f-field option {
     animation: none;
   }
 }
+
+/* ---------- Raportare incident (app/field/report) ---------- */
+
+/* Categoria: culoarea vine din --cat (fiecare categorie are culoarea ei). */
+.report-cat {
+  --cat: var(--cyan);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 52px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.035);
+  font-size: 0.875rem;
+  font-weight: 600;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+  color: var(--color-ink);
+  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.25s ease;
+}
+.report-cat:active {
+  transform: scale(0.97);
+}
+.report-cat__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--cat);
+}
+.report-cat__dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--cat);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--cat) 30%, transparent), 0 0 12px var(--cat);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.report-cat[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--cat) 75%, transparent);
+  background: color-mix(in oklab, var(--cat) 13%, transparent);
+  box-shadow: 0 0 22px -8px var(--cat), inset 0 0 0 1px color-mix(in oklab, var(--cat) 25%, transparent);
+  color: color-mix(in oklab, var(--cat) 35%, white);
+}
+.report-cat[aria-pressed="true"] .report-cat__dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.report-mic-on {
+  animation: report-mic 1.2s ease-in-out infinite;
+}
+@keyframes report-mic {
+  50% {
+    box-shadow: 0 0 0 6px rgb(255 79 110 / 0.15);
+  }
+}
+
+/* Butonul fix de trimitere: deasupra barei de navigare, sub nicio zonă sigură a telefonului. */
+.report-submit {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 6.5rem);
+  z-index: 25;
+  pointer-events: none;
+}
+.report-submit > * {
+  pointer-events: auto;
+}
+.report-submit__button.mbtn {
+  min-height: 62px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(100deg, #22d3ee, var(--blue));
+  animation: none;
+  box-shadow: 0 14px 36px -12px rgb(34 211 238 / 0.85), 0 0 0 1px rgb(120 220 255 / 0.25) inset, inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+/* Ecranul de trimitere și de confirmare. */
+.report-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: rgb(3 6 14 / 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  animation: report-fade 0.25s ease both;
+}
+@keyframes report-fade {
+  from {
+    opacity: 0;
+  }
+}
+.report-spinner {
+  animation: report-spin 1s linear infinite;
+  filter: drop-shadow(0 0 10px rgb(57 230 255 / 0.55));
+}
+.report-spinner__arc {
+  animation: report-arc 1.6s ease-in-out infinite;
+}
+@keyframes report-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes report-arc {
+  50% {
+    stroke-dasharray: 110 54;
+  }
+}
+.report-mark {
+  animation: pop-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.report-mark__glow {
+  inset: 6px;
+  box-shadow: 0 0 36px 4px color-mix(in oklab, var(--mark) 55%, transparent), inset 0 0 24px color-mix(in oklab, var(--mark) 30%, transparent);
+  animation: report-glow 1.6s ease-out both;
+}
+.report-mark__check {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: report-check 0.45s 0.25s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes report-glow {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(1.5);
+  }
+}
+@keyframes report-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.report-rise {
+  animation: report-rise 0.45s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes report-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-overlay,
+  .report-mark,
+  .report-mark__glow,
+  .report-rise,
+  .report-mic-on {
+    animation: none;
+  }
+  .report-mark__check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .report-spinner,
+  .report-spinner__arc {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Butonul central din bara de jos: pătrat cyan ridicat, cu eticheta dedesubt. */
+.report-fab {
+  color: #fff;
+  background: linear-gradient(150deg, #5ff0ff, #19c6ee 55%, #1596d8);
+  box-shadow: 0 10px 26px -8px rgb(57 230 255 / 0.85), 0 0 0 4px rgb(8 13 26 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.55);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+a:active > .report-fab {
+  transform: scale(0.94);
+}
+a[aria-current="page"] > .report-fab {
+  box-shadow: 0 0 30px -4px rgb(57 230 255 / 0.95), 0 0 0 4px rgb(8 13 26 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.55);
+}
+
+/* Învelișul elementelor scoase prin portal (butonul fix, ecranul de trimitere): păstrează doar culorile și fonturile. */
+.field-app.field-portal {
+  position: static;
+  min-height: 0;
+  background: none;
+  isolation: auto;
+}
+.field-app.field-portal::before,
+.field-app.field-portal::after {
+  content: none;
+}

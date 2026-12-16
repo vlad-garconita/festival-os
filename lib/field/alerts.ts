@@ -180,7 +180,12 @@ export function alertsReady() {
   return unlocked;
 }
 
-export const vibrationSupported = () => typeof navigator !== "undefined" && "vibrate" in navigator;
+// Browserul ignoră vibrația până la prima atingere a paginii (și o raportează ca eroare în consolă),
+// așa că nici nu o cerem înainte. După prima atingere merge normal.
+export const vibrationSupported = () =>
+  typeof navigator !== "undefined" &&
+  "vibrate" in navigator &&
+  (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false;
 
 export function stopAlert() {
   if (element) {

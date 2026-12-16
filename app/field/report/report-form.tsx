@@ -1,24 +1,43 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
-import { useFieldSync, type IncidentReport, type ReportStage, type SubmitResult } from "@/lib/field/sync";
+import { MIN_TITLE, useFieldSync, type IncidentReport } from "@/lib/field/sync";
+import { vibrationSupported } from "@/lib/field/alerts";
+import {
+  REPORT_CATEGORIES,
+  DESCRIPTION_LIMIT,
+  TITLE_LIMIT,
+} from "@/lib/field/report-form";
 import { nearestZone } from "@/components/map-3d/layout";
 import { DEPARTMENTS, MAP_SIZE, ZONES } from "@/lib/mock-data";
 import { SEVERITY_COLOR, SEVERITY_LABEL } from "@/lib/labels";
 import type { DepartmentId, MapPosition, Severity } from "@/lib/types";
-import { GlassCard } from "../_components/ui/glass-card";
-import { FuturisticInput, FuturisticSelect, FuturisticTextarea } from "../_components/ui/fields";
-import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
-import { AnimatedProgressBar } from "../_components/ui/progress";
-import { StatusIndicator } from "../_components/ui/status-indicator";
+import { FuturisticSelect } from "../_components/ui/fields";
+import { MagneticButton } from "../_components/ui/magnetic-button";
 import { LocationPicker } from "./location-picker";
 import { PhotoCapture } from "./photo-capture";
+import { SubmitOverlay, type OverlayState } from "./submit-overlay";
+import {
+  clearDraft,
+  readDraft,
+  readDraftPhoto,
+  writeDraft,
+  writeDraftPhoto,
+} from "./draft";
+import { useDictation } from "./use-dictation";
 
-// Categoria și severitatea sunt indicii pentru AI și pentru manager.
-// Clasificarea finală o face AI-ul, decizia o ia managerul.
-const CATEGORIES = ["Securitate", "Medical", "Aglomerație", "Tehnic", "Infrastructură", "Logistică", "Acces și bilete", "Curățenie", "Vreme", "Altceva"];
+// Un singur pas: doar titlul e obligatoriu, restul ajută echipa. Butonul de trimitere e mereu la îndemână.
+// Categoria și severitatea sunt indicii pentru AI și manager; clasificarea finală o face AI-ul, decizia o ia managerul.
+
 const SEVERITIES: Severity[] = ["scazuta", "medie", "ridicata", "critica"];
 
 // Codul QR lipit într-un loc deschide /field/report?x=50&y=58, cu pinul deja pus.
@@ -28,41 +47,164 @@ function positionFromLink(): MapPosition | null {
   if (!params.get("x") || !params.get("y")) return null;
   const x = Number(params.get("x"));
   const y = Number(params.get("y"));
-  return x >= 0 && x <= MAP_SIZE.width && y >= 0 && y <= MAP_SIZE.depth ? { x, y } : null;
+  return x >= 0 && x <= MAP_SIZE.width && y >= 0 && y <= MAP_SIZE.depth
+    ? { x, y }
+    : null;
 }
 
-type Phase = { kind: "editing" } | { kind: "submitting"; stage: ReportStage } | { kind: "done"; result: SubmitResult; hadPhoto: boolean } | { kind: "failed"; message: string };
+// Butonul fix și ecranul de trimitere ies din pagină printr-un portal: animația de intrare a paginii
+// (transform) ar face altfel ca `position: fixed` să se raporteze la pagină, nu la ecran.
+const noopSubscribe = () => () => {};
+function useMounted() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
 
-function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
+function haptic(pattern: number | number[]) {
+  if (vibrationSupported()) navigator.vibrate(pattern);
+}
+
+function Icon({
+  path,
+  className = "size-5",
+}: {
+  path: string;
+  className?: string;
+}) {
   return (
-    <GlassCard depth="card" className="p-5">
-      <p className="eyebrow">
-        <span className="text-[var(--cyan)]">0{index}</span> · {title}
-      </p>
-      <div className="mt-4 space-y-5">{children}</div>
-    </GlassCard>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function Label({
+  children,
+  aside,
+  htmlFor,
+}: {
+  children: ReactNode;
+  aside?: ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-3">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="text-[15px] font-semibold text-ink">
+          {children}
+        </label>
+      ) : (
+        <span className="text-[15px] font-semibold text-ink">{children}</span>
+      )}
+      {aside && <span className="text-xs text-muted">{aside}</span>}
+    </div>
   );
 }
 
 export function ReportForm() {
   const { team } = useFieldSession();
-  const { reportIncident, online } = useFieldSync();
+  const { reportIncident, online, state: syncState } = useFieldSync();
   const { error: storeError } = useIncidents();
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
-  const [severity, setSeverity] = useState<Severity | null>(null);
-  const [departmentId, setDepartmentId] = useState<DepartmentId | "">("");
-  const [position, setPosition] = useState(positionFromLink);
-  const [zoneId, setZoneId] = useState(position ? nearestZone(position).id : (team?.zoneId ?? ZONES[0].id));
+  // Ciorna salvată (dacă ai închis aplicația la jumătate) sau un pin venit din codul QR.
+  const [initial] = useState(() => {
+    const draft = readDraft();
+    const linked = positionFromLink();
+    return { draft, linked };
+  });
+  const startPosition = initial.linked ?? initial.draft?.position ?? null;
+
+  const [title, setTitle] = useState(initial.draft?.title ?? "");
+  const [category, setCategory] = useState<string | null>(
+    initial.draft?.category ?? null,
+  );
+  const [description, setDescription] = useState(
+    initial.draft?.description ?? "",
+  );
+  const [severity, setSeverity] = useState<Severity | null>(
+    initial.draft?.severity ?? null,
+  );
+  const [departmentId, setDepartmentId] = useState<DepartmentId | "">(
+    initial.draft?.departmentId ?? "",
+  );
+  const [position, setPosition] = useState<MapPosition | null>(startPosition);
+  const [zoneId, setZoneId] = useState(
+    initial.linked
+      ? nearestZone(initial.linked).id
+      : (initial.draft?.zoneId ?? team?.zoneId ?? ZONES[0].id),
+  );
   const [fisier, setFisier] = useState<File | null>(null);
   const [touched, setTouched] = useState(false);
-  const [phase, setPhase] = useState<Phase>({ kind: "editing" });
+  const [overlay, setOverlay] = useState<OverlayState | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const sending = useRef(false);
+  const titleInput = useRef<HTMLInputElement>(null);
 
-  const submitting = phase.kind === "submitting";
-  const titleError = touched && !title.trim() ? "Scrie pe scurt ce s-a întâmplat." : null;
-  const descriptionError = touched && !description.trim() ? "Descrie situația în câteva cuvinte." : null;
+  const mounted = useMounted();
+  const busy = overlay?.kind === "sending";
+  const titleError =
+    touched && title.trim().length < MIN_TITLE
+      ? "Scrie pe scurt ce s-a întâmplat (cel puțin 3 caractere)."
+      : null;
+
+  // Ciorna: textul la fiecare schimbare, poza o singură dată, când o alegi.
+  useEffect(() => {
+    if (overlay?.kind === "result") return;
+    writeDraft({
+      title,
+      category,
+      description,
+      severity,
+      departmentId,
+      zoneId,
+      position,
+    });
+  }, [
+    title,
+    category,
+    description,
+    severity,
+    departmentId,
+    zoneId,
+    position,
+    overlay,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    readDraftPhoto().then((file) => {
+      if (!cancelled && file) setFisier((current) => current ?? file);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function choosePhoto(file: File | null) {
+    setFisier(file);
+    void writeDraftPhoto(file);
+  }
+
+  const dictation = useDictation((text) =>
+    setDescription((current) =>
+      `${current}${current && !/\s$/.test(current) ? " " : ""}${text}`.slice(
+        0,
+        DESCRIPTION_LIMIT,
+      ),
+    ),
+  );
 
   function choosePosition(next: MapPosition | null) {
     setPosition(next);
@@ -74,10 +216,20 @@ export function ReportForm() {
     setPosition(null);
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  function chooseSeverity(item: Severity) {
+    const next = severity === item ? null : item;
+    setSeverity(next);
+    if (next === "critica") haptic([20, 40, 20]);
+  }
+
+  async function handleSubmit(event?: { preventDefault(): void }) {
+    event?.preventDefault();
     setTouched(true);
-    if (!title.trim() || !description.trim() || submitting) return;
+    if (sending.current) return; // dublu-tap: a doua apăsare nu mai trimite nimic
+    if (title.trim().length < MIN_TITLE) {
+      titleInput.current?.focus();
+      return;
+    }
 
     const raport: IncidentReport = {
       title,
@@ -88,13 +240,33 @@ export function ReportForm() {
       zoneId,
       position,
     };
-
-    setPhase({ kind: "submitting", stage: fisier ? "photo" : "sending" });
+    const hadPhoto = fisier !== null;
+    sending.current = true;
+    setFailure(null);
+    setOverlay({
+      kind: "sending",
+      stage: hadPhoto ? "photo" : "sending",
+      online,
+    });
     try {
-      const result = await reportIncident(raport, fisier, (stage) => setPhase({ kind: "submitting", stage }));
-      setPhase({ kind: "done", result, hadPhoto: fisier !== null });
+      const result = await reportIncident(raport, fisier, (stage) =>
+        setOverlay({ kind: "sending", stage, online }),
+      );
+      // Raportul e salvat (pe server sau în coada de pe telefon): abia acum ștergem ciorna.
+      await clearDraft();
+      if (result.delivered) haptic([30, 60, 30]);
+      setOverlay({ kind: "result", result, hadPhoto });
     } catch (error) {
-      setPhase({ kind: "failed", message: error instanceof Error ? error.message : "Raportul nu a putut fi trimis." });
+      // Nu ștergem nimic din formular: utilizatorul reîncearcă cu aceleași date.
+      setOverlay(null);
+      setFailure(
+        error instanceof Error
+          ? error.message
+          : "Raportul nu a putut fi trimis.",
+      );
+      haptic(200);
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -105,184 +277,338 @@ export function ReportForm() {
     setSeverity(null);
     setDepartmentId("");
     setPosition(null);
+    setZoneId(team?.zoneId ?? ZONES[0].id);
     setFisier(null);
     setTouched(false);
-    setPhase({ kind: "editing" });
+    setFailure(null);
+    setOverlay(null);
+    window.scrollTo({ top: 0 });
   }
 
-  if (phase.kind === "done") {
-    const { result, hadPhoto } = phase;
-    const color = result.delivered ? "var(--color-done)" : result.local ? "var(--color-medium)" : "var(--color-high)";
-    return (
-      <main className="page-enter flex min-h-[70dvh] flex-col justify-center" aria-live="polite">
-        <GlassCard depth="panel" className="p-6 text-center">
-          <div
-            className="pop-in mx-auto grid size-20 place-items-center rounded-full text-4xl font-bold text-night"
-            style={{ background: color, boxShadow: `0 0 50px -6px ${color}` }}
-            aria-hidden
-          >
-            {result.delivered ? "✓" : result.local ? "•" : "↓"}
-          </div>
-          <h1 className="mt-6 font-sign text-4xl font-extrabold">{result.delivered ? "Raport trimis" : result.local ? "Salvat local (demo)" : "Salvat pe telefon"}</h1>
-          <p className="mt-3 leading-relaxed text-muted">
-            {result.delivered
-              ? `Serverul a confirmat raportul${hadPhoto ? " și poza" : ""}. AI-ul îl analizează acum. Dacă e grav, trimite imediat o echipă; altfel decide managerul.`
-              : result.local
-                ? "Aplicația rulează fără server (Supabase neconfigurat): raportul există doar în acest browser."
-                : `Nu ai conexiune, așa că raportul${hadPhoto ? " și poza" : ""} au rămas pe telefon. Pleacă automat când revine netul. Până atunci, centrul de comandă nu le vede.`}
-          </p>
-          {storeError && <p role="alert" className="mt-3 text-sm text-high">{storeError}</p>}
-          <p className="mt-3 font-mono text-xs text-muted">REF {result.id.slice(0, 8).toUpperCase()}</p>
-        </GlassCard>
-        <div className="mt-6 space-y-3">
-          {result.delivered && (
-            <MagneticLink href={`/field/incident/${result.id}`} variant="primary" size="lg" block>
-              Vezi cine vine și ce faci până atunci
-            </MagneticLink>
-          )}
-          <MagneticButton variant={result.delivered ? "secondary" : "primary"} size="lg" block onClick={reset}>
-            Raportează altceva
-          </MagneticButton>
-          <MagneticLink href="/field/reports" variant="ghost" block>
-            Vezi rapoartele mele
-          </MagneticLink>
-        </div>
-      </main>
-    );
-  }
+  const statusLine =
+    syncState === "online"
+      ? {
+          color: "var(--color-done)",
+          text: "Se trimite instant la Centrul de Comandă",
+        }
+      : syncState === "local"
+        ? {
+            color: "var(--color-muted)",
+            text: "Mod demo: raportul rămâne în acest browser",
+          }
+        : !online
+          ? {
+              color: "var(--color-high)",
+              text: "Offline: raportul rămâne pe telefon până revine internetul",
+            }
+          : syncState === "error"
+            ? {
+                color: "var(--color-critical)",
+                text: "Probleme de conexiune: raportul se trimite când răspunde serverul",
+              }
+            : {
+                color: "var(--cyan)",
+                text: "Se conectează la Centrul de Comandă…",
+              };
 
   return (
-    <main className="page-enter">
+    <main className="report-page">
       <p className="eyebrow">Incident nou</p>
-      <h1 className="mt-1 font-sign text-5xl font-extrabold leading-none text-holo">Raportează</h1>
-      <div className="mt-3 text-sm text-muted">
-        <StatusIndicator
-          live
-          color={online ? "var(--color-done)" : "var(--color-high)"}
-          label={online ? "Se trimite imediat la centrul de comandă" : "Offline: raportul rămâne pe telefon până revine netul"}
+      <h1 className="mt-2 text-[2rem] font-bold leading-tight tracking-tight">
+        Raportează incident
+      </h1>
+      <p
+        className="mt-2 flex items-center gap-2 text-sm text-muted"
+        role="status"
+      >
+        <span
+          aria-hidden
+          className={`status-dot ${syncState === "online" ? "status-dot--live" : ""}`}
+          style={{ ["--dot" as string]: statusLine.color }}
         />
-      </div>
+        {statusLine.text}
+      </p>
 
-      <form onSubmit={handleSubmit} noValidate className="stagger mt-6 space-y-4">
-        <Section index={1} title="Ce s-a întâmplat">
-          <FuturisticInput
-            label="Titlu"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="ex. Coadă blocată la Intrarea Principală"
-            maxLength={80}
-            enterKeyHint="next"
-            error={titleError}
-            disabled={submitting}
-          />
-          <fieldset>
-            <legend className="flex w-full items-baseline justify-between text-sm font-semibold">
-              Categorie <span className="text-xs font-normal text-muted">opțional</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {CATEGORIES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className="chip"
-                  aria-pressed={category === item}
-                  disabled={submitting}
-                  onClick={() => setCategory(category === item ? null : item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <FuturisticTextarea
-            label="Descriere"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            rows={4}
-            placeholder="Ce vezi, câți oameni sunt implicați, e cineva rănit?"
-            error={descriptionError}
-            disabled={submitting}
-          />
-        </Section>
-
-        <Section index={2} title="Cât de grav și cine se ocupă">
-          <fieldset>
-            <legend className="flex w-full items-baseline justify-between text-sm font-semibold">
-              Severitate estimată <span className="text-xs font-normal text-muted">opțional · AI-ul o reevaluează</span>
-            </legend>
-            <div className="mt-2 grid grid-cols-4 gap-2">
-              {SEVERITIES.map((item) => {
-                const selected = severity === item;
-                return (
+      <form
+        id="report-form"
+        onSubmit={handleSubmit}
+        noValidate
+        className="mt-6"
+      >
+        <div className="glass-card p-4 min-[400px]:p-5">
+          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-muted">
+            Ce s-a întâmplat
+          </p>
+          <div className="mt-5 space-y-6">
+            <div>
+              <Label
+                htmlFor="report-title"
+                aside={`${title.length}/${TITLE_LIMIT}`}
+              >
+                Titlu incident
+              </Label>
+              <div className="relative">
+                <input
+                  ref={titleInput}
+                  id="report-title"
+                  className="f-field pr-12"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="ex. Coadă blocată la Intrarea Principală"
+                  maxLength={TITLE_LIMIT}
+                  enterKeyHint="next"
+                  autoComplete="off"
+                  aria-invalid={titleError ? true : undefined}
+                  aria-describedby={
+                    titleError ? "report-title-error" : undefined
+                  }
+                  disabled={busy}
+                />
+                {title && (
                   <button
-                    key={item}
                     type="button"
-                    aria-pressed={selected}
-                    disabled={submitting}
-                    onClick={() => setSeverity(selected ? null : item)}
-                    className="chip px-1! text-xs"
-                    style={
-                      selected
-                        ? { borderColor: SEVERITY_COLOR[item], color: SEVERITY_COLOR[item], background: `color-mix(in oklab, ${SEVERITY_COLOR[item]} 15%, transparent)`, boxShadow: `0 0 20px -6px ${SEVERITY_COLOR[item]}` }
-                        : undefined
-                    }
+                    onClick={() => {
+                      setTitle("");
+                      titleInput.current?.focus();
+                    }}
+                    aria-label="Șterge titlul"
+                    className="absolute inset-y-0 right-1 grid w-11 place-items-center text-muted"
                   >
-                    {SEVERITY_LABEL[item]}
+                    <span className="grid size-6 place-items-center rounded-full bg-white/15 text-ink">
+                      <Icon path="M8 8l8 8M16 8l-8 8" className="size-3.5" />
+                    </span>
                   </button>
-                );
-              })}
+                )}
+              </div>
+              {titleError && (
+                <p
+                  id="report-title-error"
+                  role="alert"
+                  className="mt-1.5 text-sm text-critical"
+                >
+                  {titleError}
+                </p>
+              )}
             </div>
-          </fieldset>
-          <FuturisticSelect
-            label="Departament sugerat"
-            optional
-            value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value as DepartmentId | "")}
-            disabled={submitting}
-          >
-            <option value="">Las AI-ul să aleagă</option>
-            {DEPARTMENTS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </FuturisticSelect>
-        </Section>
 
-        <Section index={3} title="Unde">
-          <FuturisticSelect label="Zona" value={zoneId} onChange={(event) => chooseZone(event.target.value)} disabled={submitting}>
-            {ZONES.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-                {zone.id === team?.zoneId ? " · postul tău" : ""}
-              </option>
-            ))}
-          </FuturisticSelect>
-          <LocationPicker zoneId={zoneId} position={position} onChange={choosePosition} disabled={submitting} />
-        </Section>
+            <fieldset>
+              <legend className="w-full">
+                <Label aside="Opțional">Categorie</Label>
+              </legend>
+              <div className="grid grid-cols-2 gap-2.5">
+                {REPORT_CATEGORIES.map((item) => {
+                  const selected = category === item.label;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={busy}
+                      onClick={() => setCategory(selected ? null : item.label)}
+                      className="report-cat"
+                      style={{ ["--cat" as string]: item.color }}
+                    >
+                      <span className="report-cat__icon" aria-hidden>
+                        <Icon path={item.icon} />
+                      </span>
+                      <span className="min-w-0 flex-1 text-left leading-tight">
+                        {item.label}
+                      </span>
+                      <span className="report-cat__dot" aria-hidden />
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
 
-        <Section index={4} title="Poză">
-          <PhotoCapture file={fisier} onChange={setFisier} disabled={submitting} />
-        </Section>
-
-        <div className="space-y-3 pt-2">
-          {submitting && (
-            <div aria-live="polite" className="space-y-2">
-              <AnimatedProgressBar value={null} label="Se trimite raportul" />
-              <p className="text-center text-sm text-muted">{phase.stage === "photo" ? "Se pregătește poza…" : online ? "Se trimite…" : "Se salvează pe telefon…"}</p>
+            <div>
+              <Label
+                htmlFor="report-description"
+                aside={`${description.length}/${DESCRIPTION_LIMIT}`}
+              >
+                Descriere
+              </Label>
+              <div className="relative">
+                <textarea
+                  id="report-description"
+                  className={`f-field resize-none ${dictation.supported ? "pr-12" : ""}`}
+                  rows={4}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="Adaugă detalii suplimentare (locație, victime, urgență)…"
+                  maxLength={DESCRIPTION_LIMIT}
+                  disabled={busy}
+                />
+                {dictation.supported && (
+                  <button
+                    type="button"
+                    onClick={
+                      dictation.listening ? dictation.stop : dictation.start
+                    }
+                    disabled={busy || (!online && !dictation.listening)}
+                    aria-pressed={dictation.listening}
+                    aria-label={
+                      dictation.listening
+                        ? "Oprește dictarea"
+                        : "Dictează descrierea"
+                    }
+                    className={`absolute bottom-2 right-2 grid size-10 place-items-center rounded-xl ${dictation.listening ? "report-mic-on bg-critical/20 text-critical" : "text-muted"}`}
+                  >
+                    <Icon path="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" />
+                  </button>
+                )}
+              </div>
+              <p
+                className="mt-1.5 text-xs text-muted"
+                role={dictation.error ? "alert" : undefined}
+              >
+                {dictation.error ??
+                  (dictation.listening
+                    ? "Te ascult… apasă din nou ca să oprești."
+                    : "Ce vezi, unde exact, câți oameni, e cineva rănit, e nevoie de ajutor acum?")}
+              </p>
             </div>
-          )}
-          {phase.kind === "failed" && (
-            <p role="alert" className="rounded-2xl border border-critical/40 bg-critical/10 px-4 py-3 text-sm">
-              Nu s-a trimis: {phase.message}
-            </p>
-          )}
-          <MagneticButton type="submit" variant="primary" size="lg" block disabled={submitting} className="neon-ring">
-            {submitting ? "Se trimite…" : online ? "Trimite raportul" : "Salvează pe telefon"}
-          </MagneticButton>
-          <p className="text-center text-xs leading-relaxed text-muted">Dacă e grav, cea mai apropiată echipă pleacă imediat. În rest, decide managerul.</p>
+
+            <fieldset>
+              <legend className="w-full">
+                <Label aside="Opțional · AI-ul o reevaluează">
+                  Cât de grav e
+                </Label>
+              </legend>
+              <div className="grid grid-cols-4 gap-2">
+                {SEVERITIES.map((item) => {
+                  const selected = severity === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={busy}
+                      onClick={() => chooseSeverity(item)}
+                      className="report-cat justify-center! px-1! text-[13px]"
+                      style={{ ["--cat" as string]: SEVERITY_COLOR[item] }}
+                    >
+                      {SEVERITY_LABEL[item]}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="space-y-4">
+              <FuturisticSelect
+                label="Unde s-a întâmplat"
+                value={zoneId}
+                onChange={(event) => chooseZone(event.target.value)}
+                disabled={busy}
+              >
+                {ZONES.map((zone) => (
+                  <option key={zone.id} value={zone.id}>
+                    {zone.name}
+                    {zone.id === team?.zoneId ? " · postul tău" : ""}
+                  </option>
+                ))}
+              </FuturisticSelect>
+              <LocationPicker
+                zoneId={zoneId}
+                position={position}
+                onChange={choosePosition}
+                disabled={busy}
+              />
+            </div>
+
+            <div>
+              <Label aside="Opțional">Poză</Label>
+              <PhotoCapture
+                file={fisier}
+                onChange={choosePhoto}
+                disabled={busy}
+              />
+            </div>
+
+            <FuturisticSelect
+              label="Departament sugerat"
+              optional
+              value={departmentId}
+              onChange={(event) =>
+                setDepartmentId(event.target.value as DepartmentId | "")
+              }
+              disabled={busy}
+            >
+              <option value="">Las AI-ul să aleagă</option>
+              {DEPARTMENTS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </FuturisticSelect>
+          </div>
         </div>
       </form>
+
+      {/* Spațiu ca ultimul câmp să nu stea sub butonul fix. */}
+      <div aria-hidden className="h-24" />
+
+      {mounted &&
+        createPortal(
+          <div className="field-app field-portal">
+            <div className="report-submit">
+              <div className="mx-auto max-w-md px-4">
+                {(failure || storeError) && !busy && (
+                  <p
+                    role="alert"
+                    className="mb-2 rounded-xl border border-critical/40 bg-[rgb(20_8_10/0.92)] px-3 py-2 text-sm leading-snug backdrop-blur"
+                  >
+                    {failure
+                      ? `Nu s-a trimis: ${failure} Datele au rămas în formular, poți încerca din nou.`
+                      : storeError}
+                  </p>
+                )}
+                <MagneticButton
+                  type="submit"
+                  form="report-form"
+                  variant="primary"
+                  block
+                  disabled={busy}
+                  strength={0.15}
+                  className="report-submit__button"
+                  aria-describedby="report-submit-hint"
+                >
+                  <span className="flex flex-col items-center leading-tight">
+                    <span className="flex items-center gap-2 text-[17px] font-bold tracking-wide">
+                      {busy
+                        ? "SE TRIMITE…"
+                        : online
+                          ? "TRIMITE RAPORTUL ACUM"
+                          : "SALVEAZĂ PE TELEFON"}
+                      {!busy && (
+                        <Icon path="M5 12h14M13 6l6 6-6 6" className="size-5" />
+                      )}
+                    </span>
+                    <span
+                      id="report-submit-hint"
+                      className="mt-0.5 text-xs font-medium opacity-85"
+                    >
+                      {online
+                        ? "Notifică imediat dispeceratul în timp real"
+                        : "Pleacă singur când revine internetul"}
+                    </span>
+                  </span>
+                </MagneticButton>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {mounted &&
+        overlay &&
+        createPortal(
+          <div className="field-app field-portal">
+            <SubmitOverlay state={overlay} onAnother={reset} />
+          </div>,
+          document.body,
+        )}
     </main>
   );
 }
