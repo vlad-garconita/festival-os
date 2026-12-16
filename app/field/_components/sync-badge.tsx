@@ -1,5 +1,8 @@
 "use client";
 
+import { useNow } from "@/app/command-center/use-now";
+import { dataAge } from "@/lib/local-copy";
+import { useIncidents } from "@/lib/incident-store";
 import { useFieldSync, type SyncState } from "@/lib/field/sync";
 
 const STYLE: Record<SyncState, { label: string; color: string; live: boolean }> = {
@@ -12,7 +15,7 @@ const STYLE: Record<SyncState, { label: string; color: string; live: boolean }> 
 };
 
 export function SyncBadge() {
-  const { state, pending, simulatedOffline } = useFieldSync();
+  const { state, waiting, simulatedOffline } = useFieldSync();
   const { label, color, live } = STYLE[state];
 
   return (
@@ -24,8 +27,22 @@ export function SyncBadge() {
     >
       <span aria-hidden className={`status-dot ${live ? "status-dot--live" : ""}`} style={{ ["--dot" as string]: color }} />
       {label}
-      {pending.length > 0 && <span className="text-muted">· {pending.length}</span>}
+      {waiting > 0 && <span className="text-muted">· {waiting}</span>}
       {simulatedOffline && <span className="text-muted normal-case">demo</span>}
     </span>
+  );
+}
+
+/** Fără internet, echipa trebuie să știe cât de vechi sunt sarcinile pe care le vede. */
+export function StaleNotice() {
+  const { online } = useFieldSync();
+  const { live, fresh, loading, syncedAt } = useIncidents();
+  const now = useNow();
+  if (!live || now === null || loading || (online && fresh)) return null;
+  return (
+    <p role="status" className="mx-auto mt-2 max-w-md px-2 text-sm leading-snug text-high">
+      <span className="font-semibold">{dataAge(syncedAt, now)}.</span>{" "}
+      {online ? "Se actualizează." : "Fără internet nu primești sarcini noi și nici alerte. Pentru urgențe folosește stația."}
+    </p>
   );
 }

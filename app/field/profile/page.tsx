@@ -8,6 +8,7 @@ import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 import { departmentName, zoneName } from "@/lib/labels";
+import { OfflineReady } from "../_components/offline-ready";
 import { AlertSetup } from "../_components/alert-setup";
 import { GlassCard } from "../_components/ui/glass-card";
 import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
@@ -19,7 +20,7 @@ export default function FieldProfilePage() {
   const { prefs, setPrefs } = useNotificationPrefs();
   const { live } = useIncidents();
   const { mode: eventsMode, pendingWrites } = useOpsEvents();
-  const { networkOnline, simulatedOffline, setSimulatedOffline, pending, online, retry } = useFieldSync();
+  const { networkOnline, simulatedOffline, setSimulatedOffline, waiting, online, retry } = useFieldSync();
   const toast = useToast();
   const initials = (session?.name ?? "?")
     .split(" ")
@@ -32,8 +33,8 @@ export default function FieldProfilePage() {
     setSimulatedOffline(value);
     toast(
       value
-        ? { tone: "warning", title: "Mod offline simulat", description: "Rapoartele noi rămân pe telefon." }
-        : { tone: "success", title: "Din nou online", description: pending.length ? "Se trimit rapoartele de pe telefon." : undefined },
+        ? { tone: "warning", title: "Mod offline simulat", description: "Rapoartele și răspunsurile rămân pe telefon." }
+        : { tone: "success", title: "Din nou online", description: waiting ? "Se trimite ce a rămas pe telefon." : undefined },
     );
   }
 
@@ -90,7 +91,7 @@ export default function FieldProfilePage() {
           <StatusIndicator live color={online ? "var(--color-done)" : "var(--color-high)"} label={online ? "Online" : "Offline"} className="text-xs font-bold uppercase" />
         </div>
         <p className="mt-1 text-sm text-muted">
-          Rețea: {networkOnline ? "conectat" : "fără internet"} · rapoarte pe telefon: {pending.length}
+          Rețea: {networkOnline ? "conectat" : "fără internet"} · de trimis: {waiting}
         </p>
         <label className="mt-5 flex cursor-pointer items-center justify-between gap-4">
           <span>
@@ -103,12 +104,14 @@ export default function FieldProfilePage() {
             <span className="absolute top-1 left-1 size-6 rounded-full bg-ink shadow transition-transform peer-checked:translate-x-6 peer-checked:bg-[var(--color-high)] peer-checked:shadow-[0_0_14px_var(--color-high)]" />
           </span>
         </label>
-        {online && pending.length > 0 && (
+        {online && waiting > 0 && (
           <MagneticButton variant="secondary" block className="mt-4" onClick={retry}>
-            Trimite acum rapoartele de pe telefon
+            Trimite acum ce e pe telefon
           </MagneticButton>
         )}
       </GlassCard>
+
+      <OfflineReady />
 
       <GlassCard depth="card" className="divide-y divide-white/5 text-sm">
         <Row label="Aplicație" value="FESTIVAL OS · Teren" />

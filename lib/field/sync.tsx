@@ -7,6 +7,7 @@ import { DEPARTMENTS } from "@/lib/mock-data";
 import { SEVERITY_LABEL } from "@/lib/labels";
 import type { DepartmentId, MapPosition, Severity } from "@/lib/types";
 import { useFieldSession } from "./session";
+import { useOpsEvents } from "./events";
 import { createLocalValue } from "./local-value";
 import { validatePhoto } from "./photo";
 
@@ -39,6 +40,8 @@ interface FieldSyncStore {
   setSimulatedOffline: (value: boolean) => void;
   state: SyncState;
   pending: OutboxEntry[];
+  /** rapoarte și răspunsuri care n-au plecat încă */
+  waiting: number;
   myReportIds: string[];
   reportIncident: (raport: IncidentReport, fisier: File | null, onStage?: (stage: ReportStage) => void) => Promise<SubmitResult>;
   retry: () => void;
@@ -91,6 +94,8 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
   const { simulatedOffline, setSimulatedOffline } = store;
   const online = networkOnline && store.online;
   const pending = store.pendingReports;
+  const { pendingWrites } = useOpsEvents();
+  const waiting = pending.length + pendingWrites;
 
   // Nu lăsăm coada blocată dacă utilizatorul părăsește aplicația de teren cu simularea pornită.
   useEffect(() => () => setSimulatedOffline(false), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -139,7 +144,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
       ? "error"
       : !online
         ? "offline"
-        : pending.length > 0
+        : waiting > 0 || !store.fresh
           ? "syncing"
           : "online";
 
@@ -152,6 +157,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
         setSimulatedOffline,
         state,
         pending,
+        waiting,
         myReportIds,
         reportIncident,
         // Store-ul reîncearcă singur la 5 s; sync() încearcă acum.

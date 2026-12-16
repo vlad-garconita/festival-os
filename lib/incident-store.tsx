@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { teamPing } from "./dispatch/ping";
 import { DIRECTOR, applyDraft, cleanDraft, directorCode, teamChanges, type DirectorDraft } from "./director";
 import { RECALL, useOpsEvents, type OpsEvent } from "./field/events";
+import { incidentsToKeep, readCopy, writeCopy } from "./local-copy";
 import { loadAllPages } from "./pages";
 import { withDecisionNames } from "./hierarchy";
 import { teamName } from "./labels";
@@ -22,6 +23,10 @@ interface IncidentStore {
   pendingReports: IncidentReport[];
   loading: boolean;
   online: boolean;
+  /** datele de pe ecran au venit de pe server, nu doar din copia de pe dispozitiv; fără asta nu pornește nimic automat */
+  fresh: boolean;
+  /** ultima dată când am știut sigur că datele sunt la zi */
+  syncedAt: string | null;
   simulatedOffline: boolean;
   setSimulatedOffline: (value: boolean) => void;
   sync: () => void;
@@ -56,6 +61,9 @@ type Change = { type: "save"; incident: Incident } | { type: "delete"; id: strin
 const COLUMNS = "id, description, zone_id, pos_x, pos_y, photo_url, reported_by, status, triage, team_id, history";
 const REQUEST_TIMEOUT = 8000;
 const RETRY_INTERVAL = 5000;
+const COPY_KEY = "incidents";
+const COPY_DELAY = 1000;
+const COPY_REFRESH = 60_000;
 const DUPLICATE_KEY = "23505";
 const WRONG_CODE = "42501";
 const INVALID_DATA = /^(22|23502|23514)/;
@@ -148,9 +156,14 @@ async function toLocalIncident(report: OutboxReport): Promise<Incident> {
 
 export function IncidentProvider({ children }: { children: ReactNode }) {
   const [incidents, setIncidents] = useState<Incident[]>(supabase ? [] : DEMO_INCIDENTS);
+  const { events, add, setPaused: setJournalPaused } = useOpsEvents();
   const [loading, setLoading] = useState(supabase !== null);
   const [online, setOnline] = useState(true);
   const [simulatedOffline, setSimulatedOfflineState] = useState(false);
+  const [fresh, setFresh] = useState(supabase === null);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
+  const contactAt = useRef<string | null>(null);
+  const reachable = useRef(false);
   const paused = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const pendingReports = useOutbox();
@@ -171,6 +184,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     changesDuringRefresh.current = [];
 
     async function load() {
+      const startedAt = new Date().toISOString();
       const { data, error: loadError } = await loadAllPages<IncidentRow, unknown>((from, to) =>
         client
           .from("incidents")
@@ -182,7 +196,14 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       );
       setLoading(false);
       setOnline(!loadError);
-      if (loadError || paused.current) return;
+      reachable.current = !loadError;
+      if (loadError || paused.current) {
+        setSyncedAt(contactAt.current);
+        return;
+      }
+      contactAt.current = startedAt;
+      setSyncedAt(startedAt);
+      setFresh(true);
       const loaded = (data as IncidentRow[]).map(fromRow);
       setIncidents(changesDuringRefresh.current.reduce(applyChange, loaded));
     }
@@ -229,8 +250,41 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
   function setSimulatedOffline(value: boolean) {
     paused.current = value;
     setSimulatedOfflineState(value);
-    if (!value) sync();
+    setJournalPaused(value);
+    setSyncedAt(contactAt.current);
+    if (value) return;
+    if (supabase) setFresh(false);
+    sync();
   }
+
+  // La deschidere arătăm imediat ultimele date de pe dispozitiv, până răspunde serverul.
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void readCopy<Incident>(COPY_KEY).then((copy) => {
+      if (cancelled || !copy || contactAt.current) return;
+      contactAt.current = copy.savedAt;
+      setSyncedAt(copy.savedAt);
+      setIncidents((current) => current.reduce((list, incident) => applyChange(list, { type: "save", incident }), copy.items));
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !fresh) return;
+    const save = () => {
+      if (contactAt.current) void writeCopy(COPY_KEY, { savedAt: contactAt.current, items: incidentsToKeep(incidents) });
+    };
+    const soon = setTimeout(save, COPY_DELAY);
+    const often = setInterval(save, COPY_REFRESH);
+    return () => {
+      clearTimeout(soon);
+      clearInterval(often);
+    };
+  }, [fresh, incidents]);
 
   useEffect(() => {
     if (!supabase) {
@@ -241,6 +295,8 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     let subscribed = false;
 
     function handleOffline() {
+      reachable.current = false;
+      setSyncedAt(contactAt.current);
       setOnline(false);
     }
 
@@ -264,7 +320,8 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       });
 
     const retry = setInterval(() => {
-      if (!subscribed) void refresh();
+      if (!subscribed || !reachable.current) void refresh();
+      else if (!paused.current) contactAt.current = new Date().toISOString();
       if (readOutbox().length > 0) void sendPending();
     }, RETRY_INTERVAL);
 
@@ -312,7 +369,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       return true;
     }
 
-    const { data, error: updateError } = await supabase
+    const update = supabase
       .from("incidents")
       .update({
         status: to,
@@ -320,7 +377,10 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
         ...(fields.teamId && { team_id: fields.teamId }),
       })
       .eq("id", incidentId)
-      .eq("status", from)
+      .eq("status", from);
+    // Echipa începe și închide doar sarcina pe care o vede: directorul o poate muta între timp la alta.
+    const shownTeam = fields.triage || fields.teamId ? null : incidents.find((item) => item.id === incidentId)?.teamId;
+    const { data, error: updateError } = await (shownTeam ? update.eq("team_id", shownTeam) : update)
       .select(COLUMNS)
       .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
     if (updateError) {
@@ -344,7 +404,7 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
       .maybeSingle();
     const row = existing as IncidentRow | null;
     if (row) apply({ type: "save", incident: fromRow(row) });
-    if (row?.status === to && (!fields.teamId || row.team_id === fields.teamId)) return true;
+    if (row?.status === to && (!fields.teamId || row.team_id === fields.teamId) && (!shownTeam || row.team_id === shownTeam)) return true;
     setError("Altcineva a actualizat deja acest incident.");
     return false;
   }
@@ -366,8 +426,6 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     if (rejected.current.has(report.id)) return "respins";
     return readOutbox().some((item) => item.id === report.id) ? "in_asteptare" : "trimis";
   }
-
-  const { events, add } = useOpsEvents();
 
   async function unlockDirector(code: string) {
     if (!supabase) return "ok" as const;
@@ -467,6 +525,8 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     pendingReports,
     loading,
     online: online && !simulatedOffline,
+    fresh,
+    syncedAt,
     simulatedOffline,
     setSimulatedOffline,
     sync,

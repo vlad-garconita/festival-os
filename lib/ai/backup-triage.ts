@@ -38,8 +38,8 @@ export function useBackupTriage() {
     }
 
     const timer = setInterval(() => {
-      const { incidents, online } = latest.current;
-      if (!online) return;
+      const { incidents, online, fresh } = latest.current;
+      if (!online || !fresh) return;
       for (const incident of incidents) {
         if (incident.status !== "raportat") continue;
         const job = jobs.current.get(incident.id);

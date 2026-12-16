@@ -1,14 +1,63 @@
 // Service worker pentru aplicația de teren (înregistrat doar în build-ul de producție).
-// Strategie: rețea întâi, cache ca rezervă. Așa aplicația se deschide și fără internet
-// după ce a fost încărcată o dată. Rapoartele offline NU trec pe aici: stau în IndexedDB.
-const CACHE = "festival-os-field-v1";
-const SHELL = ["/field", "/field/tasks", "/field/report", "/field/scan", "/field/reports", "/field/map", "/field/profile"];
+// - Fișierele aplicației au nume unic la fiecare versiune: se iau direct de pe telefon.
+// - Paginile vin din rețea; dacă nu răspunde în 3 secunde sau deloc, se deschide copia de pe telefon.
+// Datele (incidente, rapoarte, răspunsuri) NU trec pe aici: stau în IndexedDB și localStorage.
+const CACHE = "festival-os-field-v2";
+const SLOW_MS = 3000;
+const LIST = "/__offline-list";
+const SHELL = [
+  "/field",
+  "/field/tasks",
+  "/field/report",
+  "/field/scan",
+  "/field/reports",
+  "/field/map",
+  "/field/profile",
+  "/field/notifications",
+  "/field/team",
+  "/field/manager",
+];
+const ASSET = /static\/(?:chunks|media)\/[\w.~/-]+\.(?:js|css|woff2|png|svg|jpg|webp|ico)/g;
+const CSS_MEDIA = /\.\.\/media\/[\w.~-]+/g;
+
+const isAsset = (path) => path.startsWith("/_next/static/");
+const findCached = (cache, path) => cache.match(path, { ignoreVary: true, ignoreSearch: isAsset(path) });
+
+function assetsIn(text) {
+  const found = [...(text.match(ASSET) ?? []), ...(text.match(CSS_MEDIA) ?? []).map((item) => item.replace("../", "static/"))];
+  return found.map((item) => `/_next/${item}`);
+}
+
+// Descarcă paginile și tot ce le trebuie, inclusiv harta, care se încarcă separat.
+async function prepare() {
+  const cache = await caches.open(CACHE);
+  const needed = new Set(SHELL);
+  for (const path of needed) {
+    let response = isAsset(path) ? await findCached(cache, path) : undefined;
+    if (!response) {
+      response = await fetch(path).catch(() => undefined);
+      if (!response?.ok) continue;
+      await cache.put(path, response.clone());
+    }
+    if (/\.(woff2|png|svg|jpg|webp|ico)$/.test(path)) continue;
+    for (const asset of assetsIn(await response.text())) needed.add(asset);
+  }
+  await cache.put(LIST, new Response(JSON.stringify([...needed])));
+  return check();
+}
+
+async function check() {
+  const cache = await caches.open(CACHE);
+  const list = await cache.match(LIST);
+  if (!list) return { ready: false, missing: SHELL.length };
+  const found = await Promise.all((await list.json()).map((path) => findCached(cache, path)));
+  const missing = found.filter((item) => !item).length;
+  return { ready: missing === 0, missing };
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+    prepare()
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
@@ -23,24 +72,63 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  const [port] = event.ports;
+  const work = event.data === "pregateste" ? prepare() : check();
+  event.waitUntil(work.catch(() => ({ ready: false, missing: SHELL.length })).then((answer) => port?.postMessage(answer)));
+});
+
+const noAnswer = () => new Response("Offline", { status: 503 });
+const afterSlow = () => new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+
+/** Rețeaua, dar după 3 secunde copia, dacă există. Răspunsul întârziat tot se salvează pentru data viitoare. */
+async function networkOrCopy(event, path) {
+  const cache = await caches.open(CACHE);
+  const network = fetch(event.request).then(
+    (response) => {
+      if (response.ok && !response.redirected) event.waitUntil(cache.put(path, response.clone()));
+      return response;
+    },
+    () => null,
+  );
+  event.waitUntil(network);
+  const copy = await findCached(cache, path);
+  const first = copy ? await Promise.race([network, afterSlow()]) : await network;
+  return first ?? copy ?? null;
+}
+
+async function page(event, path) {
+  const response = await networkOrCopy(event, path);
+  if (response) return response;
+  if (!path.startsWith("/field")) return noAnswer();
+  // Un incident se vede întreg și în lista de sarcini, care e mereu pe telefon.
+  return Response.redirect(path.startsWith("/field/incident/") ? "/field/tasks" : "/field", 302);
+}
+
+// Trecerea între pagini în aplicație. Fără răspuns, Next deschide pagina întreagă, iar ea vine din copie.
+async function transition(event, path) {
+  const network = fetch(event.request).catch(() => null);
+  const copy = await findCached(await caches.open(CACHE), path);
+  return (copy ? await Promise.race([network, afterSlow()]) : await network) ?? noAnswer();
+}
+
+async function asset(event, path) {
+  const cache = await caches.open(CACHE);
+  const copy = await findCached(cache, path);
+  if (copy) return copy;
+  const response = await fetch(event.request);
+  if (response.ok) event.waitUntil(cache.put(path, response.clone()));
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const path = url.pathname;
 
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches
-          .match(request)
-          .then((cached) => cached || (request.mode === "navigate" ? caches.match("/field") : undefined))
-          .then((response) => response || new Response("Offline", { status: 503 })),
-      ),
-  );
+  if (isAsset(path)) event.respondWith(asset(event, path));
+  else if (request.mode === "navigate") event.respondWith(page(event, path));
+  else if (request.headers.has("rsc")) event.respondWith(transition(event, path));
+  else event.respondWith(networkOrCopy(event, path).then((response) => response ?? noAnswer()));
 });

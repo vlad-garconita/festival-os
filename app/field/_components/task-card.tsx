@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
 import { autoDispatchEvent } from "@/lib/dispatch/plan";
-import { claimedBy, hasArrived, lastAnswer, useOpsEvents, type StaffAnswer } from "@/lib/field/events";
+import { claimedBy, hasArrived, lastAnswer, useOpsEvents, type StaffAnswer, type WriteResult } from "@/lib/field/events";
 import { useFieldSession } from "@/lib/field/session";
+import { useFieldSync } from "@/lib/field/sync";
 import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, departmentName, formatTime, teamName, zoneName } from "@/lib/labels";
 import type { Incident } from "@/lib/types";
@@ -27,6 +28,12 @@ const DISPLAY: Record<DisplayStatus, { label: string; color: string; live: boole
   completed: { label: "Finalizată", color: "var(--color-done)", live: false, progress: 100 },
 };
 
+const ANSWER_PROBLEM = {
+  pe_telefon: { tone: "warning", title: "Salvat pe telefon", description: "Încă nu îl vede nimeni. Pleacă singur când revine internetul." },
+  respins: { tone: "error", title: "Răspunsul nu a fost acceptat", description: "Poate incidentul a fost șters între timp." },
+  nesalvat: { tone: "error", title: "Nu s-a salvat", description: "Anunță prin stație și încearcă din nou." },
+} as const;
+
 function since(iso: string | undefined) {
   if (!iso) return null;
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -34,9 +41,12 @@ function since(iso: string | undefined) {
 }
 
 export function TaskCard({ task, view = "assigned", compact = false }: { task: Incident; view?: TaskView; compact?: boolean }) {
-  const { setTeamStatus } = useIncidents();
+  const { setTeamStatus, fresh } = useIncidents();
   const { events, add } = useOpsEvents();
   const { team, session, canRunTasks } = useFieldSession();
+  const sync = useFieldSync();
+  // Cât vedem doar copia de pe telefon, ne purtăm ca fără internet: sarcina poate fi deja a altcuiva.
+  const online = sync.online && fresh;
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -49,6 +59,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
   // Sprijinul nu începe și nu închide intervenția în locul echipei principale, decât dacă ea a refuzat.
   const mainAnswer = task.teamId ? lastAnswer(events, task.id, task.teamId) : null;
   const leads = team !== null && (task.teamId === team.id || mainAnswer === "NU_POT" || mainAnswer === "OCUPAT");
+  const promised = myAnswer === "POT" || myAnswer === "INTARIRI";
   const approvedAt = [...task.history].reverse().find((entry) => entry.status === "aprobat")?.at;
 
   const display: DisplayStatus =
@@ -63,9 +74,9 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
             : "assigned";
   const step = DISPLAY[display];
 
-  async function respond(answer: StaffAnswer, note?: string) {
-    if (!team) return;
-    await add({ incident_id: task.id, kind: "response", team_id: team.id, actor: session?.name ?? team.name, payload: { answer, note: note ?? null } });
+  async function respond(answer: StaffAnswer, note?: string): Promise<WriteResult> {
+    if (!team) return "nesalvat";
+    return add({ incident_id: task.id, kind: "response", team_id: team.id, actor: session?.name ?? team.name, payload: { answer, note: note ?? null } });
   }
 
   async function run(label: string, action: () => Promise<boolean>, success: { title: string; description?: string }) {
@@ -80,6 +91,18 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
     }
   }
 
+  /** Un răspuns care n-a plecat încă nu e văzut de nimeni: spunem asta, nu „managerul vede”. */
+  async function answerWith(label: string, action: () => Promise<WriteResult>, sent: { title: string; description: string }) {
+    setBusy(label);
+    const result = await action();
+    setBusy(null);
+    toast(result === "trimis" ? { tone: "success", ...sent } : ANSWER_PROBLEM[result]);
+    if (result === "trimis" && "vibrate" in navigator) navigator.vibrate([12, 40, 12]);
+  }
+
+  // Fără internet nu schimbăm starea incidentului (poate a fost mutat la altă echipă), doar anunțăm că venim.
+  const promise = () => answerWith("start", () => respond("POT"), { title: "Răspuns trimis", description: "Centrul de comandă vede că vii." });
+
   const start = () =>
     run("start", async () => {
       const ok = await setTeamStatus(task.id, "in_lucru");
@@ -90,30 +113,22 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
   const complete = () => run("complete", () => setTeamStatus(task.id, "rezolvat"), { title: "Sarcină finalizată", description: task.triage?.type ?? task.id });
 
   const decline = (answer: "NU_POT" | "OCUPAT") =>
-    run(answer, async () => {
-      await respond(answer);
-      return true;
-    }, { title: answer === "OCUPAT" ? "Marcat: ocupat" : "Marcat: nu pot", description: "Managerul poate notifica următoarea echipă." });
+    answerWith(answer, () => respond(answer), { title: answer === "OCUPAT" ? "Marcat: ocupat" : "Marcat: nu pot", description: "Managerul poate notifica următoarea echipă." });
 
-  const reinforce = () =>
-    run("intariri", async () => {
-      await respond("INTARIRI");
-      return true;
-    }, { title: "Întăriri cerute", description: "Managerul primește cererea și poate trimite valul următor." });
+  const reinforce = () => answerWith("intariri", () => respond("INTARIRI"), { title: "Întăriri cerute", description: "Managerul primește cererea și poate trimite valul următor." });
 
-  const arrive = () =>
-    run("sosit", async () => {
-      await respond("SOSIT");
-      return true;
-    }, { title: "Ai ajuns", description: "Managerul și centrul de comandă văd că echipa e la incident." });
+  const arrive = () => answerWith("sosit", () => respond("SOSIT"), { title: "Ai ajuns", description: "Managerul și centrul de comandă văd că echipa e la incident." });
 
   const claim = () =>
-    run("claim", async () => {
-      if (!team) return false;
-      await add({ incident_id: task.id, kind: "claim", team_id: team.id, actor: session?.name ?? team.name, payload: {} });
-      await respond("POT");
-      return true;
-    }, { title: "Sarcină preluată", description: "Ești în echipa de sprijin pentru acest incident." });
+    answerWith(
+      "claim",
+      async () => {
+        if (!team) return "nesalvat";
+        const claimed = await add({ incident_id: task.id, kind: "claim", team_id: team.id, actor: session?.name ?? team.name, payload: {} });
+        return claimed === "trimis" || claimed === "pe_telefon" ? respond("POT") : claimed;
+      },
+      { title: "Sarcină preluată", description: "Ești în echipa de sprijin pentru acest incident." },
+    );
 
   return (
     <GlassCard depth="card" lift glow={accent} className="p-4">
@@ -211,9 +226,20 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
           )}
           {view === "assigned" && leads && task.status === "aprobat" && (
             <>
-              <MagneticButton variant="primary" block onClick={start} disabled={busy !== null}>
-                {busy === "start" ? "Se salvează…" : "Începe intervenția"}
-              </MagneticButton>
+              {online ? (
+                <MagneticButton variant="primary" block onClick={start} disabled={busy !== null}>
+                  {busy === "start" ? "Se salvează…" : "Începe intervenția"}
+                </MagneticButton>
+              ) : promised ? (
+                <MagneticButton variant="secondary" block onClick={arrive} disabled={busy !== null || arrived}>
+                  {arrived ? "Ai marcat că ai ajuns" : "Am ajuns la incident"}
+                </MagneticButton>
+              ) : (
+                <MagneticButton variant="primary" block onClick={promise} disabled={busy !== null}>
+                  Anunță că venim
+                </MagneticButton>
+              )}
+              {!online && <p className="text-xs leading-relaxed text-muted">Când revine internetul, apasă „Începe intervenția”.</p>}
               <div className="grid grid-cols-2 gap-2">
                 <MagneticButton variant="ghost" block onClick={() => decline("NU_POT")} disabled={busy !== null}>
                   Nu pot
@@ -231,12 +257,13 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
           )}
           {view === "assigned" && leads && task.status === "in_lucru" && (
             <div className="grid grid-cols-[2fr_1fr] gap-2">
-              <MagneticButton variant="success" block onClick={complete} disabled={busy !== null}>
+              <MagneticButton variant="success" block onClick={complete} disabled={busy !== null || !online}>
                 {busy === "complete" ? "Se salvează…" : "Finalizează"}
               </MagneticButton>
               <MagneticButton variant="danger" block onClick={reinforce} disabled={busy !== null}>
                 Întăriri
               </MagneticButton>
+              {!online && <p className="col-span-2 text-xs leading-relaxed text-muted">Finalizarea are nevoie de internet.</p>}
             </div>
           )}
         </div>

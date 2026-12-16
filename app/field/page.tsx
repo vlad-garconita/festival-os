@@ -79,7 +79,7 @@ export default function FieldHome() {
 
       {!online && (
         <GlassCard depth="card" glow="var(--color-high)" className="p-4 text-sm leading-relaxed">
-          Ești offline. Poți raporta în continuare: rapoartele rămân pe telefon și pleacă singure când revine conexiunea. Până atunci, centrul de comandă nu le vede.
+          Ești offline. Poți raporta și răspunde la sarcini în continuare: totul rămâne pe telefon și pleacă singur când revine conexiunea. Până atunci, centrul de comandă nu vede nimic din ele.
         </GlassCard>
       )}
 

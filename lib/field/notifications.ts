@@ -203,12 +203,13 @@ export function useNotifications() {
 // Confirmarea livrării: când telefonul echipei primește un ping, scrie „ack” în jurnal.
 // Doar așa managerul vede „livrat”.
 export function useDeliveryAcks() {
-  const { events, add } = useOpsEvents();
+  const { events, add, mode } = useOpsEvents();
   const { team, session } = useFieldSession();
   const acked = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!team) return;
+    // din copia de pe telefon nu confirmăm nimic: poate am confirmat deja
+    if (!team || mode === "loading") return;
     const fresh = events.filter(
       (event) => event.kind === "ping" && event.team_id === team.id && !acked.current.has(event.id) && !deliveredTo(events, event.id),
     );
@@ -224,5 +225,5 @@ export function useDeliveryAcks() {
       });
     }
     // Sunetul și vibrația pe nivel de gravitate le face alerta de urgență (emergency-alert.tsx).
-  }, [add, events, session?.name, team]);
+  }, [add, events, mode, session?.name, team]);
 }

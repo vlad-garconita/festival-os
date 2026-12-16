@@ -248,7 +248,7 @@ export function useAutoDispatch({ graceMs, preferredIds = [], enabled = true }: 
     const timer = setInterval(() => {
       if (busy.current) return;
       const { store: s, ops: o, preferredIds: preferred } = latest.current;
-      if (!s.online || o.mode === "loading") return;
+      if (!s.online || !s.fresh || o.mode === "loading") return;
       const now = Date.now();
 
       for (const incident of s.incidents) {

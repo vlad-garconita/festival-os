@@ -81,8 +81,20 @@ Payload-uri: `ping { role: "assigned" | "reinforcement", wave, message, alert_in
 
 ## Stări de sincronizare afișate
 
-`Online`, `Offline`, `Sincronizare` (sunt rapoarte în coadă), `Eroare sync` (eroare raportată de store), `Mod demo local` (fără Supabase).
+`Online`, `Offline`, `Sincronizare` (sunt rapoarte sau răspunsuri în coadă), `Eroare sync` (eroare raportată de store), `Mod demo local` (fără Supabase).
 Din Profil se poate porni „Simulează offline”: oprește trimiterea, primirea și schimbarea statusului, apoi coada pleacă singură la dezactivare.
+
+## Fără internet
+
+- **Paginile** (`public/sw.js`): fișierele aplicației se iau de pe telefon; paginile vin din rețea, iar după 3 secunde fără răspuns
+  din copie. Profil → „Pregătit pentru offline” arată dacă totul e descărcat.
+- **Datele** (`lib/local-copy.ts`): ultimele incidente și jurnalul stau în IndexedDB. Copia e doar pentru afișare, cu „Date de la ora X”.
+  Cât timp `fresh` e fals (serverul n-a confirmat încă), dispeceratul automat și analiza AI stau oprite.
+- **Răspunsurile** (`lib/field/events.tsx`): se scriu întâi pe telefon, apoi pe server. `add()` întoarce `trimis`, `pe_telefon`,
+  `respins` sau `nesalvat`; interfața spune „trimis” doar la primul.
+- **Doar cu internet**: „Începe intervenția”, „Finalizează”, aprobările și acțiunile directorului. Fără internet echipa poate trimite
+  „Anunță că venim” și „Am ajuns”. La început și la final se verifică și echipa, ca nimeni să nu închidă o sarcină mutată.
+- Fără internet nu vin sarcini noi și nici alerte. Pentru urgențe rămân stațiile radio.
 
 ## Rute
 

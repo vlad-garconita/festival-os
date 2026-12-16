@@ -9,13 +9,13 @@ import { useFieldSync } from "./sync";
 // Telefonul care a raportat cere o singură dată analiza pentru fiecare raport al lui încă neanalizat.
 // Dacă și centrul de comandă o cere, actualizarea condiționată (status = 'raportat') previne dublarea.
 export function useAutoTriage() {
-  const { incidents, live } = useIncidents();
+  const { incidents, live, fresh } = useIncidents();
   const { myReportIds, online } = useFieldSync();
   const { runInitialTriage } = useAIActions();
   const attempted = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!online) return;
+    if (!online || !fresh) return;
     const waiting = incidents.filter(
       (incident) => incident.status === "raportat" && myReportIds.includes(incident.id) && !attempted.current.has(incident.id),
     );
@@ -23,5 +23,5 @@ export function useAutoTriage() {
       attempted.current.add(incident.id);
       void runInitialTriage(incident);
     }
-  }, [incidents, live, myReportIds, online, runInitialTriage]);
+  }, [fresh, incidents, live, myReportIds, online, runInitialTriage]);
 }

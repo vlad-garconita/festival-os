@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useBackupTriage } from "@/lib/ai/backup-triage";
 import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
 import { useOpsEvents } from "@/lib/field/events";
+import { dataAge } from "@/lib/local-copy";
 import { useIncidents } from "@/lib/incident-store";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
@@ -93,6 +94,7 @@ interface DashboardProps {
 export function Dashboard({ incidents, live, online }: DashboardProps) {
   const now = useNow();
   const { events } = useOpsEvents();
+  const { syncedAt } = useIncidents();
   const newIds = useNewArrivals(incidents, now);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState(NO_FILTER);
@@ -108,7 +110,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
       <h1 className="sr-only">Centru de comandă</h1>
       {/* pe tot ecranul, locul e al hărții; aceleași numere sunt în filtrele ei */}
       <div className="in-[:fullscreen]:hidden">
-        <KpiStrip summary={summary} live={live} online={online} />
+        <KpiStrip summary={summary} live={live} online={online} age={now === null ? null : dataAge(syncedAt, now)} />
       </div>
 
       <div className={`grid flex-1 gap-3 md:grid-cols-2 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${columns(panels.list, selected !== null)}`}>

@@ -4,6 +4,8 @@ import { surfaceClass } from "@/components/ui/surface";
 import { formatDuration, type CommandCenterSummary } from "./metrics";
 
 interface KpiStripProps {
+  /** de când sunt datele, dacă nu mai vin altele */
+  age?: string | null;
   /** `null` cât timp datele se încarcă */
   summary: CommandCenterSummary | null;
   /** conectat la baza de date comună (Supabase) */
@@ -82,12 +84,12 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
 
 const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Echipe disponibile"];
 
-export function KpiStrip({ summary, live, online }: KpiStripProps) {
+export function KpiStrip({ summary, live, online, age }: KpiStripProps) {
   const connection: { label: string; detail: string; tone: StatusTone; live: boolean } = !live
     ? { label: "Date locale", detail: "doar în această fereastră", tone: "low", live: false }
     : online
       ? { label: "Sincronizare live", detail: "actualizare în timp real", tone: "accent", live: true }
-      : { label: "Fără conexiune", detail: "ultimele date primite", tone: "high", live: false };
+      : { label: "Fără conexiune", detail: age ?? "ultimele date primite", tone: "high", live: false };
 
   return (
     <section aria-label="Indicatori operaționali" className={`${surfaceClass("panel")} flex shrink-0 flex-col overflow-hidden xl:flex-row`}>
@@ -120,10 +122,10 @@ export function KpiStrip({ summary, live, online }: KpiStripProps) {
             })}
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline px-5 py-2.5 xl:px-4 xl:py-2 xl:w-44 xl:shrink-0 xl:flex-col xl:flex-nowrap xl:items-start xl:justify-center xl:gap-1 xl:border-l xl:border-t-0">
-        <p role="status" className="flex items-center gap-2 text-sm">
+        <p role="status" className="flex flex-wrap items-center gap-x-2 text-sm">
           <StatusDot tone={connection.tone} live={connection.live} />
-          <span className="font-semibold">{connection.label}</span>
-          <span className="text-fg-muted xl:hidden">· {connection.detail}</span>
+          <span className="whitespace-nowrap font-semibold">{connection.label}</span>
+          <span className={`text-fg-muted ${live && !online ? "xl:basis-full" : "xl:hidden"}`}><span className="xl:hidden">· </span>{connection.detail}</span>
         </p>
         <Badge>Date simulate</Badge>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { eventsToKeep, readCopy, writeCopy } from "@/lib/local-copy";
 import { newIncidentId } from "@/lib/id";
 import { loadAllPages, PAGE } from "@/lib/pages";
 import { supabase } from "@/lib/supabase";
@@ -25,6 +26,9 @@ export interface OpsEvent {
   created_at: string;
 }
 
+/** Unde a ajuns o scriere: pe server, doar pe telefon (pleacă singură), refuzată de server sau deloc. */
+export type WriteResult = "trimis" | "pe_telefon" | "respins" | "nesalvat";
+
 export type EventsMode = "supabase" | "local" | "loading";
 
 interface EventsStore {
@@ -34,7 +38,9 @@ interface EventsStore {
   log: OpsEvent[];
   mode: EventsMode;
   pendingWrites: number;
-  add: (event: Omit<OpsEvent, "id" | "created_at"> & { id?: string }) => Promise<OpsEvent>;
+  add: (event: Omit<OpsEvent, "id" | "created_at"> & { id?: string }) => Promise<WriteResult>;
+  /** „Simulează offline”: nimic nu mai pleacă și nu mai vine până la reluare */
+  setPaused: (paused: boolean) => void;
 }
 
 const LOCAL_KEY = "festival-os.field.events";
@@ -45,6 +51,9 @@ const MISSING_TABLE = new Set(["PGRST205", "42P01"]);
 const REJECTED = /^(22|23)/;
 const RETRY_MS = 5000;
 const REQUEST_TIMEOUT = 8000;
+const DUPLICATE_KEY = "23505"; // a ajuns deja pe server
+const COPY_KEY = "events";
+const COPY_DELAY = 1000;
 
 function readList(key: string): OpsEvent[] {
   try {
@@ -56,8 +65,15 @@ function readList(key: string): OpsEvent[] {
 }
 
 function writeList(key: string, list: OpsEvent[]) {
-  localStorage.setItem(key, JSON.stringify(list.slice(-500)));
+  try {
+    localStorage.setItem(key, JSON.stringify(list.slice(-500)));
+    return true;
+  } catch {
+    return false;
+  }
 }
+
+const isRefused = (code: string | undefined) => REJECTED.test(code ?? "") && code !== DUPLICATE_KEY;
 
 function merge(current: OpsEvent[], incoming: OpsEvent[]) {
   const byId = new Map(current.map((event) => [event.id, event]));
@@ -73,6 +89,8 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
   const [pendingWrites, setPendingWrites] = useState(0);
   const modeRef = useRef(mode);
   const channelRef = useRef<BroadcastChannel | null>(null);
+  const paused = useRef(false);
+  const resume = useRef<() => void>(() => undefined);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
@@ -83,7 +101,18 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     // Ce aștepta să plece spre server rămâne în copia locală.
     writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), readList(OUTBOX_KEY)));
     writeList(OUTBOX_KEY, []);
+    setPendingWrites(0);
     setEvents((current) => merge(current, readList(LOCAL_KEY)));
+  }, []);
+
+  /** Scrierea a primit un răspuns clar de la server. Una refuzată dispare și de pe ecran. */
+  const settle = useCallback((id: string, refused: boolean) => {
+    writeList(
+      OUTBOX_KEY,
+      readList(OUTBOX_KEY).filter((item) => item.id !== id),
+    );
+    setPendingWrites(readList(OUTBOX_KEY).length);
+    if (refused) setEvents((current) => current.filter((item) => item.id !== id));
   }, []);
 
   // Trimite înregistrările scrise cât timp nu era internet (id-ul e generat local: fără duplicate).
@@ -91,15 +120,13 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     if (!supabase || modeRef.current !== "supabase") return;
     const outbox = readList(OUTBOX_KEY);
     for (const event of outbox) {
+      if (paused.current) break;
       const { error } = await supabase.from("incident_events").insert(event).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
       if (error && !REJECTED.test(error.code ?? "")) break;
-      writeList(
-        OUTBOX_KEY,
-        readList(OUTBOX_KEY).filter((item) => item.id !== event.id),
-      );
+      settle(event.id, isRefused(error?.code));
     }
     setPendingWrites(readList(OUTBOX_KEY).length);
-  }, []);
+  }, [settle]);
 
   useEffect(() => {
     const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL) : null;
@@ -110,6 +137,7 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     channel?.addEventListener("message", onLocal);
     window.addEventListener("storage", onLocal);
 
+    resume.current = switchToLocal;
     if (!supabase) {
       // Citim copia locală după montare (localStorage nu există la randarea pe server).
       void Promise.resolve().then(switchToLocal);
@@ -122,14 +150,25 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
     const client = supabase;
     let cancelled = false;
     let subscribed = false;
+    // Până răspunde serverul arătăm copia de pe dispozitiv și ce n-a plecat încă. `mode` rămâne „loading”.
+    let copied = new Set<string>();
+    void readCopy<OpsEvent>(COPY_KEY).then((copy) => {
+      if (cancelled) return;
+      const waiting = readList(OUTBOX_KEY);
+      setPendingWrites(waiting.length);
+      const saved = modeRef.current === "loading" && copy ? copy.items : [];
+      copied = new Set(saved.map((event) => event.id));
+      setEvents((current) => merge(merge(saved, current), waiting));
+    });
     async function load() {
+      if (paused.current) return;
       const { data, error } = await client
         .from("incident_events")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(PAGE)
         .abortSignal(AbortSignal.timeout(8000));
-      if (cancelled) return;
+      if (cancelled || paused.current) return;
       if (error && MISSING_TABLE.has(error.code ?? "")) return switchToLocal();
       if (error) return; // rețea: reîncercăm la următorul interval
       // Jurnalul e mai lung de o pagină: pentru incidentele deschise avem nevoie de tot, altfel dispar trasee și răspunsuri.
@@ -152,14 +191,16 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
       setMode("supabase");
       modeRef.current = "supabase";
       // Ce s-a scris local înainte (offline) rămâne vizibil până ajunge pe server.
-      setEvents((current) => merge(merge(current, [...open, ...(data as OpsEvent[])]), readList(OUTBOX_KEY)));
+      const fromCopy = copied;
+      copied = new Set();
+      setEvents((current) => merge(merge(current.filter((event) => !fromCopy.has(event.id)), [...open, ...(data as OpsEvent[])]), readList(OUTBOX_KEY)));
       void flush();
     }
 
     const realtime = client
       .channel("incident_events")
       .on<OpsEvent>("postgres_changes", { event: "INSERT", schema: "public", table: "incident_events" }, (payload) => {
-        setEvents((current) => merge(current, [payload.new]));
+        if (!paused.current) setEvents((current) => merge(current, [payload.new]));
       })
       .subscribe((status) => {
         subscribed = status === "SUBSCRIBED";
@@ -167,6 +208,7 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
         if (subscribed && modeRef.current === "supabase") void load();
       });
 
+    resume.current = () => void (modeRef.current === "local" ? switchToLocal() : load());
     void load();
     const retry = setInterval(() => {
       if (modeRef.current === "loading" || (modeRef.current === "supabase" && !subscribed)) void load();
@@ -189,23 +231,40 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
       const event: OpsEvent = { ...input, id: input.id ?? newIncidentId(), created_at: new Date().toISOString() };
       setEvents((current) => merge(current, [event]));
 
-      if (modeRef.current === "local" || !supabase) {
-        writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), [event]));
+      if (!paused.current && (modeRef.current === "local" || !supabase)) {
+        const saved = writeList(LOCAL_KEY, merge(readList(LOCAL_KEY), [event]));
         channelRef.current?.postMessage("changed");
-        return event;
+        return saved ? "trimis" : "nesalvat";
       }
-      const { error } = await supabase.from("incident_events").insert(event).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
-      if (error && !REJECTED.test(error.code ?? "")) {
-        writeList(OUTBOX_KEY, merge(readList(OUTBOX_KEY), [event]));
+      // Întâi pe telefon, apoi pe server: dacă aplicația se închide la mijloc, scrierea nu se pierde.
+      const saved = writeList(OUTBOX_KEY, merge(readList(OUTBOX_KEY), [event]));
+      const waiting = () => {
         setPendingWrites(readList(OUTBOX_KEY).length);
-      }
-      return event;
+        return saved ? ("pe_telefon" as const) : ("nesalvat" as const);
+      };
+      if (paused.current || !supabase) return waiting();
+      const { error } = await supabase.from("incident_events").insert(event).abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
+      if (error && !REJECTED.test(error.code ?? "")) return waiting();
+      const refused = isRefused(error?.code);
+      settle(event.id, refused);
+      return refused ? "respins" : "trimis";
     },
-    [],
+    [settle],
   );
 
+  const setPaused = useCallback((value: boolean) => {
+    paused.current = value;
+    if (!value) resume.current();
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "supabase") return;
+    const timer = setTimeout(() => void writeCopy(COPY_KEY, { savedAt: new Date().toISOString(), items: eventsToKeep(events) }), COPY_DELAY);
+    return () => clearTimeout(timer);
+  }, [events, mode]);
+
   const current = useMemo(() => withoutRecalled(events), [events]);
-  return <EventsContext.Provider value={{ events: current, log: events, mode, pendingWrites, add }}>{children}</EventsContext.Provider>;
+  return <EventsContext.Provider value={{ events: current, log: events, mode, pendingWrites, add, setPaused }}>{children}</EventsContext.Provider>;
 }
 
 export function useOpsEvents() {

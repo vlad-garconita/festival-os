@@ -7,22 +7,28 @@ import { useIncidents } from "@/lib/incident-store";
 import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
 import { useAutoTriage } from "@/lib/field/auto-triage";
 import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
+import { askOfflinePages } from "@/lib/field/offline-ready";
 import { useFieldSession } from "@/lib/field/session";
 import { useFieldSync } from "@/lib/field/sync";
 import { BrandLogo } from "@/components/brand";
 import { BottomNav } from "./bottom-nav";
 import { EmergencyAlert } from "./emergency-alert";
 import { SignIn } from "./sign-in";
-import { SyncBadge } from "./sync-badge";
+import { StaleNotice, SyncBadge } from "./sync-badge";
 import { LoadingScreen } from "./ui/loading-screen";
 
 function useServiceWorker() {
   useEffect(() => {
     // Doar în build-ul de producție: în dev, un service worker ar servi cod vechi din cache.
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // fără service worker aplicația merge, doar nu se deschide offline de la zero
-    });
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => askOfflinePages("verifica"))
+      // Prima instalare a putut fi întreruptă de o rețea slabă: descărcăm ce lipsește.
+      .then((pages) => (pages && !pages.ready ? askOfflinePages("pregateste") : pages))
+      .catch(() => {
+        // fără service worker aplicația merge, doar nu se deschide offline de la zero
+      });
   }, []);
 }
 
@@ -89,6 +95,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
         <div className="mx-auto mt-2 flex max-w-md justify-end">
           <SyncBadge />
         </div>
+        <StaleNotice />
         {error && (
           <p role="alert" className="mx-auto mt-2 max-w-md px-2 text-sm text-high">
             {error}

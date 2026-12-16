@@ -14,6 +14,7 @@ import { useIncidents } from "@/lib/incident-store";
 import { SEVERITY_COLOR, SEVERITY_LABEL, formatTime, teamName, zoneName } from "@/lib/labels";
 import { ZONES } from "@/lib/mock-data";
 import type { Incident, Severity } from "@/lib/types";
+import { useToast } from "./ui/toast";
 import { MagneticButton } from "./ui/magnetic-button";
 
 // Alertă de urgență pe tot ecranul. Confirmarea (ACK) oprește sunetul, dar NU rezolvă incidentul:
@@ -110,6 +111,7 @@ export function EmergencyAlert() {
   const { team, session, canRunTasks } = useFieldSession();
   const { prefs } = useNotificationPrefs();
   const router = useRouter();
+  const toast = useToast();
   const announced = useRef(new Set<string>());
   const silent = useRef<ActiveAlert | null>(null);
   const currentRef = useRef<ActiveAlert | undefined>(undefined);
@@ -187,8 +189,13 @@ export function EmergencyAlert() {
     if (answer === "POT" && reinforcement) {
       await add({ incident_id: incident.id, kind: "claim", team_id: team.id, actor: session?.name ?? team.name, payload: {} });
     }
-    await add({ incident_id: incident.id, kind: "response", team_id: team.id, actor: session?.name ?? team.name, payload: { answer, note: "din alerta de urgență" } });
+    const result = await add({ incident_id: incident.id, kind: "response", team_id: team.id, actor: session?.name ?? team.name, payload: { answer, note: "din alerta de urgență" } });
     setBusy(null);
+    if (result === "nesalvat") {
+      toast({ tone: "error", title: "Nu s-a salvat", description: "Anunță prin stație și încearcă din nou." });
+      return;
+    }
+    if (result === "pe_telefon") toast({ tone: "warning", title: "Salvat pe telefon", description: "Încă nu îl vede nimeni. Pleacă singur când revine internetul." });
     done();
     if (answer === "POT") router.push(`/field/incident/${incident.id}`);
   }
