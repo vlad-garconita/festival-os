@@ -80,3 +80,13 @@ Fără auriu; violetul e rezervat AI-ului, deci harta nu îl folosește. Suprasc
 
 - Fără WebGL sau dacă scena 3D eșuează: plan 2D (SVG) cu aceleași zone, alei și incidente (`festival-map-2d.tsx`).
 - `pixelRatio` limitat la 2; pe `mobile` fără umbre și cu mai puține obiecte decorative.
+
+## Sute de incidente
+
+- Incidentele apropiate pe ecran devin o bulă cu număr (`groups.ts`). Numărul de bule depinde de mărimea hărții, nu de numărul de incidente. Inelul arată gravitatea, insigna roșie câte sunt critice.
+- Cele fără pin au un singur contor pe zonă. Nu primesc un loc inventat, oricât mărești.
+- Un incident neanalizat are semnul lui („?”), nu culoarea „scăzută”: poate fi oricât de grav.
+- Filtrul se aplică doar la desenare. Echipele ocupate și traseele se calculează din toate incidentele, iar incidentul ales rămâne vizibil.
+- Bulele sunt butoane DOM peste scenă, iar click-ul îl împarte harta după poziție, ca să poată fi trasă și de pe ele.
+- Incidentele și jurnalul se încarcă în pagini (`lib/pages.ts`): Supabase întoarce cel mult 1000 de rânduri la o cerere.
+- Alt festival: zonele sunt în `lib/mock-data.ts`, aleile și intrările în `layout.ts`. Bulele, filtrele și camera nu depind de ele; clădirile cunoscute sunt în `scene/structures.tsx`, iar o zonă nouă primește una simplă.

@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBackupTriage } from "@/lib/ai/backup-triage";
 import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
 import { useOpsEvents } from "@/lib/field/events";
 import { useIncidents } from "@/lib/incident-store";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
+import { createLocalValue } from "@/lib/field/local-value";
 import { FestivalMap } from "@/components/map-3d/festival-map";
-import { StatusDot } from "@/components/ui/status-dot";
+import { NO_FILTER } from "@/components/map-3d/groups";
+import { Button } from "@/components/ui/button";
 import { surfaceClass } from "@/components/ui/surface";
 import { IncidentDetails } from "./incident-details";
 import { IncidentList } from "./incident-list";
@@ -35,6 +37,30 @@ const PANEL = `${surfaceClass("panel")} overflow-hidden`;
  */
 const MAP_TONES =
   "[--map-panel:#0c1730] [--color-surface:rgb(59_130_255/0.12)] [--color-raised:rgb(59_130_255/0.22)] [--color-line:rgb(140_190_255/0.36)] [--color-ink:var(--color-fg)]";
+
+/** Ce panouri țin deschise lângă hartă, pe dispozitivul ăsta. Detaliile apar singure când alegi un incident. */
+interface Panels {
+  list: boolean;
+  teams: boolean;
+}
+
+const DEFAULT_PANELS: Panels = { list: true, teams: false };
+
+const savedPanels = createLocalValue<Panels>("festival-os.command-center.panels", (raw) => {
+  try {
+    const value = JSON.parse(raw ?? "null") as Partial<Panels> | null;
+    return { list: value?.list !== false, teams: value?.teams === true };
+  } catch {
+    return DEFAULT_PANELS;
+  }
+});
+
+/** Harta ia tot locul rămas. */
+function columns(list: boolean, details: boolean) {
+  if (list && details) return "lg:grid-cols-[20rem_minmax(0,1fr)_24rem]";
+  if (list) return "lg:grid-cols-[20rem_minmax(0,1fr)]";
+  return details ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : "lg:grid-cols-[minmax(0,1fr)]";
+}
 
 export function CommandCenter() {
   const { incidents, loading, live, online } = useIncidents();
@@ -64,59 +90,83 @@ interface DashboardProps {
   online: boolean;
 }
 
-function Dashboard({ incidents, live, online }: DashboardProps) {
+export function Dashboard({ incidents, live, online }: DashboardProps) {
   const now = useNow();
   const { events } = useOpsEvents();
   const newIds = useNewArrivals(incidents, now);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => (incidents.find((incident) => incident.status === "analizat") ?? incidents[0])?.id ?? null,
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState(NO_FILTER);
+  const panels = savedPanels.useValue() ?? DEFAULT_PANELS;
+  const pageRef = useRef<HTMLElement>(null);
   const selected = incidents.find((incident) => incident.id === selectedId) ?? null;
   // Fără ora curentă (la hidratare), `oldestAwaitingDecision` iese `null`; restul nu depinde de ea.
   const summary = summarize(incidents, TEAMS, now ?? 0);
 
   return (
-    <main className={MAIN_CLASS} data-density="console">
+    <main ref={pageRef} className={`${MAIN_CLASS} bg-night`} data-density="console">
       <div aria-hidden className="ds-backdrop" />
       <h1 className="sr-only">Centru de comandă</h1>
-      <KpiStrip summary={summary} live={live} online={online} />
+      {/* pe tot ecranul, locul e al hărții; aceleași numere sunt în filtrele ei */}
+      <div className="in-[:fullscreen]:hidden">
+        <KpiStrip summary={summary} live={live} online={online} />
+      </div>
 
-      <div className="grid flex-1 gap-3 md:grid-cols-2 lg:min-h-0 lg:grid-cols-[20rem_minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]">
-        <section aria-label="Lista incidentelor" className={`${PANEL} order-2 lg:order-none lg:min-h-0`}>
-          <IncidentList
-            incidents={incidents}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            newIds={newIds}
-            now={now}
-          />
-        </section>
+      <div className={`grid flex-1 gap-3 md:grid-cols-2 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${columns(panels.list, selected !== null)}`}>
+        {panels.list && (
+          <section aria-label="Lista incidentelor" className={`${PANEL} order-3 max-lg:h-[32rem] md:order-2 lg:order-none lg:min-h-0`}>
+            <IncidentList
+              incidents={incidents}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              newIds={newIds}
+              now={now}
+              mapFilter={filter}
+              onClearMapFilter={() => setFilter(NO_FILTER)}
+            />
+          </section>
+        )}
 
         <div className="order-1 flex flex-col gap-3 md:col-span-2 lg:order-none lg:col-span-1 lg:min-h-0">
-          <section aria-label="Hartă" className={`${PANEL} flex min-h-80 flex-1 flex-col lg:min-h-0`}>
-            <div className="flex items-center justify-between gap-3 px-4 pt-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
-              <span className="flex items-center gap-2">
-                <StatusDot tone="secondary" />
-                Harta operațională
-              </span>
-              <span className="normal-case tracking-normal text-fg-subtle">incidente deschise, după severitate</span>
-            </div>
-            <div className={`min-h-0 flex-1 p-3 ${MAP_TONES}`}>
-              <FestivalMap incidents={incidents} events={events} selectedId={selectedId} onSelect={setSelectedId} />
+          <section aria-label="Hartă" className={`${PANEL} flex min-h-[70dvh] flex-1 flex-col lg:min-h-0`}>
+            <div className={`min-h-0 flex-1 p-2 ${MAP_TONES}`}>
+              <FestivalMap
+                incidents={incidents}
+                events={events}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                filter={filter}
+                onFilterChange={setFilter}
+                fullscreenRef={pageRef}
+              />
             </div>
           </section>
-          <div className={`${PANEL} lg:max-h-[42%] lg:shrink-0 lg:overflow-y-auto`}>
-            <TeamOverview teams={TEAMS} incidents={incidents} selectedId={selectedId} onSelectIncident={setSelectedId} />
+          <div className={`${PANEL} flex items-start lg:max-h-[42%] lg:shrink-0 lg:overflow-y-auto`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={panels.list}
+              onClick={() => savedPanels.write({ ...panels, list: !panels.list })}
+              className="my-2 ml-2 shrink-0"
+            >
+              {panels.list ? "Ascunde lista" : "Arată lista"}
+            </Button>
+            <TeamOverview teams={TEAMS} incidents={incidents} selectedId={selectedId} onSelectIncident={setSelectedId}
+              open={panels.teams}
+              onToggle={() => savedPanels.write({ ...panels, teams: !panels.teams })}
+            />
           </div>
         </div>
 
-        <section aria-label="Detalii incident" className={`${PANEL} order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto`}>
-          {selected ? (
+        {selected && (
+          <section aria-label="Detalii incident" className={`${PANEL} order-2 md:order-3 lg:order-none lg:min-h-0 lg:overflow-y-auto`}>
+            <div className="flex justify-end px-3 pt-2">
+              <Button variant="ghost" size="sm" onClick={() => setSelectedId(null)}>
+                Închide detaliile
+              </Button>
+            </div>
             <IncidentDetails key={selected.id} incident={selected} />
-          ) : (
-            <p className="p-5 text-fg-muted">Alege un incident din listă, de pe hartă sau din lista echipelor.</p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </main>
   );

@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { teamPing } from "./dispatch/ping";
 import { DIRECTOR, applyDraft, cleanDraft, directorCode, teamChanges, type DirectorDraft } from "./director";
-import { RECALL, useOpsEvents } from "./field/events";
+import { RECALL, useOpsEvents, type OpsEvent } from "./field/events";
+import { loadAllPages } from "./pages";
 import { withDecisionNames } from "./hierarchy";
 import { teamName } from "./labels";
 import { DEMO_INCIDENTS, TEAMS } from "./mock-data";
@@ -59,7 +60,7 @@ const DUPLICATE_KEY = "23505";
 const WRONG_CODE = "42501";
 const INVALID_DATA = /^(22|23502|23514)/;
 
-const IncidentContext = createContext<IncidentStore | null>(null);
+export const IncidentContext = createContext<IncidentStore | null>(null);
 
 function fromRow(row: IncidentRow): Incident {
   return {
@@ -170,11 +171,15 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     changesDuringRefresh.current = [];
 
     async function load() {
-      const { data, error: loadError } = await client
-        .from("incidents")
-        .select(COLUMNS)
-        .order("reported_at", { ascending: false })
-        .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT));
+      const { data, error: loadError } = await loadAllPages<IncidentRow, unknown>((from, to) =>
+        client
+          .from("incidents")
+          .select(COLUMNS)
+          .order("reported_at", { ascending: false })
+          .order("id")
+          .range(from, to)
+          .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT)),
+      );
       setLoading(false);
       setOnline(!loadError);
       if (loadError || paused.current) return;
@@ -445,7 +450,17 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
-  const namedIncidents = useMemo(() => incidents.map((incident) => withDecisionNames(incident, events)), [incidents, events]);
+  const namedIncidents = useMemo(() => {
+    // o singură trecere prin jurnal, nu câte una pentru fiecare incident
+    const decisions = new Map<string, OpsEvent[]>();
+    for (const event of events) {
+      if (event.kind !== "manager_decision") continue;
+      const known = decisions.get(event.incident_id);
+      if (known) known.push(event);
+      else decisions.set(event.incident_id, [event]);
+    }
+    return incidents.map((incident) => withDecisionNames(incident, decisions.get(incident.id) ?? []));
+  }, [incidents, events]);
 
   const store: IncidentStore = {
     incidents: namedIncidents,

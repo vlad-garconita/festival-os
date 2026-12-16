@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIncidentId } from "@/lib/id";
+import { loadAllPages, PAGE } from "@/lib/pages";
 import { supabase } from "@/lib/supabase";
 
 // Jurnalul operațional (tabela incident_events): notificări, confirmări de livrare, răspunsuri,
@@ -64,7 +65,7 @@ function merge(current: OpsEvent[], incoming: OpsEvent[]) {
   return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-const EventsContext = createContext<EventsStore | null>(null);
+export const EventsContext = createContext<EventsStore | null>(null);
 
 export function OpsEventsProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<OpsEvent[]>([]);
@@ -126,15 +127,32 @@ export function OpsEventsProvider({ children }: { children: ReactNode }) {
         .from("incident_events")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(1000)
+        .limit(PAGE)
         .abortSignal(AbortSignal.timeout(8000));
       if (cancelled) return;
       if (error && MISSING_TABLE.has(error.code ?? "")) return switchToLocal();
       if (error) return; // rețea: reîncercăm la următorul interval
+      // Jurnalul e mai lung de o pagină: pentru incidentele deschise avem nevoie de tot, altfel dispar trasee și răspunsuri.
+      const older = data.length < PAGE ? null : await loadAllPages<OpsEvent & { incidents?: unknown }, unknown>((from, to) =>
+        client
+          .from("incident_events")
+          .select("*, incidents!inner(status)")
+          .neq("incidents.status", "rezolvat")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to)
+          .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT)),
+      );
+      if (cancelled) return;
+      const open = (older?.data ?? []).map((row) => {
+        const event = { ...row };
+        delete event.incidents;
+        return event;
+      });
       setMode("supabase");
       modeRef.current = "supabase";
       // Ce s-a scris local înainte (offline) rămâne vizibil până ajunge pe server.
-      setEvents((current) => merge(merge(current, data as OpsEvent[]), readList(OUTBOX_KEY)));
+      setEvents((current) => merge(merge(current, [...open, ...(data as OpsEvent[])]), readList(OUTBOX_KEY)));
       void flush();
     }
 

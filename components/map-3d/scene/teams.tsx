@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, Object3D, Shape, Sprite, SRGBColorSpace, type Group, type InstancedMesh, type Intersection, type Raycaster } from "three";
 import type { DepartmentId } from "@/lib/types";
 import { toWorld, type MapPoint, type PlacedTeam } from "../layout";
-import type { TeamMovement } from "../movements";
+import { endpoint, type TeamMovement } from "../movements";
 import type { MapPalette } from "../palette";
 import { TEAM_GLYPH } from "../team-icons";
 import { DEPARTMENT_COLOR_KEY } from "../theme";
@@ -164,6 +164,8 @@ export function TeamMarkers(props: {
 
 const ARROW_GAP = 5;
 const ARROW_SPEED = 2.4;
+/** Peste atâtea echipe pe drum, traseele care nu sunt alese se subțiază, ca să rămână incidentele în față. */
+const MANY = 5;
 /** Trasee diferite pe aceeași alee merg în paralel, nu unul peste altul. */
 const LANE = 0.7;
 
@@ -221,12 +223,13 @@ function Arrows({ points, opacity, animate }: { points: [number, number, number]
   );
 }
 
-const MovementLine = memo(function MovementLine({ points, lane, color, night, faded, animate }: {
+const MovementLine = memo(function MovementLine({ points, lane, color, night, faded, thin, animate }: {
   points: MapPoint[];
   lane: number;
   color: string;
   night: string;
   faded: boolean;
+  thin: boolean;
   animate: boolean;
 }) {
   const world = useMemo(
@@ -240,9 +243,9 @@ const MovementLine = memo(function MovementLine({ points, lane, color, night, fa
   const opacity = faded ? 0.3 : 1;
   return (
     <group>
-      <Line points={world} color={night} lineWidth={9} transparent opacity={opacity * 0.7} depthTest={false} renderOrder={1} />
-      <Line points={world} color={color} lineWidth={5.5} transparent opacity={opacity} depthTest={false} renderOrder={2} />
-      {!faded && <Arrows points={world} opacity={0.95} animate={animate} />}
+      <Line points={world} color={night} lineWidth={thin ? 4.5 : 9} transparent opacity={opacity * 0.7} depthTest={false} renderOrder={1} />
+      <Line points={world} color={color} lineWidth={thin ? 2.5 : 5.5} transparent opacity={opacity} depthTest={false} renderOrder={2} />
+      {!faded && <Arrows points={world} opacity={thin ? 0.7 : 0.95} animate={animate} />}
     </group>
   );
 });
@@ -287,14 +290,14 @@ export function TeamMovements({ items, highlightedIds, palette, animate }: {
   const night = `#${palette.night.getHexString()}`;
   return (
     <group>
-      {items.map(({ team, incidentId, points }, index) => {
-        const together = items.filter((item) => item.incidentId === incidentId);
+      {items.map(({ team, points }, index) => {
+        const together = items.filter((item) => endpoint(item) === endpoint({ points }));
         const faded = highlightedIds.size > 0 && !highlightedIds.has(team.id);
         // 0, 1, -1, 2, -2…: traseele se așază de o parte și de alta a aleii
         const lane = index % 2 ? (index + 1) / 2 : -index / 2;
         return (
           <group key={team.id}>
-            <MovementLine points={points} lane={lane} color={css(palette, team.departmentId)} night={night} faded={faded} animate={animate} />
+            <MovementLine points={points} lane={lane} color={css(palette, team.departmentId)} night={night} faded={faded} thin={items.length > MANY && !highlightedIds.has(team.id)} animate={animate} />
             <Waypoint
               point={points[points.length - 1]}
               slot={together.findIndex((item) => item.team.id === team.id) - (together.length - 1) / 2}

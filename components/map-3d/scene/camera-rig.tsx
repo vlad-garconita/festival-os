@@ -14,6 +14,8 @@ export interface CameraCommands {
   reset(): void;
   /** centrează pe un punct din spațiul hărții; `closeness` = de câte ori mai aproape decât vederea de ansamblu */
   flyTo(point: readonly [number, number], closeness?: number): void;
+  /** apropie până când punctele umplu harta */
+  fit(points: readonly (readonly [number, number])[]): void;
   faceNorth(): void;
 }
 
@@ -24,6 +26,8 @@ const FRAME = { minX: -50, maxX: 50, minZ: -35, maxZ: 32, height: 5 };
 /** Cât de departe poate fi mutat centrul vederii. */
 const PAN_LIMIT = { x: 50, minZ: -36, maxZ: 32 };
 const DISTANCE = 160;
+/** Cât acoperă sus căutarea și filtrele, în pixeli: festivalul se încadrează sub ele. */
+const TOP_BAR = 52;
 /** Cel mai aproape: câți metri încap pe lățimea hărții. */
 const CLOSEST_METERS = 15;
 /** Lungimea maximă a barei de scară, în pixeli. */
@@ -85,6 +89,16 @@ function fitZoom(polar: number, azimuth: number, width: number, height: number) 
   return Math.min(width / (maxX - minX), height / (maxY - minY)) * 1.02;
 }
 
+/** Mijlocul punctelor și de câte ori mai aproape decât vederea de ansamblu încap toate, cu o margine. */
+function frame(points: readonly (readonly [number, number])[]) {
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return {
+    target: new Vector3(...toWorld((left + right) / 2, (top + bottom) / 2)),
+    closer: 0.8 * Math.min(MAP_SIZE.width / (right - left), MAP_SIZE.depth / (bottom - top)),
+  };
+}
+
 const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 const CENTER = new Vector3(0, 0, (FRAME.minZ + FRAME.maxZ) / 2 + 2);
@@ -142,13 +156,19 @@ export function CameraRig({
   const userMoved = useRef(false);
   const initialized = useRef(false);
   const modeRef = useRef(mode);
-  const fit = fitZoom(VIEW[mode].polar, VIEW[mode].azimuth, width, height);
+  const fit = fitZoom(VIEW[mode].polar, VIEW[mode].azimuth, width, Math.max(1, height - TOP_BAR));
   const fitRef = useRef(fit);
   const initialFocusRef = useRef(initialFocus);
 
   useEffect(() => {
     fitRef.current = fit;
   }, [fit]);
+
+  // Mijlocul vederii coboară odată cu spațiul rămas liber sub bara de sus.
+  useEffect(() => {
+    const { camera } = get();
+    (camera as OrthographicCamera).setViewOffset(width, height, 0, -TOP_BAR / 2, width, height);
+  }, [get, width, height]);
 
   // Limitele de zoom și rotație urmează mărimea ferestrei și modul 2D/3D.
   useEffect(() => {
@@ -186,14 +206,8 @@ export function CameraRig({
   useEffect(() => {
     const current = rig();
     if (!current || !ownRoute || userMoved.current) return;
-    const [xs, ys] = [ownRoute.map(([x]) => x), ownRoute.map(([, y]) => y)];
-    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    // fit arată toată harta, deci traseul încape mărit cu raportul dintre ele, cu o margine
-    const closer = 0.8 * Math.min(MAP_SIZE.width / (right - left), MAP_SIZE.depth / (bottom - top));
-    goal.current = {
-      target: new Vector3(...toWorld((left + right) / 2, (top + bottom) / 2)),
-      zoom: fitRef.current * Math.min(3, Math.max(1, closer)),
-    };
+    const { target, closer } = frame(ownRoute);
+    goal.current = { target, zoom: fitRef.current * Math.min(3, Math.max(1, closer)) };
   }, [rig, hasControls, ownRoute]);
 
   // Trecerea 2D ↔ 3D.
@@ -252,6 +266,15 @@ export function CameraRig({
           target: new Vector3(...toWorld(point[0], point[1])),
           zoom: Math.min(current.controls.maxZoom, Math.max(current.camera.zoom, fitRef.current * closeness)),
         };
+      },
+      fit(points) {
+        const current = rig();
+        if (!current || points.length === 0) return;
+        userMoved.current = true;
+        const { target, closer } = frame(points);
+        // măcar o dată și jumătate mai aproape, ca apăsarea pe o bulă să se vadă mereu
+        const zoom = Math.max(current.camera.zoom * 1.5, fitRef.current * closer);
+        goal.current = { target, zoom: Math.min(current.controls.maxZoom, zoom) };
       },
       faceNorth() {
         const current = rig();

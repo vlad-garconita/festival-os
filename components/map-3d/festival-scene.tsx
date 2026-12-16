@@ -4,14 +4,15 @@ import { Canvas } from "@react-three/fiber";
 import { memo, useMemo, type Ref, type RefObject } from "react";
 import type { Zone } from "@/lib/types";
 import type { CrowdDensitySource } from "./crowd-density";
-import type { MapPoint, PlacedIncident, PlacedTeam } from "./layout";
+import type { MapPoint, PlacedTeam } from "./layout";
 import type { TeamMovement } from "./movements";
+import type { MapView } from "./groups";
 import { buildPalette } from "./palette";
 import { CameraRig, type CameraCommands, type ViewMode } from "./scene/camera-rig";
 import { CrowdHeatmap } from "./scene/crowd-heatmap";
 import { AudienceAreas, Fences, Roads, Terrain, Vegetation } from "./scene/environment";
-import { LabelProjector } from "./scene/label-projector";
-import { IncidentMarkers, MetricGrid, RouteLine, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
+import { LabelProjector, ViewReporter } from "./scene/label-projector";
+import { MetricGrid, RouteLine, UserMarker, ZoneHitAreas, ZoneOutline, type HoverTarget } from "./scene/markers";
 import { Structures } from "./scene/structures";
 import { TeamMarkers, TeamMovements } from "./scene/teams";
 import type { MapTheme } from "./theme";
@@ -37,13 +38,11 @@ export interface FestivalSceneProps {
   animate: boolean;
   mode: ViewMode;
   layers: MapLayers;
-  incidents: PlacedIncident[];
   teams: PlacedTeam[];
   busyTeamIds: ReadonlySet<string>;
   movements: TeamMovement[];
   /** echipele ale căror trasee ies în evidență; gol = toate la fel */
   highlightedTeamIds: ReadonlySet<string>;
-  selectedIncidentId: string | null;
   selectedZone: Zone | null;
   selectedTeamId: string | null;
   focusZone: Zone | null;
@@ -58,7 +57,8 @@ export interface FestivalSceneProps {
   /** stratul DOM cu etichete, poziționat pe cadru de `LabelProjector` */
   labelLayerRef: RefObject<HTMLDivElement | null>;
   onHover: (target: HoverTarget) => void;
-  onSelectIncident: (id: string) => void;
+  /** vederea s-a schimbat destul cât să se refacă bulele */
+  onView: (view: MapView) => void;
   onSelectZone: (id: string) => void;
   onSelectTeam: (id: string) => void;
   onClearSelection: () => void;
@@ -119,6 +119,7 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
       <MetricGrid color={palette.ink} />
       {props.userLocation && <UserMarker {...props.userLocation} color={palette.accent} ink={palette.ink} />}
 
+      <ViewReporter onView={props.onView} />
       <LabelProjector layerRef={props.labelLayerRef} />
       {layers.teams && (
         <TeamMovements items={props.movements} highlightedIds={props.highlightedTeamIds} palette={palette} animate={animate} />
@@ -131,17 +132,6 @@ export const FestivalScene = memo(function FestivalScene(props: FestivalScenePro
           busyTeamIds={props.busyTeamIds}
           touch={touch}
           onSelect={props.onSelectTeam}
-          onHover={props.onHover}
-        />
-      )}
-      {layers.incidents && (
-        <IncidentMarkers
-          items={props.incidents}
-          palette={palette}
-          selectedId={props.selectedIncidentId}
-          animate={animate}
-          touch={touch}
-          onSelect={props.onSelectIncident}
           onHover={props.onHover}
         />
       )}

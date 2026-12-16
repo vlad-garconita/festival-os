@@ -3,20 +3,19 @@
 import { Line } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { memo, useEffect, useMemo, useRef } from "react";
-import type { Color, Group, LineSegments, Mesh, MeshBasicMaterial } from "three";
+import type { Color, Group, LineSegments, MeshBasicMaterial } from "three";
 import { METERS_PER_UNIT } from "@/lib/geo";
 import { ZONES } from "@/lib/mock-data";
 import type { Zone } from "@/lib/types";
-import { LAND, incidentMarkerSize, markerHeight, markerScale, toWorld, type MapPoint, type PlacedIncident } from "../layout";
-import { severityColor, type MapPalette } from "../palette";
+import { LAND, markerScale, toWorld, type MapPoint } from "../layout";
 
-// Marcajele 3D. Etichetele lor sunt DOM obișnuit, în stratul de etichete din `festival-map.tsx`
+// Marcajele 3D. Incidentele și etichetele sunt DOM obișnuit, în stratul de etichete din `festival-map.tsx`
 // (poziționat de `LabelProjector`); aici doar raportăm selecția și hover-ul.
 
 /** Un click care vine după o tragere a hărții nu e o selecție. */
 export const isDrag = (event: ThreeEvent<MouseEvent>) => event.delta > 6;
 
-export type HoverTarget = { kind: "incident" | "team"; id: string } | null;
+export type HoverTarget = { kind: "team"; id: string } | null;
 
 /**
  * Cursorul „mână” peste obiectele clicabile, ținut într-un ref, nu în stare React: hover-ul nu
@@ -52,116 +51,8 @@ function useHoverCursor(onChange?: (hovered: boolean) => void) {
   );
 }
 
-export function useHover(kind: "incident" | "team", id: string, onHover: (target: HoverTarget) => void) {
+export function useHover(kind: "team", id: string, onHover: (target: HoverTarget) => void) {
   return useHoverCursor((hovered) => onHover(hovered ? { kind, id } : null));
-}
-
-// ---- Incidente -----------------------------------------------------------------------------
-
-interface IncidentMarkerProps {
-  item: PlacedIncident;
-  palette: MapPalette;
-  selected: boolean;
-  animate: boolean;
-  touch: boolean;
-  onSelect: (id: string) => void;
-  onHover: (target: HoverTarget) => void;
-}
-
-const IncidentMarker = memo(function IncidentMarker({ item, palette, selected, animate, touch, onSelect, onHover }: IncidentMarkerProps) {
-  const { incident, point } = item;
-  const severity = incident.triage?.severity ?? null;
-  const critical = severity === "critica";
-  const color = severityColor(palette, severity);
-  const height = markerHeight(item);
-  const [x, , z] = toWorld(point[0], point[1]);
-  const hover = useHover("incident", incident.id, onHover);
-
-  const root = useRef<Group>(null);
-  const head = useRef<Group>(null);
-  const pulse = useRef<Mesh>(null);
-  useFrame(({ clock, camera }) => {
-    const t = clock.elapsedTime;
-    root.current?.scale.setScalar(markerScale(camera.zoom));
-    if (head.current) head.current.position.y = height + (animate ? Math.sin(t * 1.6 + point[0]) * 0.18 : 0);
-    if (pulse.current) {
-      const phase = animate ? (t * 0.7) % 1 : 0.5;
-      pulse.current.scale.setScalar(1 + phase * 2.4);
-      (pulse.current.material as MeshBasicMaterial).opacity = (1 - phase) * 0.55;
-    }
-  });
-
-  const size = incidentMarkerSize(severity, selected);
-
-  // Fără depthTest: când mărești, marcajul coboară spre sol și ar dispărea în clădire.
-  return (
-    <group ref={root} position={[x, 0, z]} renderOrder={5}>
-      {/* tija spre sol și inelul de bază */}
-      <mesh position={[0, height / 2, 0]}>
-        <cylinderGeometry args={[0.045, 0.045, height, 5]} />
-        <meshBasicMaterial color={color} transparent opacity={selected ? 0.9 : 0.45} toneMapped={false} depthTest={false} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.2, 0]}>
-        <ringGeometry args={[0.75, 1.1, 32]} />
-        <meshBasicMaterial color={color} transparent opacity={0.75} toneMapped={false} depthTest={false} depthWrite={false} />
-      </mesh>
-      {critical && (
-        <mesh ref={pulse} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.22, 0]}>
-          <ringGeometry args={[0.9, 1.15, 40]} />
-          <meshBasicMaterial color={color} transparent opacity={0.5} toneMapped={false} depthTest={false} depthWrite={false} />
-        </mesh>
-      )}
-      <group ref={head} position={[0, height, 0]}>
-        <mesh>
-          <octahedronGeometry args={[size, 0]} />
-          <meshBasicMaterial color={color} toneMapped={false} transparent depthTest={false} />
-        </mesh>
-        {(critical || selected) && (
-          <mesh>
-            <sphereGeometry args={[size * 1.75, 20, 14]} />
-            <meshBasicMaterial color={color} transparent opacity={selected ? 0.22 : 0.14} toneMapped={false} depthTest={false} depthWrite={false} />
-          </mesh>
-        )}
-        {selected && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[size * 1.9, size * 2.15, 40]} />
-            <meshBasicMaterial color={palette.ink} toneMapped={false} transparent depthTest={false} />
-          </mesh>
-        )}
-        {/* țintă mai mare decât marcajul, pentru tap pe telefon */}
-        <mesh
-          onClick={(event) => {
-            if (isDrag(event)) return;
-            event.stopPropagation();
-            onSelect(incident.id);
-          }}
-          {...hover}
-        >
-          <sphereGeometry args={[touch ? 2.4 : 1.6, 10, 8]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
-        </mesh>
-      </group>
-    </group>
-  );
-});
-
-export function IncidentMarkers(props: {
-  items: PlacedIncident[];
-  palette: MapPalette;
-  selectedId: string | null;
-  animate: boolean;
-  touch: boolean;
-  onSelect: (id: string) => void;
-  onHover: (target: HoverTarget) => void;
-}) {
-  const { items, selectedId, ...rest } = props;
-  return (
-    <group>
-      {items.map((item) => (
-        <IncidentMarker key={item.incident.id} item={item} selected={item.incident.id === selectedId} {...rest} />
-      ))}
-    </group>
-  );
 }
 
 // ---- Zone: suprafețe de selecție și evidențiere ----------------------------------------------

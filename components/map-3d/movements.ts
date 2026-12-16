@@ -62,5 +62,8 @@ export function teamMovements(
   });
 }
 
+/** Unde ajunge echipa. Incidentele cunoscute doar după zonă au același loc, deci și echipele lor sosesc împreună. */
+export const endpoint = ({ points }: Pick<TeamMovement, "points">) => points[points.length - 1].join(",");
+
 /** „240 m”, rotunjit la 10 m: postul și locul incidentului nu sunt măsurate mai exact. */
 export const formatMeters = (meters: number) => `${Math.max(10, Math.round(meters / 10) * 10)} m`;

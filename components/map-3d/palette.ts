@@ -1,5 +1,4 @@
 import { Color } from "three";
-import type { Severity } from "@/lib/types";
 import type { MapTheme, ThemeKey } from "./theme";
 
 // Paleta 3D, construită din culorile temei (theme.ts). Tonurile de mediu (nisip, mare,
@@ -64,11 +63,4 @@ export function buildPalette(theme: MapTheme): MapPalette {
     screen: mix(night, accent, 0.7),
     restricted: mix(surface, night, 0.4),
   };
-}
-
-export function severityColor(palette: MapPalette, severity: Severity | null | undefined): Color {
-  if (severity === "critica") return palette.critical;
-  if (severity === "ridicata") return palette.high;
-  if (severity === "medie") return palette.medium;
-  return palette.low;
 }

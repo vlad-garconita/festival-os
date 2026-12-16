@@ -1,13 +1,16 @@
 "use client";
 
 import { useId, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { sortByPriority } from "@/app/command-center/metrics";
 import { TeamMembers } from "@/components/ui/team-members";
-import { departmentName, SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, zoneName } from "@/lib/labels";
+import { departmentName, SEVERITY_COLOR, STATUS_LABEL, zoneName } from "@/lib/labels";
 import { DEPARTMENTS, ZONES } from "@/lib/mock-data";
 import type { DepartmentId, Incident, Team, Zone, ZoneKind } from "@/lib/types";
 import { DENSITY_LEVELS } from "./crowd-density";
 import type { MapLayers } from "./festival-scene";
-import { RESTRICTED_ZONE_IDS } from "./layout";
+import { groupPlace, incidentCount, levelOf, LEVELS } from "./groups";
+import { LEVEL_LABEL, LevelMark } from "./incident-bubble";
+import { RESTRICTED_ZONE_IDS, type PlacedIncident } from "./layout";
 import { TeamBadge } from "./team-icons";
 import type { MapTheme } from "./theme";
 
@@ -229,7 +232,7 @@ export function MapSearch({
   }
 
   return (
-    <div className={`${PANEL} w-[min(17rem,calc(100cqw-1.5rem))]`}>
+    <div className={`${PANEL} ${compact ? "w-[min(17rem,calc(100cqw-1.5rem))]" : "w-48"}`}>
       <div className="flex items-center gap-2 px-2.5">
         <Icon path={ICONS.search} className="size-4 shrink-0 text-muted" />
         <input
@@ -239,7 +242,7 @@ export function MapSearch({
           aria-controls={listId}
           aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
           aria-label="Caută o scenă, intrare, zonă, incident sau echipă"
-          placeholder="Scenă, intrare, incident, echipă…"
+          placeholder="Caută pe hartă…"
           autoFocus={compact}
           value={query}
           onChange={(event) => {
@@ -333,28 +336,60 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function IncidentRows({ incidents, onSelect, empty }: { incidents: Incident[]; onSelect: (id: string) => void; empty: string }) {
+function IncidentRows({ incidents, onSelect, empty, selectedId, place }: {
+  incidents: Incident[];
+  onSelect: (id: string) => void;
+  empty: string;
+  selectedId?: string | null;
+  /** arată și zona fiecăruia */
+  place?: boolean;
+}) {
   if (incidents.length === 0) return <p className="text-muted">{empty}</p>;
   return (
     <ul className="-mx-1.5 space-y-0.5">
-      {incidents.map((incident) => (
-        <li key={incident.id}>
+      {sortByPriority(incidents).map((incident) => (
+        <li key={incident.id} className="[contain-intrinsic-size:auto_2rem] [content-visibility:auto]">
           <button
             type="button"
             onClick={() => onSelect(incident.id)}
-            className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-raised"
+            aria-pressed={selectedId === undefined ? undefined : incident.id === selectedId}
+            className="flex min-h-8 w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-raised aria-pressed:bg-raised aria-pressed:ring-1 aria-pressed:ring-accent"
           >
-            <span
-              className="size-2 shrink-0 rounded-full"
-              style={{ background: incident.triage ? SEVERITY_COLOR[incident.triage.severity] : "var(--color-low)" }}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1 truncate">{incident.triage?.type ?? "Neanalizat"}</span>
+            <LevelMark level={levelOf(incident)} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{incident.triage?.type ?? "Neanalizat"}</span>
+              {place && <span className="block truncate text-muted">{zoneName(incident.zoneId)}</span>}
+            </span>
             <span className="shrink-0 text-muted">{STATUS_LABEL[incident.status]}</span>
           </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Incidentele dintr-o bulă, cele care cer o decizie primele. */
+export function GroupPanel({ items, selectedId, onSelectIncident, onClose, compact }: {
+  items: PlacedIncident[];
+  selectedId: string | null;
+  onSelectIncident: (id: string) => void;
+  onClose: () => void;
+  compact: boolean;
+}) {
+  const withoutPin = items.filter((item) => !item.exact).length;
+  return (
+    <Panel title={groupPlace(items)} kicker={incidentCount(items.length)} onClose={onClose} compact={compact}>
+      {withoutPin > 0 && (
+        <p className="text-muted">{withoutPin === items.length ? "Știm doar zona, nu și locul exact." : `${withoutPin} fără loc exact: știm doar zona.`}</p>
+      )}
+      <IncidentRows
+        incidents={items.map((item) => item.incident)}
+        onSelect={onSelectIncident}
+        selectedId={selectedId}
+        place={new Set(items.map((item) => item.zone.id)).size > 1}
+        empty="Toate incidentele de aici sunt rezolvate."
+      />
+    </Panel>
   );
 }
 
@@ -500,10 +535,6 @@ export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }:
       </div>
     );
   }
-  const severity: { label: string; color: string }[] = [
-    ...(["critica", "ridicata", "medie", "scazuta"] as const).map((key) => ({ label: SEVERITY_LABEL[key], color: SEVERITY_COLOR[key] })),
-    { label: "Neanalizat", color: "var(--color-low)" },
-  ];
   return (
     <section aria-label="Legendă" className={`${PANEL} w-56 px-3 py-2.5 text-[12px] leading-tight`}>
       <header className="mb-2 flex items-center justify-between">
@@ -512,15 +543,16 @@ export function MapLegend({ theme, movements, crowd, defaultOpen, crowdLegend }:
           <Icon path={ICONS.close} className="size-3.5" />
         </button>
       </header>
-      <p className="mb-1 font-semibold text-muted">Incidente (date live, la nivel de zonă)</p>
-      <ul className="mb-2 grid grid-cols-2 gap-x-2 gap-y-1">
-        {severity.map(({ label, color }) => (
-          <li key={label} className="flex items-center gap-1.5 text-ink">
-            <span className="size-2 rotate-45" style={{ background: color }} aria-hidden />
-            {label}
+      <p className="mb-1 font-semibold text-muted">Incidente deschise</p>
+      <ul className="mb-1 grid grid-cols-2 gap-x-2 gap-y-1">
+        {LEVELS.map((level) => (
+          <li key={level} className="flex items-center gap-1.5 text-ink">
+            <LevelMark level={level} className="size-3" />
+            {LEVEL_LABEL[level]}
           </li>
         ))}
       </ul>
+      <p className="mb-2 leading-snug text-ink">Cercul cu număr: mai multe incidente apropiate. În colț, câte sunt critice.</p>
       <p className="mb-1 font-semibold text-muted">Echipe (post alocat, nu GPS)</p>
       <ul className="mb-2 grid grid-cols-2 gap-x-2 gap-y-1">
         {DEPARTMENTS.map((department) => (

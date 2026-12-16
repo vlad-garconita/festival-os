@@ -6,6 +6,7 @@ import { FilterChip } from "@/components/ui/filter-chips";
 import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, formatTime, zoneName } from "@/lib/labels";
 import { escalationOf } from "@/lib/hierarchy";
 import { useOpsEvents } from "@/lib/field/events";
+import { incidentCount, isFiltering, matchesFilter, type MapFilter } from "@/components/map-3d/groups";
 import type { Incident } from "@/lib/types";
 import {
   countByFilter,
@@ -24,6 +25,9 @@ interface IncidentListProps {
   /** incidente sosite recent (Realtime), evidențiate temporar */
   newIds: ReadonlySet<string>;
   now: number | null;
+  /** filtrul hărții: lista arată aceleași incidente */
+  mapFilter: MapFilter;
+  onClearMapFilter: () => void;
 }
 
 const FILTERS: { id: IncidentFilter; label: string }[] = [
@@ -42,19 +46,21 @@ const EMPTY_MESSAGE: Record<IncidentFilter, string> = {
   rezolvate: "Niciun incident rezolvat încă.",
 };
 
-export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: IncidentListProps) {
+export function IncidentList({ incidents, selectedId, onSelect, newIds, now, mapFilter, onClearMapFilter }: IncidentListProps) {
   const [filter, setFilter] = useState<IncidentFilter>("toate");
   const { events } = useOpsEvents();
   const counts = countByFilter(incidents);
   const open = incidents.length - counts.rezolvate;
-  const visible = sortByPriority(filterIncidents(incidents, filter));
+  const onMap = incidents.filter((incident) => matchesFilter(incident, mapFilter));
+  const visible = sortByPriority(filterIncidents(onMap, filter));
+  const hidden = filterIncidents(incidents, filter).length - visible.length;
 
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-3 px-4 pb-3 pt-4">
         <div>
           <h2 className="font-sign text-2xl font-bold tracking-wide">
-            {open === 1 ? "1 incident deschis" : `${open} incidente deschise`}
+            {open === 1 ? "1 incident deschis" : open % 100 > 0 && open % 100 < 20 || open === 0 ? `${open} incidente deschise` : `${open} de incidente deschise`}
           </h2>
           <p className={`text-sm ${counts.decizie > 0 ? "font-semibold text-accent" : "text-fg-muted"}`}>
             {counts.decizie === 0 && "Nicio decizie în așteptare"}
@@ -74,12 +80,20 @@ export function IncidentList({ incidents, selectedId, onSelect, newIds, now }: I
             />
           ))}
         </div>
+        {isFiltering(mapFilter) && (
+          <p className="flex items-center justify-between gap-2 text-xs text-fg-muted">
+            Filtrul hărții ascunde {incidentCount(hidden)}.
+            <button type="button" onClick={onClearMapFilter} className="font-semibold text-accent underline-offset-2 hover:underline">
+              Arată tot
+            </button>
+          </p>
+        )}
       </div>
 
       {visible.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-fg-muted">{EMPTY_MESSAGE[filter]}</p>
+        <p className="px-4 py-6 text-sm text-fg-muted">{hidden > 0 ? "Niciun incident pentru filtrul ales." : EMPTY_MESSAGE[filter]}</p>
       ) : (
-        <ul aria-label="Incidente" className="space-y-1.5 px-2 pb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <ul aria-label="Incidente" className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pb-2">
           {visible.map((incident) => (
             <IncidentRow
               key={incident.id}
@@ -125,7 +139,7 @@ function IncidentRow({ incident, selected, isNew, escalated, now, onSelect }: In
         : "border-transparent hover:border-hairline-strong hover:bg-white/[0.04]";
 
   return (
-    <li className={isNew ? "ds-enter" : undefined}>
+    <li className={`[contain-intrinsic-size:auto_6rem] [content-visibility:auto] ${isNew ? "ds-enter" : ""}`}>
       <button
         type="button"
         aria-pressed={selected}

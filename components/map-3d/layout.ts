@@ -1,5 +1,5 @@
 import { MAP_SIZE, TEAMS, ZONES } from "@/lib/mock-data";
-import type { Incident, MapPosition, Severity, Team, Zone } from "@/lib/types";
+import type { Incident, MapPosition, Team, Zone } from "@/lib/types";
 
 // =====================================================================================
 // Geometria fictivă a festivalului, derivată din ZONES (lib/mock-data.ts).
@@ -199,7 +199,7 @@ export function routeLength(points: readonly MapPoint[]) {
 export interface PlacedIncident {
   incident: Incident;
   zone: Zone;
-  /** pinul raportorului dacă `exact`, altfel un punct din zonă, doar pentru afișare */
+  /** pinul raportorului dacă `exact`, altfel mijlocul zonei */
   point: MapPoint;
   exact: boolean;
 }
@@ -219,40 +219,19 @@ export function nearestZone({ x, y }: MapPosition): Zone {
   return ZONES.reduce((best, zone) => (gap(zone) < gap(best) ? zone : best));
 }
 
-/** Răsfiră n marcaje într-o grilă centrată în zonă, fără să iasă din ea. */
-function spread(zone: Zone, count: number, index: number, spacing = 3.2): MapPoint {
-  const columns = Math.max(1, Math.min(count, Math.floor((zone.width - 1) / spacing) + 1));
-  const rows = Math.ceil(count / columns);
-  const stepX = Math.min(spacing, (zone.width - 1.5) / Math.max(1, columns - 1));
-  const stepY = Math.min(spacing, (zone.depth - 1.5) / Math.max(1, rows - 1));
-  const row = Math.floor(index / columns);
-  const inRow = row === rows - 1 ? count - row * columns : columns;
-  const column = index % columns;
-  return [zone.x + (column - (inRow - 1) / 2) * stepX, zone.y + (row - (rows - 1) / 2) * stepY];
-}
-
 /**
- * Incidentele deschise care au o zonă cunoscută primesc un punct în zona lor.
+ * Incidentele deschise stau la pinul raportorului sau, dacă știm doar zona, în mijlocul ei.
  * Cele cu `zoneId` necunoscut nu primesc coordonate inventate: ajung în `unlocated`.
  */
 export function placeIncidents(incidents: readonly Incident[]) {
   const open = incidents.filter((incident) => incident.status !== "rezolvat");
-  const byZone = new Map<string, Incident[]>();
   const unlocated: Incident[] = [];
-  for (const incident of open) {
-    if (!ZONE_BY_ID.has(incident.zoneId)) unlocated.push(incident);
-    else byZone.set(incident.zoneId, [...(byZone.get(incident.zoneId) ?? []), incident]);
-  }
   const placed: PlacedIncident[] = [];
-  for (const [zoneId, all] of byZone) {
-    const zone = ZONE_BY_ID.get(zoneId)!;
-    const items = all.filter((incident) => !incident.position);
-    for (const incident of all) {
-      if (incident.position) placed.push({ incident, zone, point: [incident.position.x, incident.position.y], exact: true });
-    }
-    // ordine stabilă, ca marcajele să nu sară când se schimbă statusul
-    const sorted = [...items].sort((a, b) => a.id.localeCompare(b.id));
-    sorted.forEach((incident, index) => placed.push({ incident, zone, point: spread(zone, sorted.length, index), exact: false }));
+  for (const incident of open) {
+    const zone = ZONE_BY_ID.get(incident.zoneId);
+    if (!zone) unlocated.push(incident);
+    else if (incident.position) placed.push({ incident, zone, point: [incident.position.x, incident.position.y], exact: true });
+    else placed.push({ incident, zone, point: [zone.x, zone.y], exact: false });
   }
   return { placed, unlocated };
 }
@@ -277,15 +256,4 @@ const MARKER_FULL_ZOOM = 26;
 /** Cât se micșorează marcajele la zoomul dat al camerei (pixeli pe unitate). */
 export function markerScale(zoom: number) {
   return Math.min(1, MARKER_FULL_ZOOM / zoom);
-}
-
-/** Înălțimea la care plutește un marcaj deasupra zonei, sau aproape de sol dacă pinul e în afara ei. */
-export function markerHeight({ zone, point }: PlacedIncident) {
-  if (!zoneContains(zone, point[0], point[1], 1)) return 3;
-  return zone.kind === "scena" ? zone.height + 3 : zone.height + 2.2;
-}
-
-/** Mărimea capului marcajului de incident (folosită și pentru poziția etichetei). */
-export function incidentMarkerSize(severity: Severity | null, selected: boolean) {
-  return (severity === "critica" ? 0.95 : severity === "ridicata" ? 0.85 : 0.68) * (selected ? 1.3 : 1);
 }

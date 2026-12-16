@@ -1,8 +1,9 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { Vector3, type Camera } from "three";
+import type { MapView } from "../groups";
 import { markerScale } from "../layout";
 
 /**
@@ -12,6 +13,28 @@ import { markerScale } from "../layout";
  */
 export function LabelProjector({ layerRef }: { layerRef: RefObject<HTMLDivElement | null> }) {
   useFrame(({ camera, size }) => placeLabels(layerRef.current, camera, size.width, size.height));
+  return null;
+}
+
+const ZOOM_STEP = Math.log(1.15);
+const ANGLE_STEP = 0.12;
+
+/** Anunță vederea camerei în trepte, ca bulele să se regrupeze de câteva ori la o mărire, nu la fiecare cadru. */
+export function ViewReporter({ onView }: { onView: (view: MapView) => void }) {
+  const last = useRef("");
+  useFrame(({ camera }) => {
+    const { elements } = camera.matrixWorld;
+    const steps = [
+      Math.round(Math.log(camera.zoom) / ZOOM_STEP),
+      // prima coloană = dreapta camerei, a treia = spre privitor
+      Math.round(Math.atan2(-elements[2], elements[0]) / ANGLE_STEP),
+      Math.round(Math.acos(Math.min(1, Math.max(-1, elements[9]))) / ANGLE_STEP),
+    ];
+    const key = steps.join();
+    if (key === last.current) return;
+    last.current = key;
+    onView({ zoom: Math.exp(steps[0] * ZOOM_STEP), azimuth: steps[1] * ANGLE_STEP, polar: steps[2] * ANGLE_STEP });
+  });
   return null;
 }
 
@@ -55,7 +78,7 @@ function placeLabels(layer: HTMLDivElement | null, camera: Camera & { zoom: numb
   for (const label of labels.sort((a, b) => a.yields - b.yields)) {
     const { top } = label;
     const row = label.height + GAP;
-    const spot = label.yields === 0 ? 0 : [0, row, -row].find((shift) => {
+    const spot = label.yields === 0 ? 0 : [0, row, -row, row * 2].find((shift) => {
       label.top = top + shift;
       return !shown.some((other) => overlaps(label, other));
     });

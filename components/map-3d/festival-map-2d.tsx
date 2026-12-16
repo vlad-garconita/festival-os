@@ -1,8 +1,9 @@
 "use client";
 
-import { SEVERITY_COLOR } from "@/lib/labels";
 import { MAP_SIZE, ZONES } from "@/lib/mock-data";
-import { PATH_EDGES, PATH_NODES, ROAD_WIDTH, type PlacedIncident, type PlacedTeam } from "./layout";
+import { groupPlace, incidentCount, type IncidentGroup } from "./groups";
+import { BubbleArt, bubbleSize } from "./incident-bubble";
+import { PATH_EDGES, PATH_NODES, ROAD_WIDTH, type PlacedTeam } from "./layout";
 import type { TeamMovement } from "./movements";
 import { departmentCss, TeamBadge } from "./team-icons";
 
@@ -11,23 +12,23 @@ import { departmentCss, TeamBadge } from "./team-icons";
  * Aceleași zone, alei, echipe, trasee și incidente ca harta 3D, aceleași interacțiuni de bază.
  */
 export function FestivalMap2D({
-  incidents,
+  groups,
   teams,
   movements,
   highlightedTeamIds,
   selectedId,
   focusZoneId,
-  onSelect,
+  onSelectGroup,
   onSelectZone,
   onSelectTeam,
 }: {
-  incidents: PlacedIncident[];
+  groups: IncidentGroup[];
   teams: PlacedTeam[];
   movements: TeamMovement[];
   highlightedTeamIds: ReadonlySet<string>;
   selectedId: string | null;
   focusZoneId: string | null;
-  onSelect: (id: string) => void;
+  onSelectGroup: (group: IncidentGroup) => void;
   onSelectZone: (id: string) => void;
   onSelectTeam: (id: string) => void;
 }) {
@@ -90,28 +91,31 @@ export function FestivalMap2D({
           <TeamBadge departmentId={team.departmentId} className="" x={point[0] - 2 + slot * 4.2} y={point[1] - 4} width={4} height={4} />
         </g>
       ))}
-      {incidents.map(({ incident, zone, point }) => {
-        const color = incident.triage ? SEVERITY_COLOR[incident.triage.severity] : "var(--color-low)";
-        const selected = incident.id === selectedId;
+      {groups.map((group) => {
+        const { key, items, point } = group;
+        const single = items.length === 1 ? items[0].incident : null;
+        const selected = items.some((item) => item.incident.id === selectedId);
+        const size = bubbleSize(group) / 8;
         return (
           <g
-            key={incident.id}
+            key={key}
             role="button"
             tabIndex={0}
-            aria-label={`${incident.triage?.type ?? "Incident"}, ${zone.name}`}
+            aria-label={single ? `${single.triage?.type ?? "Incident neanalizat"}, ${groupPlace(items)}` : `${groupPlace(items)}: ${incidentCount(items.length)}`}
             aria-pressed={selected}
             className="cursor-pointer"
-            onClick={() => onSelect(incident.id)}
+            onClick={() => onSelectGroup(group)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                onSelect(incident.id);
+                onSelectGroup(group);
               }
             }}
           >
             <circle cx={point[0]} cy={point[1]} r="3" fill="transparent" />
-            {selected && <circle cx={point[0]} cy={point[1]} r="2.1" fill="none" stroke="var(--color-ink)" strokeWidth="0.4" />}
-            <circle cx={point[0]} cy={point[1]} r="1.3" fill={color} />
+            <svg x={point[0] - size / 2} y={point[1] - size / 2} width={size} height={size} viewBox="0 0 44 44" className="overflow-visible">
+              <BubbleArt group={group} selected={selected} />
+            </svg>
           </g>
         );
       })}

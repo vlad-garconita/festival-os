@@ -1,18 +1,29 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { teamWorkload } from "@/app/command-center/metrics";
 import type { OpsEvent } from "@/lib/field/events";
-import { zoneName } from "@/lib/labels";
 import { TEAMS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
 import { createSimulatedCrowdSource, type CrowdDensitySource } from "./crowd-density";
 import { FestivalMap2D } from "./festival-map-2d";
 import type { MapLayers, UserLocation } from "./festival-scene";
+import {
+  canSeparate,
+  groupIncidents,
+  isFiltering,
+  matchesFilter,
+  NO_FILTER,
+  type IncidentGroup,
+  type MapFilter,
+  type MapView,
+} from "./groups";
 import { placeIncidents, placeTeams, routeBetweenZones, ZONE_BY_ID, type MapPoint } from "./layout";
+import { MapFilters } from "./map-filters";
 import {
   CameraControls,
+  GroupPanel,
   LayerToolbar,
   type CrowdLegend,
   MapLegend,
@@ -51,6 +62,11 @@ export interface FestivalMapProps {
   /** "mobile" = controale touch, mai puține detalii */
   variant?: "desktop" | "mobile";
   className?: string;
+  /** filtrul hărții, când îl folosește și pagina (ex. lista de lângă hartă); fără el, harta îl ține singură */
+  filter?: MapFilter;
+  onFilterChange?: (filter: MapFilter) => void;
+  /** ce se mărește la „Ecran complet”, când harta are panouri lângă ea; implicit doar harta */
+  fullscreenRef?: RefObject<HTMLElement | null>;
   /**
    * Alt strat de căldură în locul simulării de densitate (ex. riscul pe zone calculat din incidente, în Audit).
    * Fără el, harta arată exact ca în Command Center și Field App.
@@ -63,7 +79,16 @@ const FestivalScene = dynamic(() => import("./festival-scene").then((module) => 
   loading: () => <MapLoading />,
 });
 
-type Selection = { kind: "zone"; id: string } | { kind: "team"; id: string } | null;
+type Selection = { kind: "zone"; id: string } | { kind: "team"; id: string } | { kind: "group"; ids: ReadonlySet<string> } | null;
+
+/** Până la prima măsurătoare a camerei. */
+const FIRST_VIEW: MapView = { zoom: 8, polar: 0.96, azimuth: 0.42 };
+/** Planul 2D nu se mărește: bulele se grupează ca la o hartă de vreo 800 de pixeli, văzută de sus. */
+const FLAT_VIEW: MapView = { zoom: 8, polar: 0, azimuth: 0 };
+/** De la câte incidente apar filtrele: la câteva ar ocupa degeaba locul. */
+const FILTERS_FROM = 6;
+/** Cât se poate mișca degetul fără ca apăsarea să devină tragere, în pixeli. */
+const TAP_SLOP = 8;
 
 const DEFAULT_LAYERS: MapLayers = { incidents: true, teams: true, labels: true, crowd: false };
 
@@ -78,6 +103,9 @@ export function FestivalMap({
   userLocation = null,
   variant = "desktop",
   className = "",
+  filter: pageFilter,
+  onFilterChange,
+  fullscreenRef,
   heat,
 }: FestivalMapProps) {
   const compact = variant === "mobile";
@@ -104,7 +132,7 @@ export function FestivalMap({
   const canFullscreen = useSyncExternalStore(subscribeNothing, () => document.fullscreenEnabled === true, () => false);
   const fullscreen = useSyncExternalStore(
     subscribeFullscreen,
-    () => document.fullscreenElement !== null && document.fullscreenElement === rootRef.current,
+    () => document.fullscreenElement !== null && document.fullscreenElement === (fullscreenRef ?? rootRef).current,
     () => false,
   );
 
@@ -114,6 +142,13 @@ export function FestivalMap({
   const [sceneFailed, setSceneFailed] = useState(false);
   const simulatedSource = useMemo(() => createSimulatedCrowdSource(), []);
   const crowdSource = heat?.source ?? simulatedSource;
+  const [view, setView] = useState(FIRST_VIEW);
+  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const [ownFilter, setOwnFilter] = useState(NO_FILTER);
+  const filter = pageFilter ?? ownFilter;
+  const setFilter = onFilterChange ?? setOwnFilter;
+  const show2D = webgl === false || sceneFailed;
 
   // ---- date derivate (incidentele reale → marcaje; echipele → postul alocat) ----
   const { placed, unlocated } = useMemo(() => placeIncidents(incidents), [incidents]);
@@ -131,6 +166,15 @@ export function FestivalMap({
     () => new Set([...workload.filter((item) => item.busy), ...movements].map((item) => item.team.id)),
     [workload, movements],
   );
+
+  // Filtrul se aplică doar la desenare: echipele ocupate și traseele se calculează din toate incidentele.
+  // Incidentul ales rămâne pe hartă chiar dacă filtrul l-ar ascunde.
+  const groups = useMemo(() => {
+    if (!layers.incidents && !show2D) return [];
+    const shown = placed.filter(({ incident }) => incident.id === selectedId || matchesFilter(incident, filter));
+    return groupIncidents(shown, show2D ? FLAT_VIEW : view);
+  }, [placed, filter, selectedId, layers.incidents, show2D, view]);
+  const open = useMemo(() => [...placed.map((item) => item.incident), ...unlocated], [placed, unlocated]);
 
   const focusZone = (focusZoneId && ZONE_BY_ID.get(focusZoneId)) || null;
   const selectedZone = selection?.kind === "zone" ? (ZONE_BY_ID.get(selection.id) ?? null) : null;
@@ -198,8 +242,21 @@ export function FestivalMap({
   // ---- acțiuni ----
   const selectIncident = useCallback(
     (id: string) => {
-      setSelection(null);
+      // Lista unei bule rămâne deschisă, ca să poți lua incidentele pe rând. Pe telefon ar acoperi harta.
+      setSelection((current) => (current?.kind === "group" && !compact ? current : null));
       onSelect(id);
+    },
+    [onSelect, compact],
+  );
+  const selectGroup = useCallback(
+    (group: IncidentGroup) => {
+      if (group.items.length === 1) {
+        setSelection(null);
+        onSelect(group.items[0].incident.id);
+        return;
+      }
+      setSelection({ kind: "group", ids: new Set(group.items.map((item) => item.incident.id)) });
+      if (canSeparate(group)) commandsRef.current?.fit(group.items.map((item) => item.point));
     },
     [onSelect],
   );
@@ -229,16 +286,43 @@ export function FestivalMap({
     }
   }
 
-  function toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void rootRef.current?.requestFullscreen();
+  /**
+   * Bula de sub deget. Bulele nu prind singure evenimentele, ca harta să poată fi trasă și mărită
+   * și când gestul începe pe ele; nu se suprapun, deci e cel mult una.
+   */
+  function groupAt(x: number, y: number) {
+    for (const element of labelLayerRef.current?.querySelectorAll<HTMLElement>("[data-group]") ?? []) {
+      const box = element.getBoundingClientRect();
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom && element.checkVisibility({ visibilityProperty: true })) {
+        return groups.find((group) => group.key === element.dataset.group) ?? null;
+      }
+    }
+    return null;
   }
 
-  const show2D = webgl === false || sceneFailed;
+  function trackHover(event: PointerEvent) {
+    if (event.pointerType === "mouse" && event.buttons === 0) setHoveredGroup(groupAt(event.clientX, event.clientY)?.key ?? null);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void (fullscreenRef ?? rootRef).current?.requestFullscreen();
+  }
+
   const ready = theme !== null && webgl !== null;
 
   let panel: ReactNode = null;
-  if (selectedZone) {
+  if (selection?.kind === "group") {
+    panel = (
+      <GroupPanel
+        items={placed.filter(({ incident }) => selection.ids.has(incident.id))}
+        selectedId={selectedId}
+        onSelectIncident={selectIncident}
+        onClose={clearSelection}
+        compact={compact}
+      />
+    );
+  } else if (selectedZone) {
     panel = (
       <ZonePanel
         zone={selectedZone}
@@ -292,20 +376,35 @@ export function FestivalMap({
       ) : show2D ? (
         <div className="absolute inset-0 p-3 pt-14">
           <FestivalMap2D
-            incidents={placed}
+            groups={groups}
             teams={placedTeams}
             movements={movements}
             highlightedTeamIds={highlightedTeamIds}
             selectedId={selectedId}
             focusZoneId={focusZoneId}
-            onSelect={selectIncident}
+            onSelectGroup={selectGroup}
             onSelectZone={selectZone}
             onSelectTeam={selectTeam}
           />
         </div>
       ) : (
         <SceneBoundary onError={() => setSceneFailed(true)}>
-          <div className="absolute inset-0 touch-none">
+          <div
+            className={`absolute inset-0 touch-none ${hoveredGroup ? "[&_canvas]:cursor-pointer" : ""}`}
+            onPointerDownCapture={(event) => {
+              pressed.current = { x: event.clientX, y: event.clientY };
+            }}
+            onPointerMoveCapture={trackHover}
+            onPointerLeave={() => setHoveredGroup(null)}
+            onClickCapture={(event) => {
+              const start = pressed.current;
+              if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP) return;
+              const group = groupAt(event.clientX, event.clientY);
+              if (!group) return;
+              event.stopPropagation();
+              selectGroup(group);
+            }}
+          >
             <FestivalScene
               theme={theme}
               lowDetail={compact}
@@ -313,12 +412,10 @@ export function FestivalMap({
               animate={!reducedMotion}
               mode={mode}
               layers={layers}
-              incidents={placed}
               teams={placedTeams}
               busyTeamIds={busyTeamIds}
               movements={movements}
               highlightedTeamIds={highlightedTeamIds}
-              selectedIncidentId={selectedId}
               selectedZone={selectedZone}
               selectedTeamId={selectedTeam?.id ?? null}
               focusZone={focusZone}
@@ -332,7 +429,7 @@ export function FestivalMap({
               userLocation={userLocation}
               labelLayerRef={labelLayerRef}
               onHover={setHover}
-              onSelectIncident={selectIncident}
+              onView={setView}
               onSelectZone={selectZone}
               onSelectTeam={selectTeam}
               onClearSelection={clearSelection}
@@ -342,7 +439,9 @@ export function FestivalMap({
             layerRef={labelLayerRef}
             compact={compact}
             layers={layers}
-            incidents={placed}
+            groups={groups}
+            hoveredGroup={hoveredGroup}
+            onSelectGroup={selectGroup}
             teams={placedTeams}
             movements={movements}
             highlightedTeamIds={highlightedTeamIds}
@@ -350,15 +449,15 @@ export function FestivalMap({
             selectedTeamId={selectedTeam?.id ?? null}
             selectedZone={selectedZone}
             focusZone={focusZone}
-            hover={hover}
+            hover={hoveredGroup ? null : hover}
           />
         </SceneBoundary>
       )}
 
       {ready && (
         <>
-          {/* sus-stânga: căutare și straturi */}
-          <div className="pointer-events-none absolute left-2 top-2 z-40 flex flex-row items-start gap-2 @md:left-3 @md:top-3">
+          {/* sus: căutare și straturi, apoi filtrele */}
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-40 flex flex-wrap items-start gap-2 @md:inset-x-3 @md:top-3">
             <div className="pointer-events-auto">
               <MapSearch incidents={incidents} teams={TEAMS} onPick={pickSearchResult} compact={compact} />
             </div>
@@ -372,10 +471,11 @@ export function FestivalMap({
                 />
               </div>
             )}
+            {(open.length >= FILTERS_FROM || isFiltering(filter)) && <MapFilters incidents={open} filter={filter} onChange={setFilter} compact={compact} />}
           </div>
 
           {/* sus-centru: avertismente despre natura datelor */}
-          <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex flex-col items-center gap-1.5 px-14 @md:top-16">
+          <div className={`pointer-events-none absolute inset-x-0 z-30 flex flex-col items-center gap-1.5 px-14 ${show2D ? "bottom-3" : "top-24 @md:top-26"}`}>
             {show2D && (
               <p className="pointer-events-auto rounded-md border border-line bg-[var(--map-panel,var(--color-surface))] px-2.5 py-1 text-[12px] text-muted">
                 Plan 2D: browserul nu poate afișa harta 3D.
@@ -396,8 +496,8 @@ export function FestivalMap({
             <div
               className={`pointer-events-none absolute z-40 flex ${
                 compact
-                  ? "inset-x-2 bottom-14 max-h-[58%] items-end"
-                  : "inset-x-2 bottom-14 max-h-[60%] items-end @2xl:inset-x-auto @2xl:bottom-16 @2xl:right-3 @2xl:top-3 @2xl:max-h-none @2xl:items-start"
+                  ? "inset-x-2 bottom-14 top-[38%] items-end"
+                  : "inset-x-2 bottom-14 top-[38%] items-end @xl:inset-x-auto @xl:bottom-16 @xl:right-3 @xl:top-26 @xl:items-start @4xl:top-15"
               }`}
             >
               <div className="pointer-events-auto flex max-h-full w-full">{panel}</div>
@@ -411,7 +511,7 @@ export function FestivalMap({
             </div>
             {!(compact && panel) && (
               <div className="pointer-events-auto">
-                <MapLegend theme={theme} movements={events !== undefined} crowd={layers.crowd} defaultOpen={!compact && roomyMap} crowdLegend={heat?.legend} />
+                <MapLegend theme={theme} movements={events !== undefined} crowd={layers.crowd} defaultOpen={!compact && roomyMap && open.length < FILTERS_FROM} crowdLegend={heat?.legend} />
               </div>
             )}
           </div>
@@ -444,25 +544,6 @@ export function FestivalMap({
             </div>
           )}
 
-          {/* pentru cititoarele de ecran: incidentele de pe hartă ca butoane */}
-          {!show2D && (
-            <ul className="sr-only" aria-label="Incidente pe hartă">
-              {placed.map(({ incident, zone }) => (
-                <li key={incident.id}>
-                  <button type="button" aria-pressed={incident.id === selectedId} onClick={() => selectIncident(incident.id)}>
-                    {incident.triage?.type ?? "Incident neanalizat"}, {zone.name}
-                  </button>
-                </li>
-              ))}
-              {unlocated.map((incident) => (
-                <li key={incident.id}>
-                  <button type="button" aria-pressed={incident.id === selectedId} onClick={() => selectIncident(incident.id)}>
-                    {incident.triage?.type ?? "Incident neanalizat"}, zonă necunoscută ({zoneName(incident.zoneId)})
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
     </div>
