@@ -2,6 +2,8 @@
 /* Design system: paleta comună (tokens.css) și suprafețele Glass View (clase ds-*). */
 @import "./styles/tokens.css";
 @import "./styles/surfaces.css";
+/* Tema Liquid Glass: Centrul de comandă, Incidente, Istoric (.glass-theme). */
+@import "./styles/glass-theme.css";
 
 @theme {
   --font-sans: var(--font-schibsted), sans-serif;

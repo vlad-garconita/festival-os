@@ -6,7 +6,7 @@ import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 import { BrandLogo } from "./brand";
 
-const LINKS = [
+export const LINKS = [
   { href: "/command-center", label: "Centru de comandă" },
   { href: "/incidents", label: "Incidente" },
   { href: "/field", label: "Teren" },
@@ -16,7 +16,8 @@ const LINKS = [
 export function AppHeader() {
   const pathname = usePathname();
   const { error, live, online, pendingReports } = useIncidents();
-  if (pathname.startsWith("/field")) return null;
+  // Teren are navigarea lui; Centrul de comandă, Incidente și Istoric folosesc rama cu bară laterală (components/shell).
+  if (pathname.startsWith("/field") || pathname === "/command-center" || pathname.startsWith("/incidents") || pathname.startsWith("/audit")) return null;
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">

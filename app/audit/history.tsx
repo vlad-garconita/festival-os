@@ -12,6 +12,7 @@ import { availableDays, buildHistory } from "./history-model";
 import { IncidentRegister, type FocusRequest } from "./incident-register";
 import { useAuditAccess } from "./intel/access";
 import { IntelCenter } from "./intel/intel-center";
+import { AppShell, SHELL_MAIN } from "@/components/shell/app-shell";
 
 type Tab = "register" | "daily" | "intel";
 
@@ -49,9 +50,10 @@ export function History() {
   }
 
   return (
-    <main className="ds-scope relative isolate flex-1 px-3 py-6 sm:px-5 sm:py-8" data-density="console">
+    <main className={SHELL_MAIN} data-density="console">
       <div aria-hidden className="ds-backdrop" />
-      <div className={`mx-auto w-full space-y-5 ${tab === "daily" ? "max-w-6xl" : "max-w-[96rem]"}`}>
+      <AppShell>
+      <div className={`cc-in mx-auto w-full space-y-5 pb-6 pt-3 [--cc-i:1] ${tab === "daily" ? "max-w-6xl" : "max-w-[96rem]"}`}>
         <header className="flex flex-wrap items-end justify-between gap-4 px-1">
           <div>
             <h1 className="font-sign text-4xl font-bold tracking-wide text-fg">Istoric operațional</h1>
@@ -146,6 +148,7 @@ export function History() {
           </>
         )}
       </div>
+      </AppShell>
     </main>
   );
 }

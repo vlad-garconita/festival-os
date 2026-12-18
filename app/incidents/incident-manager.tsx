@@ -16,6 +16,7 @@ import { SEVERITY_COLOR, SEVERITY_LABEL, STATUS_LABEL, departmentName, formatTim
 import type { Incident, IncidentStatus, Severity } from "@/lib/types";
 import { elapsedSinceReport, formatDuration, isOpen } from "../command-center/metrics";
 import { useNow } from "../command-center/use-now";
+import { AppShell, SHELL_MAIN } from "@/components/shell/app-shell";
 
 const PRIORITY: Record<Severity, number> = { critica: 0, ridicata: 1, medie: 2, scazuta: 3 };
 
@@ -93,9 +94,10 @@ export function IncidentManager() {
   const awaiting = open.filter((incident) => incident.status === "analizat").length;
 
   return (
-    <main className="ds-scope relative isolate flex-1 px-3 py-6 sm:px-5 sm:py-8" data-density="console">
+    <main className={SHELL_MAIN} data-density="console">
       <div aria-hidden className="ds-backdrop" />
-      <div className="mx-auto w-full max-w-5xl space-y-5">
+      <AppShell>
+      <div className="cc-in mx-auto w-full max-w-5xl space-y-5 pb-6 pt-3 [--cc-i:1]">
         <header className="flex flex-wrap items-end justify-between gap-4 px-1">
           <div>
             <h1 className="font-sign text-4xl font-bold tracking-wide text-fg">Incidente după prioritate</h1>
@@ -154,6 +156,7 @@ export function IncidentManager() {
           </ul>
         )}
       </div>
+      </AppShell>
     </main>
   );
 }

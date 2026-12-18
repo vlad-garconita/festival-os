@@ -1,16 +1,9 @@
-import { Badge } from "@/components/ui/badge";
 import { StatusDot, type StatusTone } from "@/components/ui/status-dot";
-import { surfaceClass } from "@/components/ui/surface";
 import { formatDuration, type CommandCenterSummary } from "./metrics";
 
 interface KpiStripProps {
-  /** de când sunt datele, dacă nu mai vin altele */
-  age?: string | null;
   /** `null` cât timp datele se încarcă */
   summary: CommandCenterSummary | null;
-  /** conectat la baza de date comună (Supabase) */
-  live: boolean;
-  online: boolean;
 }
 
 type Tone = "neutral" | "critical" | "decision";
@@ -24,27 +17,24 @@ interface Kpi {
 
 const TONE_CLASS: Record<Tone, string> = {
   neutral: "text-fg",
-  critical: "text-critical [text-shadow:0_0_22px_rgb(255_79_110/0.35)]",
-  decision: "text-accent [text-shadow:0_0_22px_rgb(57_230_255/0.35)]",
+  critical: "text-critical",
+  decision: "text-accent",
 };
 
-/** Linia luminoasă de sus a unui indicator care cere atenție. */
-const TONE_EDGE: Record<Tone, string | null> = {
+/** Punctul de lângă etichetă, doar când indicatorul cere atenție. */
+const TONE_DOT: Record<Tone, StatusTone | null> = {
   neutral: null,
-  critical: "via-critical",
-  decision: "via-accent",
+  critical: "critical",
+  decision: "accent",
 };
 
-// Separatorul vertical apare doar între tile-uri de pe același rând:
-// de la md în sus, unde sunt toate patru. Pe telefon (2 pe rând) nu există separatoare.
+// Fiecare indicator e un card de sticlă: eticheta discretă sus, valoarea mare, detaliul dedesubt.
+// Pe laptop (xl), cifra stă lângă text, ca înălțimea câștigată să rămână hărții.
 const TILE =
-  "relative min-w-0 px-5 py-3.5 before:absolute before:inset-y-4 before:left-0 before:hidden before:w-px before:bg-hairline " +
-  "md:not-first:before:block " +
-  // Pe laptop, cifra stă lângă text: înălțimea câștigată e a hărții.
-  "xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:items-center xl:gap-x-3 xl:px-4 xl:py-2 xl:before:inset-y-2.5";
-const VALUE = "mt-1 font-sign text-4xl font-bold leading-none xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:text-3xl";
-const DETAIL = "mt-1.5 text-xs leading-snug text-pretty text-fg-subtle xl:col-start-2 xl:row-start-2 xl:mt-0.5 xl:self-start xl:truncate";
-const LABEL = "text-[12px] font-semibold uppercase leading-snug tracking-[0.14em] text-fg-muted xl:col-start-2 xl:row-start-1 xl:self-end xl:truncate xl:tracking-[0.04em]";
+  "ds-glass cc-lift cc-in relative min-w-0 px-5 py-4 " + "xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:items-center xl:gap-x-4 xl:px-5 xl:py-3";
+const VALUE = "mt-2 font-sign text-4xl font-bold leading-none xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:text-[2.5rem]";
+const DETAIL = "mt-2 text-xs leading-snug text-pretty text-fg-subtle xl:col-start-2 xl:row-start-2 xl:mt-0.5 xl:self-start xl:truncate";
+const LABEL = "flex items-center gap-2 text-[13px] font-medium leading-snug text-fg-muted xl:col-start-2 xl:row-start-1 xl:self-end xl:truncate";
 
 function plural(count: number, one: string, many: string) {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
@@ -67,10 +57,7 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
     {
       label: "Așteaptă decizia",
       value: String(summary.awaitingDecision),
-      detail:
-        summary.awaitingDecision === 0
-          ? "Nicio aprobare în așteptare"
-          : `Cel mai vechi: ${formatDuration(summary.oldestAwaitingDecision)}`,
+      detail: summary.awaitingDecision === 0 ? "Nicio aprobare în așteptare" : `Cel mai vechi: ${formatDuration(summary.oldestAwaitingDecision)}`,
       tone: summary.awaitingDecision > 0 ? "decision" : "neutral",
     },
     {
@@ -84,51 +71,43 @@ function buildKpis(summary: CommandCenterSummary): Kpi[] {
 
 const PLACEHOLDER_LABELS = ["Incidente deschise", "Critice", "Așteaptă decizia", "Echipe disponibile"];
 
-export function KpiStrip({ summary, live, online, age }: KpiStripProps) {
-  const connection: { label: string; detail: string; tone: StatusTone; live: boolean } = !live
-    ? { label: "Date locale", detail: "doar în această fereastră", tone: "low", live: false }
-    : online
-      ? { label: "Sincronizare live", detail: "actualizare în timp real", tone: "accent", live: true }
-      : { label: "Fără conexiune", detail: age ?? "ultimele date primite", tone: "high", live: false };
-
+export function KpiStrip({ summary }: KpiStripProps) {
   return (
-    <section aria-label="Indicatori operaționali" className={`${surfaceClass("panel")} flex shrink-0 flex-col overflow-hidden xl:flex-row`}>
-      <dl aria-busy={summary === null} className="grid min-w-0 flex-1 grid-cols-2 gap-y-1 py-1 md:grid-cols-4 xl:gap-y-0">
+    <section aria-label="Indicatori operaționali" className="shrink-0">
+      <dl aria-busy={summary === null} className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {summary === null
-          ? PLACEHOLDER_LABELS.map((label) => (
-              <div key={label} className={TILE}>
+          ? PLACEHOLDER_LABELS.map((label, index) => (
+              <div key={label} className={TILE} style={{ ["--cc-i" as string]: index + 1 }}>
                 <dt className={LABEL}>{label}</dt>
                 <dd className={`${VALUE} text-fg-subtle`}>–</dd>
                 <dd className={DETAIL}>Se încarcă</dd>
               </div>
             ))
-          : buildKpis(summary).map((kpi) => {
-              const edge = TONE_EDGE[kpi.tone];
+          : buildKpis(summary).map((kpi, index) => {
+              const dot = TONE_DOT[kpi.tone];
               return (
-                <div key={kpi.label} className={TILE}>
-                  {edge && (
-                    <span
-                      aria-hidden
-                      className={`absolute inset-x-5 top-0 h-px bg-linear-to-r from-transparent to-transparent ${edge}`}
-                    />
-                  )}
-                  <dt className={LABEL}>{kpi.label}</dt>
+                <div
+                  key={kpi.label}
+                  className={`${TILE} ${kpi.tone === "critical" ? "ds-glow-critical" : kpi.tone === "decision" ? "ds-glow-accent" : ""}`}
+                  style={{ ["--cc-i" as string]: index + 1 }}
+                >
+                  <dt className={LABEL}>
+                    {dot && <StatusDot tone={dot} />}
+                    {kpi.label}
+                  </dt>
                   <dd className={`${VALUE} tabular-nums ${TONE_CLASS[kpi.tone]}`}>
-                    {kpi.value}
+                    {/* cheia repornește animația scurtă când se schimbă valoarea */}
+                    <span key={kpi.value} className="cc-tick">
+                      {kpi.value}
+                    </span>
                   </dd>
-                  <dd title={kpi.detail} className={DETAIL}>{kpi.detail}</dd>
+                  <dd title={kpi.detail} className={DETAIL}>
+                    {kpi.detail}
+                  </dd>
                 </div>
               );
             })}
       </dl>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline px-5 py-2.5 xl:px-4 xl:py-2 xl:w-44 xl:shrink-0 xl:flex-col xl:flex-nowrap xl:items-start xl:justify-center xl:gap-1 xl:border-l xl:border-t-0">
-        <p role="status" className="flex flex-wrap items-center gap-x-2 text-sm">
-          <StatusDot tone={connection.tone} live={connection.live} />
-          <span className="whitespace-nowrap font-semibold">{connection.label}</span>
-          <span className={`text-fg-muted ${live && !online ? "xl:basis-full" : "xl:hidden"}`}><span className="xl:hidden">· </span>{connection.detail}</span>
-        </p>
-        <Badge>Date simulate</Badge>
-      </div>
     </section>
   );
 }

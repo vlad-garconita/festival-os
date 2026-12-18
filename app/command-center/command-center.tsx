@@ -20,16 +20,16 @@ import { summarize } from "./metrics";
 import { TeamOverview } from "./team-overview";
 import { useNewArrivals } from "./use-new-arrivals";
 import { useNow } from "./use-now";
+import { AppShell, SHELL_MAIN } from "@/components/shell/app-shell";
 
 /**
  * Pe ecrane mari pagina ocupă exact înălțimea rămasă sub antet (oricât de înalt e antetul),
  * iar coloanele derulează independent. Pe tabletă și telefon conținutul curge normal.
  */
-const MAIN_CLASS =
-  "ds-scope relative isolate flex flex-1 flex-col gap-3 p-3 sm:p-4 lg:min-h-0 lg:flex-[1_1_0px] lg:overflow-hidden";
+const MAIN_CLASS = `${SHELL_MAIN} lg:min-h-0 lg:flex-[1_1_0px] lg:overflow-hidden`;
 
-/** Panourile de sticlă ale paginii (Glass View, densitatea console). */
-const PANEL = `${surfaceClass("panel")} overflow-hidden`;
+/** Panourile de sticlă ale paginii (tema Liquid Glass, densitatea console); apar o dată, pe rând. */
+const PANEL = `${surfaceClass("panel")} cc-in overflow-hidden`;
 
 /**
  * Harta (modulul map-3d) desenează zonele cu tokenurile surface/raised/line/ink. Aici, doar pentru ea,
@@ -64,7 +64,7 @@ function columns(list: boolean, details: boolean) {
 }
 
 export function CommandCenter() {
-  const { incidents, loading, live, online } = useIncidents();
+  const { incidents, loading } = useIncidents();
   useBackupTriage();
   // Dispecerat automat (ridicat / critic) dacă niciun telefon nu l-a pornit în 5 s.
   useAutoDispatch({ graceMs: 5000 });
@@ -73,25 +73,24 @@ export function CommandCenter() {
     return (
       <main className={MAIN_CLASS} data-density="console">
         <div aria-hidden className="ds-backdrop" />
-        <h1 className="sr-only">Centru de comandă</h1>
-        <KpiStrip summary={null} live={live} online={online} />
-        <p role="status" className={`${PANEL} p-5 text-fg-muted`}>
-          Se încarcă incidentele.
-        </p>
+        <AppShell title="Centru de comandă">
+          <KpiStrip summary={null} />
+          <p role="status" className={`${PANEL} p-5 text-fg-muted [--cc-i:5]`}>
+            Se încarcă incidentele.
+          </p>
+        </AppShell>
       </main>
     );
   }
 
-  return <Dashboard incidents={incidents} live={live} online={online} />;
+  return <Dashboard incidents={incidents} />;
 }
 
 interface DashboardProps {
   incidents: Incident[];
-  live: boolean;
-  online: boolean;
 }
 
-export function Dashboard({ incidents, live, online }: DashboardProps) {
+export function Dashboard({ incidents }: DashboardProps) {
   const now = useNow();
   const { events } = useOpsEvents();
   const { syncedAt } = useIncidents();
@@ -107,15 +106,15 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
   return (
     <main ref={pageRef} className={`${MAIN_CLASS} bg-night`} data-density="console">
       <div aria-hidden className="ds-backdrop" />
-      <h1 className="sr-only">Centru de comandă</h1>
+      <AppShell title="Centru de comandă" age={now === null ? null : dataAge(syncedAt, now)}>
       {/* pe tot ecranul, locul e al hărții; aceleași numere sunt în filtrele ei */}
       <div className="in-[:fullscreen]:hidden">
-        <KpiStrip summary={summary} live={live} online={online} age={now === null ? null : dataAge(syncedAt, now)} />
+        <KpiStrip summary={summary} />
       </div>
 
       <div className={`grid flex-1 gap-3 md:grid-cols-2 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${columns(panels.list, selected !== null)}`}>
         {panels.list && (
-          <section aria-label="Lista incidentelor" className={`${PANEL} order-3 max-lg:h-[32rem] md:order-2 lg:order-none lg:min-h-0`}>
+          <section aria-label="Lista incidentelor" className={`${PANEL} [--cc-i:5] order-3 max-lg:h-[32rem] md:order-2 lg:order-none lg:min-h-0`}>
             <IncidentList
               incidents={incidents}
               selectedId={selectedId}
@@ -129,7 +128,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
         )}
 
         <div className="order-1 flex flex-col gap-3 md:col-span-2 lg:order-none lg:col-span-1 lg:min-h-0">
-          <section aria-label="Hartă" className={`${PANEL} flex min-h-[70dvh] flex-1 flex-col lg:min-h-0`}>
+          <section aria-label="Hartă" className={`${PANEL} [--cc-i:6] flex min-h-[70dvh] flex-1 flex-col lg:min-h-0`}>
             <div className={`min-h-0 flex-1 p-2 ${MAP_TONES}`}>
               <FestivalMap
                 incidents={incidents}
@@ -143,7 +142,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
               />
             </div>
           </section>
-          <div className={`${PANEL} flex items-start lg:max-h-[42%] lg:shrink-0 lg:overflow-y-auto`}>
+          <div className={`${PANEL} [--cc-i:7] flex items-start lg:max-h-[42%] lg:shrink-0 lg:overflow-y-auto`}>
             <Button
               variant="ghost"
               size="sm"
@@ -171,6 +170,7 @@ export function Dashboard({ incidents, live, online }: DashboardProps) {
           </section>
         )}
       </div>
+      </AppShell>
     </main>
   );
 }
