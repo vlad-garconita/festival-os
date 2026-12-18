@@ -42,7 +42,7 @@ class AnthropicProvider implements AIProvider {
     try {
       const response = await this.client.beta.messages.parse({
         model: this.model,
-        max_tokens: 16000,
+        max_tokens: 8000,
         system,
         messages: [{ role: "user", content: userContent }],
         output_config: { effort: this.effort, format: betaZodOutputFormat(AIIncidentAnalysisSchema) },

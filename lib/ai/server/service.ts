@@ -2,7 +2,6 @@ import { createClient } from "@supabase/supabase-js";
 import { DEMO_INCIDENTS } from "@/lib/mock-data";
 import type { Incident } from "@/lib/types";
 import { buildAIInput, defaultFestivalContext, type ContextConfig } from "../context";
-import { MODES } from "../schema";
 import type { AIRequestBody, AIResponseBody } from "../types";
 import { validateAnalysis } from "../validator";
 import { SYSTEM_PROMPT, buildUserContent } from "./prompt";
@@ -83,35 +82,6 @@ async function loadIncidents(body: AIRequestBody): Promise<{ incidents: Incident
   }
   // Fără Supabase (mod demo local): lista vine din browser, altfel datele demo.
   return { incidents: Array.isArray(body.incidents) ? body.incidents : DEMO_INCIDENTS, source: "client" };
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-export function parseRequest(value: unknown): AIRequestBody | string {
-  if (!value || typeof value !== "object") return "Cerere invalidă.";
-  const body = value as Record<string, unknown>;
-  if (!MODES.includes(body.mode as (typeof MODES)[number])) return "Mod AI necunoscut.";
-  if (typeof body.incident_id !== "string" || !body.incident_id) return "Lipsește incident_id.";
-  for (const key of ["already_pinged_ids", "declined_or_unavailable_ids"]) {
-    if (body[key] !== undefined && !isStringArray(body[key])) return `${key} trebuie să fie o listă de id-uri.`;
-  }
-  if (body.mode === "MANAGER_OVERRIDE" && (typeof body.manager_custom_solution !== "string" || !body.manager_custom_solution.trim())) {
-    return "Pentru MANAGER_OVERRIDE e nevoie de soluția managerului.";
-  }
-  const text = (key: string, max: number) => (typeof body[key] === "string" ? (body[key] as string).slice(0, max) : null);
-  return {
-    mode: body.mode as AIRequestBody["mode"],
-    incident_id: body.incident_id,
-    ping_wave: typeof body.ping_wave === "number" ? body.ping_wave : 1,
-    already_pinged_ids: (body.already_pinged_ids as string[] | undefined) ?? [],
-    declined_or_unavailable_ids: (body.declined_or_unavailable_ids as string[] | undefined) ?? [],
-    reinforcements_requested: body.reinforcements_requested === true,
-    field_update_context: text("field_update_context", 1000),
-    manager_custom_solution: text("manager_custom_solution", 1000),
-    incidents: Array.isArray(body.incidents) ? (body.incidents as Incident[]).slice(0, 300) : undefined,
-  };
 }
 
 export async function analyzeIncident(body: AIRequestBody): Promise<AIResponseBody> {

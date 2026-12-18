@@ -1,48 +1,69 @@
+import { z } from "zod";
 import { generateAuditInsights } from "@/lib/ai/server/audit-insights";
 import { AIUnavailableError } from "@/lib/ai/server/provider";
+import { aiEnvProblem } from "@/lib/security/env";
+import { securityLog } from "@/lib/security/log";
+import { AUDIT_AI_LIMITS, checkRateLimit } from "@/lib/security/rate-limit";
+import { clientKey, json, readJson, sameOrigin } from "@/lib/security/request";
 
 // POST /api/ai/audit — AI Operational Insights pentru o zi de festival.
 // Primește faptele calculate din Supabase (fără date personale), întoarce concluzii verificate.
-// Cheia API rămâne pe server. Răspunde mereu cu { ok: true, ... } sau { ok: false, reason }.
+// Cheia API rămâne pe server. AI-ul nu modifică nimic. Răspunde mereu cu { ok: true, ... } sau { ok: false, reason }.
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const ROUTE = "/api/ai/audit";
 const MAX_BYTES = 200_000;
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 6;
-const hits = new Map<string, number[]>();
+
+// Forma minimă a faptelor zilei; restul câmpurilor sunt date pe care modelul le citește ca text.
+const Facts = z.looseObject({
+  evidence_ids: z.array(z.string().max(120)).max(5000),
+  overview: z.looseObject({ total: z.number().optional() }).optional(),
+});
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((time) => now - time < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (recent.length > MAX_PER_WINDOW) {
-    return Response.json({ ok: false, reason: "Prea multe analize într-un minut. Reîncearcă imediat." }, { status: 429 });
+  const client = clientKey(request);
+
+  if (!sameOrigin(request)) {
+    securityLog("cerere_respinsa", { route: ROUTE, result: "refuzat", client, why: "origine străină" });
+    return json({ ok: false, reason: "Cerere refuzată." }, 403);
   }
 
-  const text = await request.text();
-  if (text.length > MAX_BYTES) return Response.json({ ok: false, reason: "Datele zilei sunt prea mari pentru o analiză." }, { status: 413 });
-  let facts: unknown;
-  try {
-    facts = JSON.parse(text);
-  } catch {
-    return Response.json({ ok: false, reason: "Cerere invalidă (JSON)." }, { status: 400 });
+  const limit = await checkRateLimit(client, AUDIT_AI_LIMITS);
+  if (!limit.ok) {
+    securityLog("limita_depasita", { route: ROUTE, result: "refuzat", client, rule: limit.rule, store: limit.store });
+    return json({ ok: false, reason: "Prea multe analize. Reîncearcă peste un minut." }, 429, { "retry-after": String(limit.retryAfter) });
   }
-  if (!facts || typeof facts !== "object" || Array.isArray(facts) || !Array.isArray((facts as Record<string, unknown>).evidence_ids)) {
-    return Response.json({ ok: false, reason: "Lipsesc faptele zilei." }, { status: 400 });
+
+  const read = await readJson(request, MAX_BYTES);
+  if (!read.ok) {
+    securityLog(read.status === 413 ? "cerere_prea_mare" : "cerere_respinsa", { route: ROUTE, result: "refuzat", client, status: read.status });
+    return json({ ok: false, reason: read.status === 413 ? "Datele zilei sunt prea mari pentru o analiză." : read.reason }, read.status);
   }
-  if (((facts as Record<string, unknown>).overview as { total?: number } | undefined)?.total === 0) {
-    return Response.json({ ok: false, reason: "Nu există incidente în selecție: nu există date de analizat." }, { status: 200 });
+
+  const parsed = Facts.safeParse(read.value);
+  if (!parsed.success) {
+    securityLog("cerere_respinsa", { route: ROUTE, result: "refuzat", client, why: "fapte invalide" });
+    return json({ ok: false, reason: "Lipsesc faptele zilei." }, 400);
+  }
+  if (parsed.data.overview?.total === 0) {
+    return json({ ok: false, reason: "Nu există incidente în selecție: nu există date de analizat." });
+  }
+
+  const missing = aiEnvProblem();
+  if (missing) {
+    securityLog("ai_neconfigurat", { route: ROUTE, result: "eroare", client, why: missing });
+    return json({ ok: false, reason: "Analiza AI nu este configurată pe server." }, 503);
   }
 
   try {
-    const result = await generateAuditInsights(facts as Record<string, unknown>);
-    return Response.json({ ok: true, ...result, generatedAt: new Date().toISOString() });
+    const result = await generateAuditInsights(parsed.data);
+    securityLog("ai_recomandare", { route: ROUTE, result: "permis", client, model: result.model, rejected: result.insights.rejected.length });
+    return json({ ok: true, ...result, generatedAt: new Date().toISOString() });
   } catch (error) {
-    const reason = error instanceof AIUnavailableError ? error.message : "Eroare neașteptată la analiza AI.";
-    return Response.json({ ok: false, reason }, { status: 200 });
+    const known = error instanceof AIUnavailableError;
+    securityLog("ai_eroare", { route: ROUTE, result: "eroare", client, why: known ? error.message : "neașteptată", detail: known ? error.detail : undefined });
+    return json({ ok: false, reason: known ? error.message : "Eroare neașteptată la analiza AI." });
   }
 }

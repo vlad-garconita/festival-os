@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Fără eval: CSP-ul site-ului îl blochează, iar zod ar încerca să-l folosească la prima validare.
+z.config({ jitless: true });
+
 // Contractul răspunsului AI (AIIncidentAnalysis). E folosit:
 // - pe server, ca format de structured output trimis modelului și pentru validare;
 // - pe client, ca să citească în siguranță analiza salvată în incidents.triage.ai.
