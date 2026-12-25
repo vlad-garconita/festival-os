@@ -129,6 +129,9 @@ export function SignIn() {
       <p className="mt-5 text-xs leading-relaxed text-muted">
         Mod demo, fără parolă. Într-un festival real, rolul vine din contul angajatului, creat de organizator.
       </p>
+      <Link href="/privacy" className="mt-1 inline-flex min-h-11 items-center self-start text-sm font-semibold text-[var(--cyan)] underline underline-offset-4">
+        Politica de confidențialitate
+      </Link>
     </main>
   );
 }

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { AppHeader } from "@/components/app-header";
-import { OpsEventsProvider } from "@/lib/field/events";
-import { IncidentProvider } from "@/lib/incident-store";
+import { AppProviders } from "@/components/app-providers";
 import "./globals.css";
 
 const schibsted = localFont({
@@ -26,12 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ro" className={`${schibsted.variable} ${bigShoulders.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <OpsEventsProvider>
-          <IncidentProvider>
-            <AppHeader />
-            {children}
-          </IncidentProvider>
-        </OpsEventsProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
