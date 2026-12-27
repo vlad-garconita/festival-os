@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { vibrate } from "@/lib/native";
 
 // Efect magnetic: elementul urmărește ușor cursorul, cu o mișcare de tip arc (spring),
 // și revine lin la loc când cursorul pleacă. Doar pentru mouse; pe touch dă un mic feedback haptic.
@@ -53,7 +54,7 @@ export function useMagnetic<T extends HTMLElement>(strength = 0.3) {
       start();
     };
     const onDown = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" && "vibrate" in navigator) navigator.vibrate(8);
+      if (event.pointerType !== "mouse") vibrate(8);
     };
 
     element.addEventListener("pointermove", onMove);

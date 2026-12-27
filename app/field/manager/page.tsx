@@ -1,5 +1,6 @@
 "use client";
 
+import { callHref, incidentHref } from "@/lib/mobile";
 import Link from "next/link";
 import { useState } from "react";
 import { autoDispatchEvent, dispatchStage, STAGE_LABEL } from "@/lib/dispatch/plan";
@@ -135,7 +136,7 @@ function IncidentHeader({ incident }: { incident: Incident }) {
         {zoneName(incident.zoneId)} · {formatTime(incident.history[0].at)} · {STATUS_LABEL[incident.status]}
       </p>
       <p className="mt-1 leading-relaxed">{incident.description}</p>
-      <Link href={`/field/incident/${incident.id}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--cyan)]">
+      <Link href={incidentHref(incident.id)} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--cyan)]">
         Vezi locul pe hartă
       </Link>
       {incident.photoUrl && (
@@ -301,7 +302,7 @@ function AutoDispatchCard({ incident, onWave }: { incident: Incident; onWave: ()
         </ul>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Link href={`/field/call/${incident.id}`} className="mbtn mbtn--primary mbtn--block">
+        <Link href={callHref(incident.id)} className="mbtn mbtn--primary mbtn--block">
           Intră în apel
         </Link>
         <MagneticButton variant="secondary" block onClick={onWave}>

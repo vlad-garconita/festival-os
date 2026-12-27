@@ -1,5 +1,6 @@
 "use client";
 
+import { siteHref } from "@/lib/mobile";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { MANAGER_TITLE, ROLE_LABEL, type Role } from "@/lib/hierarchy";
@@ -48,8 +49,8 @@ export function SignIn() {
   }
 
   return (
-    <main className="page-enter mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
-      <BrandLogo className="mx-auto mb-10 h-20 w-auto drop-shadow-[0_0_24px_rgb(57_230_255/0.35)]" priority />
+    <main className="page-enter mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+      <BrandLogo className="mx-auto mb-6 h-14 w-auto drop-shadow-[0_0_24px_rgb(57_230_255/0.35)]" priority />
       <p className="eyebrow">{FESTIVAL.name} · {FESTIVAL.day}</p>
       <h1 className="mt-3 font-sign text-4xl font-extrabold leading-[0.95]">
         <span className="sr-only">FESTIVAL OS · </span>
@@ -57,7 +58,7 @@ export function SignIn() {
       </h1>
       <p className="mt-4 leading-relaxed text-muted">Intră în tură ca să vezi ce ai de făcut și să raportezi incidente în câteva secunde.</p>
 
-      <GlassCard depth="panel" className="mt-8 p-5">
+      <GlassCard depth="panel" className="mt-5 p-5">
         <form onSubmit={submit} className="space-y-5">
           <fieldset>
             <legend className="text-sm font-semibold">Rolul tău</legend>
@@ -72,7 +73,7 @@ export function SignIn() {
           </fieldset>
 
           {role === "director" ? (
-            <Link href="/command-center" className="mbtn mbtn--primary w-full">
+            <Link href={siteHref("/command-center")} className="mbtn mbtn--primary w-full">
               Deschide Centrul de comandă
             </Link>
           ) : (

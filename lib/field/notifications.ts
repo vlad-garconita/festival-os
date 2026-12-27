@@ -1,5 +1,6 @@
 "use client";
 
+import { incidentHref } from "@/lib/mobile";
 import { useEffect, useMemo, useRef } from "react";
 import { BRACELET_SCAN } from "@/lib/bracelets";
 import { useIncidents } from "@/lib/incident-store";
@@ -87,7 +88,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: event.payload.alert_intensity === "MAX_EMERGENCY_OVERRIDE" || event.payload.severity === "HIGH" || event.payload.severity === "CRITICAL",
-          href: `/field/incident/${event.incident_id}`,
+          href: incidentHref(event.incident_id),
         });
       }
       if (event.kind === "message" && event.payload.kind !== BRACELET_SCAN && (event.team_id === team?.id || event.team_id === null)) {
@@ -99,7 +100,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: event.payload.urgent === true,
-          href: `/field/incident/${event.incident_id}`,
+          href: incidentHref(event.incident_id),
         });
       }
       if (isManager && concernsDepartment(event, incident, session.departmentId) && event.kind === "manager_decision" && event.payload.decision === "AUTO_DISPATCH") {
@@ -111,7 +112,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: true,
-          href: `/field/incident/${event.incident_id}`,
+          href: incidentHref(event.incident_id),
         });
       }
       if (isManager && inDepartment(incident) && event.kind === "response" && (event.payload.answer === "NU_POT" || event.payload.answer === "OCUPAT" || event.payload.answer === "INTARIRI")) {
@@ -124,7 +125,7 @@ export function useNotifications() {
           at: event.created_at,
           incidentId: event.incident_id,
           urgent: true,
-          href: `/field/incident/${event.incident_id}`,
+          href: incidentHref(event.incident_id),
         });
       }
     }
@@ -141,7 +142,7 @@ export function useNotifications() {
             at: entry.at,
             incidentId: incident.id,
             urgent: false,
-            href: `/field/incident/${incident.id}`,
+            href: incidentHref(incident.id),
           });
         }
       }
@@ -155,7 +156,7 @@ export function useNotifications() {
             at: entry.at,
             incidentId: incident.id,
             urgent: entry.status === "aprobat" && incident.triage?.severity === "critica",
-            href: `/field/incident/${incident.id}`,
+            href: incidentHref(incident.id),
           });
         }
       }
@@ -168,7 +169,7 @@ export function useNotifications() {
           at: incident.history.at(-1)?.at ?? incident.history[0].at,
           incidentId: incident.id,
           urgent: true,
-          href: `/field/incident/${incident.id}`,
+          href: incidentHref(incident.id),
         });
       }
       if (isManager && inDepartment(incident) && incident.status === "analizat") {
@@ -180,7 +181,7 @@ export function useNotifications() {
           at: incident.history.at(-1)?.at ?? incident.history[0].at,
           incidentId: incident.id,
           urgent: incident.triage?.severity === "critica",
-          href: `/field/incident/${incident.id}`,
+          href: incidentHref(incident.id),
         });
       }
     }

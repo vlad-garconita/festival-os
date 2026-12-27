@@ -1,3 +1,4 @@
+import { incidentHref } from "@/lib/mobile";
 import { useEffect, useRef } from "react";
 import { incidentRef, type ReportStage, type SubmitResult } from "@/lib/field/sync";
 import { MagneticButton, MagneticLink } from "../_components/ui/magnetic-button";
@@ -93,7 +94,7 @@ export function SubmitOverlay({ state, onAnother }: { state: OverlayState; onAno
 
         <div className="report-rise mt-9 w-full space-y-3 [animation-delay:180ms]">
           {result.delivered && (
-            <MagneticLink href={`/field/incident/${result.id}`} variant="primary" size="lg" block>
+            <MagneticLink href={incidentHref(result.id)} variant="primary" size="lg" block>
               Vezi incidentul
             </MagneticLink>
           )}

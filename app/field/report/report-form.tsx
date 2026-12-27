@@ -12,6 +12,7 @@ import { useFieldSession } from "@/lib/field/session";
 import { useIncidents } from "@/lib/incident-store";
 import { MIN_TITLE, useFieldSync, type IncidentReport } from "@/lib/field/sync";
 import { vibrationSupported } from "@/lib/field/alerts";
+import { vibrate } from "@/lib/native";
 import {
   REPORT_CATEGORIES,
   DESCRIPTION_LIMIT,
@@ -64,7 +65,7 @@ function useMounted() {
 }
 
 function haptic(pattern: number | number[]) {
-  if (vibrationSupported()) navigator.vibrate(pattern);
+  if (vibrationSupported()) vibrate(pattern);
 }
 
 function Icon({

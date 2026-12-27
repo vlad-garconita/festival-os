@@ -1,5 +1,6 @@
 "use client";
 
+import { incidentHref } from "@/lib/mobile";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -81,7 +82,7 @@ export function BraceletScanner() {
           {opened.incidentId ? "În istoricul incidentului apar codul brățării, motivul și numele tău. Datele persoanei nu se salvează." : "Scanarea nu e legată de un incident, deci nu apare în istoric."}
         </p>
         {opened.incidentId && (
-          <Link href={`/field/incident/${opened.incidentId}`} className="mbtn mbtn--secondary mbtn--block">
+          <Link href={incidentHref(opened.incidentId)} className="mbtn mbtn--secondary mbtn--block">
             Înapoi la incident
           </Link>
         )}

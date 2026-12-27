@@ -3,6 +3,7 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newIncidentId } from "@/lib/id";
+import { apiJson } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { explainMicrophoneError, type MicrophoneProblem } from "./microphone";
 
@@ -56,8 +57,7 @@ const FALLBACK_ICE: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
 async function loadIceServers(): Promise<RTCIceServer[]> {
   try {
-    const response = await fetch("/api/call/ice", { cache: "no-store" });
-    const data = (await response.json()) as { iceServers?: RTCIceServer[] };
+    const data = await apiJson<{ iceServers?: RTCIceServer[] }>("/api/call/ice");
     return data.iceServers?.length ? data.iceServers : FALLBACK_ICE;
   } catch {
     return FALLBACK_ICE;

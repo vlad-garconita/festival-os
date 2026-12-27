@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gpsToMap, isOnMap, parseAnchor, type GpsAnchor } from "@/lib/geo";
+import { MOBILE } from "@/lib/mobile";
+import { gpsAvailable, watchGps } from "@/lib/native";
 import type { MapPosition } from "@/lib/types";
 import { createLocalValue } from "./local-value";
 
@@ -26,7 +28,7 @@ const anchorValue = createLocalValue<GpsAnchor | null>("festival-os.field.gps-an
 });
 
 const ERRORS: Record<number, string> = {
-  1: "Locația e blocată. Permite accesul la locație din setările browserului.",
+  1: "Locația e blocată. Permite accesul la locație din " + (MOBILE ? "Configurări → FESTIVAL OS." : "setările browserului."),
   2: "Telefonul nu își găsește poziția. Ieși sub cerul liber sau pune pinul cu mâna.",
   3: "GPS-ul nu a răspuns la timp. Încearcă din nou sau pune pinul cu mâna.",
 };
@@ -38,43 +40,42 @@ export function useGps(onFix?: (position: MapPosition, accuracy: number) => void
   const [active, setActive] = useState(false);
   const [fix, setFix] = useState<GpsFix | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const watch = useRef<number | null>(null);
+  const watch = useRef<(() => void) | null>(null);
   const latest = useRef({ anchor, onFix });
   useEffect(() => {
     latest.current = { anchor, onFix };
   });
 
   const stop = useCallback(() => {
-    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
+    watch.current?.();
     watch.current = null;
     setActive(false);
   }, []);
 
   useEffect(() => () => {
-    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
+    watch.current?.();
   }, []);
 
   function start() {
     if (watch.current !== null) return;
     setError(null);
-    if (!("geolocation" in navigator)) {
+    if (!gpsAvailable()) {
       setError("Browserul acesta nu are GPS. Pune pinul cu mâna.");
       return;
     }
     setActive(true);
-    watch.current = navigator.geolocation.watchPosition(
-      ({ coords }) => {
+    watch.current = watchGps(
+      (coords) => {
         setError(null);
         setFix({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy });
         const { anchor, onFix } = latest.current;
         const point = anchor && gpsToMap(coords.latitude, coords.longitude, anchor);
         if (point && isOnMap(point)) onFix?.(point, coords.accuracy);
       },
-      (problem) => {
-        setError(ERRORS[problem.code] ?? ERRORS[2]);
-        if (problem.code === 1) stop();
+      (code) => {
+        setError(ERRORS[code] ?? ERRORS[2]);
+        if (code === 1) stop();
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
     );
   }
 

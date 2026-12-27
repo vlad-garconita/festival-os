@@ -1,5 +1,7 @@
 "use client";
 
+import { MOBILE } from "@/lib/mobile";
+import { vibrate as buzzPhone } from "@/lib/native";
 import type { Severity } from "@/lib/types";
 
 // Alerte de urgență pe telefon: sunet + vibrație, mai puternice cu cât incidentul e mai grav.
@@ -14,7 +16,7 @@ import type { Severity } from "@/lib/types";
 // Limite reale (nu le putem ocoli dintr-o aplicație web):
 // - volumul hardware NU poate fi ridicat din browser; semnalul e generat la nivel maxim pentru „critic”;
 // - modul silențios / Nu deranja / restricțiile sistemului au prioritate;
-// - pe iPhone, vibrația din web NU e suportată, iar cu ecranul blocat aplicația nu poate reda sunet
+// - pe iPhone, vibrația merge doar în aplicația instalată (lib/native.ts), nu în Safari, iar cu ecranul blocat aplicația nu poate reda sunet
 //   (alerta sună din nou când revii în aplicație, până o confirmi).
 
 export interface AlertLevel {
@@ -183,9 +185,10 @@ export function alertsReady() {
 // Browserul ignoră vibrația până la prima atingere a paginii (și o raportează ca eroare în consolă),
 // așa că nici nu o cerem înainte. După prima atingere merge normal.
 export const vibrationSupported = () =>
-  typeof navigator !== "undefined" &&
-  "vibrate" in navigator &&
-  (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false;
+  MOBILE ||
+  (typeof navigator !== "undefined" &&
+    "vibrate" in navigator &&
+    (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive !== false);
 
 export function stopAlert() {
   if (element) {
@@ -194,7 +197,7 @@ export function stopAlert() {
   }
   if (vibrationTimer) clearTimeout(vibrationTimer);
   vibrationTimer = null;
-  if (vibrationSupported()) navigator.vibrate(0);
+  if (vibrationSupported()) buzzPhone(0);
 }
 
 // Redă alarma. Întoarce `true` dacă sunetul a pornit (altfel browserul cere întâi o atingere).
@@ -206,7 +209,7 @@ export async function playAlert(severity: Severity, { vibrate = true }: { vibrat
     const cycle = level.vibration.reduce((a, b) => a + b, 0) + Math.max(level.gapMs, 200);
     let count = 0;
     const buzz = () => {
-      navigator.vibrate(level.vibration);
+      buzzPhone(level.vibration);
       count += 1;
       if (count < level.repeat) vibrationTimer = setTimeout(buzz, cycle);
     };
@@ -231,7 +234,8 @@ export async function playAlert(severity: Severity, { vibrate = true }: { vibrat
 
 // Notificare de sistem când aplicația e în fundal (doar dacă utilizatorul a permis notificările
 // și service worker-ul e înregistrat, adică în build-ul de producție / PWA instalat).
-export async function systemNotify(severity: Severity, title: string, body: string, tag: string) {
+export async function systemNotify(severity: Severity, title: string, body: string, tag: string, href?: string) {
+  if (MOBILE) return (await import("@/lib/native-ios")).notify(title, body, tag, href).catch(() => false);
   if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return false;
   const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
   if (!registration) return false;
@@ -244,7 +248,7 @@ export async function systemNotify(severity: Severity, title: string, body: stri
     icon: "/brand/fos-icon-192.png",
     badge: "/brand/fos-icon-96.png",
     // `vibrate` e citit doar pe Android; TypeScript nu îl are în tipurile standard.
-    ...({ vibrate: ALERT_LEVELS[severity].vibration, renotify: true } as Record<string, unknown>),
+    ...({ vibrate: ALERT_LEVELS[severity].vibration, renotify: true, ...(href && { data: { href } }) } as Record<string, unknown>),
   });
   return true;
 }
