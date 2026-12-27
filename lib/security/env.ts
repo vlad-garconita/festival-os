@@ -48,5 +48,8 @@ export function envWarnings(env: Env = process.env): string[] {
   if (!!env.UPSTASH_REDIS_REST_URL !== !!env.UPSTASH_REDIS_REST_TOKEN) {
     warnings.push("Upstash e configurat pe jumătate: limitele de cereri se țin doar în memoria fiecărei instanțe.");
   }
+  if (env.NODE_ENV === "production" && env.TRUSTED_PROXY !== "netlify" && env.TRUSTED_PROXY !== "vercel" && env.VERCEL !== "1") {
+    warnings.push("TRUSTED_PROXY lipsește (pe Netlify: TRUSTED_PROXY=netlify): limitele de cereri se țin într-o singură găleată pentru toți.");
+  }
   return warnings;
 }
