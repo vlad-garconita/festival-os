@@ -1,5 +1,6 @@
 "use client";
 
+import { preferPlayback } from "@/lib/audio-session";
 import { MOBILE } from "@/lib/mobile";
 import { vibrate as buzzPhone } from "@/lib/native";
 import type { Severity } from "@/lib/types";
@@ -148,21 +149,9 @@ function audio() {
   return element;
 }
 
-// iOS 17+ (Safari 16.4+): sesiunea „playback” face ca sunetul să se audă și cu butonul de silențios.
-function preferPlaybackSession() {
-  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-  if (session) {
-    try {
-      session.type = "playback";
-    } catch {
-      // nesuportat: rămâne comportamentul implicit
-    }
-  }
-}
-
 // Se apelează la o atingere a ecranului: deblochează elementul audio (regula de autoplay a browserelor).
 export async function unlockAlerts() {
-  preferPlaybackSession();
+  preferPlayback();
   const el = audio();
   if (!el) return false;
   if (unlocked) return true;
@@ -218,7 +207,7 @@ export async function playAlert(severity: Severity, { vibrate = true }: { vibrat
 
   const el = audio();
   if (!el) return false;
-  preferPlaybackSession();
+  preferPlayback();
   try {
     el.src = urlFor(severity);
     el.currentTime = 0;
