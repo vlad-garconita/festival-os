@@ -44,6 +44,7 @@ O singură aplicație, pe aceleași tipuri, aceleași date și același design.
 | `app/audit/` | istoric | `audit` | TBD |
 | `components/map-3d/` | harta 3D | `map-3d` | Ștefan |
 | `lib/incident-store.tsx`, `supabase/` | baza de date și sincronizarea | `backend/data-sync` | Vlad Garconita |
+| `app/privacy/`, `content/legal/` | politica de confidențialitate, pagină publică (EN / RO) | `website` | TBD |
 | `docs/` | scenariu demo | `docs/product-demo` | TBD |
 | `docs/` | pitch | `docs/pitch` | Dragoș |
 

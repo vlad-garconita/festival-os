@@ -15,7 +15,7 @@ export function callHref(id: string, mobile = MOBILE) {
   return mobile ? `/field/call?id=${encodeURIComponent(id)}` : `/field/call/${encodeURIComponent(id)}`;
 }
 
-/** Ecrane care nu sunt în aplicația de iPhone (Centrul de comandă): acolo se deschid în Safari. */
+/** Pagini care nu sunt în aplicația de iPhone (Centrul de comandă, confidențialitate): acolo se deschid în Safari. */
 export function siteHref(path: string, mobile = MOBILE) {
   return mobile ? `${SITE}${path}` : path;
 }

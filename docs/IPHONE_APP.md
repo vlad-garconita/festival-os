@@ -14,7 +14,14 @@ Field App-ul, instalat pe iPhone cu Capacitor. E același cod ca pe site: se sch
 6. Leagă iPhone-ul prin cablu, alege-l sus în Xcode și apasă ▶.
 7. Pe iPhone, prima dată: Configurări → Confidențialitate și securitate → Mod dezvoltator (repornește), apoi Configurări → General → VPN și gestionare dispozitiv → ai încredere în dezvoltator.
 
-După orice schimbare de cod: din nou pasul 4 și ▶.
+## Actualizare după schimbările colegilor
+
+Telefonul **nu** se actualizează singur la `git pull`. Cu iPhone-ul legat prin cablu:
+
+- `npm run telefon`: aduce `main`, face build-ul demo și îl instalează.
+- `npm run telefon:real`: la fel, dar cu **baza reală**.
+
+Datele salvate pe telefon rămân. Comanda reînnoiește și cele 7 zile.
 
 ## Limite
 

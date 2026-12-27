@@ -10,6 +10,8 @@
     "ios:build": "NEXT_PUBLIC_MOBILE=1 next build && cap sync ios",
     "ios:demo": "NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run ios:build",
     "ios:open": "cap open ios",
+    "telefon": "bash scripts/telefon.sh demo",
+    "telefon:real": "bash scripts/telefon.sh real",
     "test": "npx -y tsx --test tests/*.test.ts"
   },
   "dependencies": {
