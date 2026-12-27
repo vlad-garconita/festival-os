@@ -4,7 +4,7 @@
 export const MOBILE = process.env.NEXT_PUBLIC_MOBILE === "1";
 
 /** Site-ul publicat: de aici vin rutele AI, serverele de apel și Centrul de comandă. */
-export const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://festival-os-eta.vercel.app";
+export const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://festival-os.netlify.app";
 
 // Fișierele statice nu pot avea adrese dinamice (/field/incident/<id>), deci în aplicație id-ul e parametru.
 export function incidentHref(id: string, mobile = MOBILE) {
