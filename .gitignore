@@ -9,3 +9,6 @@ node_modules/
 # next
 next-env.d.ts
 *.tsbuildinfo
+
+# Netlify CLI (build local, legătura cu site-ul)
+.netlify
