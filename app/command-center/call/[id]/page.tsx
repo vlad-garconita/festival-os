@@ -1,7 +1,7 @@
 import { CallScreen } from "@/components/call/call-screen";
 
 // Directorul operațional intră din Centrul de comandă în orice apel activ, fără invitație.
-export default async function CommandCenterCallPage({ params }: PageProps<"/command-center/call/[id]">) {
+export default async function CommandCenterCallPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
     <main className="flex-1 p-5">

@@ -2,7 +2,7 @@
 // - Fișierele aplicației au nume unic la fiecare versiune: se iau direct de pe telefon.
 // - Paginile vin din rețea; dacă nu răspunde în 3 secunde sau deloc, se deschide copia de pe telefon.
 // Datele (incidente, rapoarte, răspunsuri) NU trec pe aici: stau în IndexedDB și localStorage.
-const CACHE = "festival-os-field-v2";
+const CACHE = "festival-os-field-v4";
 const SLOW_MS = 3000;
 const LIST = "/__offline-list";
 const SHELL = [
@@ -16,6 +16,7 @@ const SHELL = [
   "/field/notifications",
   "/field/team",
   "/field/manager",
+  "/field/incidents",
 ];
 const ASSET = /static\/(?:chunks|media)\/[\w.~/-]+\.(?:js|css|woff2|png|svg|jpg|webp|ico)/g;
 const CSS_MEDIA = /\.\.\/media\/[\w.~-]+/g;
@@ -76,6 +77,18 @@ self.addEventListener("message", (event) => {
   const [port] = event.ports;
   const work = event.data === "pregateste" ? prepare() : check();
   event.waitUntil(work.catch(() => ({ ready: false, missing: SHELL.length })).then((answer) => port?.postMessage(answer)));
+});
+
+// Atingerea notificării deschide aplicația la locul potrivit.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = event.notification.data?.href ?? "/field/notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((item) => new URL(item.url).pathname.startsWith("/field"));
+      return open ? open.focus().then((item) => item.navigate(href)) : self.clients.openWindow(href);
+    }),
+  );
 });
 
 const noAnswer = () => new Response("Offline", { status: 503 });

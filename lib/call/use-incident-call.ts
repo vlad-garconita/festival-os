@@ -2,7 +2,9 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { releaseMicrophone, takeMicrophone } from "@/lib/audio-session";
 import { newIncidentId } from "@/lib/id";
+import { apiJson } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import { explainMicrophoneError, type MicrophoneProblem } from "./microphone";
 
@@ -56,8 +58,7 @@ const FALLBACK_ICE: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
 async function loadIceServers(): Promise<RTCIceServer[]> {
   try {
-    const response = await fetch("/api/call/ice", { cache: "no-store" });
-    const data = (await response.json()) as { iceServers?: RTCIceServer[] };
+    const data = await apiJson<{ iceServers?: RTCIceServer[] }>("/api/call/ice");
     return data.iceServers?.length ? data.iceServers : FALLBACK_ICE;
   } catch {
     return FALLBACK_ICE;
@@ -288,6 +289,7 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
     }
     localStream.current?.getTracks().forEach((item) => item.stop());
     localStream.current = null;
+    releaseMicrophone("apel");
     meter.current?.analysers.clear();
     await channelRef.current?.untrack();
     setStatus("idle");
@@ -321,12 +323,14 @@ export function useIncidentCall(incidentId: string, identity: CallIdentity | nul
       return setError("Microfonul merge doar pe HTTPS. Deschide aplicația prin https:// (Vercel sau `npm run dev -- --experimental-https`).");
     }
     setStatus("requesting_mic");
+    takeMicrophone("apel");
     try {
       localStream.current = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       });
     } catch (cause) {
+      releaseMicrophone("apel");
       setStatus("error");
       return setMicProblem(await explainMicrophoneError(cause));
     }

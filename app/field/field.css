@@ -400,7 +400,8 @@ select.f-field option {
 .chip:active {
   transform: scale(0.95);
 }
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[aria-current="page"] {
   border-color: rgb(57 230 255 / 0.7);
   background: rgb(57 230 255 / 0.14);
   box-shadow: 0 0 20px -6px rgb(57 230 255 / 0.6);

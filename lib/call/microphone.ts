@@ -1,6 +1,8 @@
 // De ce nu merge microfonul și ce are de făcut omul. După un refuz, browserul nu mai arată
 // fereastra de permisiune, iar o pagină web nu o poate redeschide: se schimbă doar din setările lui.
 
+import { MOBILE } from "@/lib/mobile";
+
 export interface MicrophoneProblem {
   title: string;
   steps: string[];
@@ -38,6 +40,12 @@ export async function explainMicrophoneError(error: unknown): Promise<Microphone
   }
   if (/system/i.test(message)) {
     return { title: "Sistemul nu lasă browserul să folosească microfonul", steps: ["Permite microfonul pentru browser din setările telefonului sau ale calculatorului.", "Reîncarcă pagina."] };
+  }
+  if (MOBILE) {
+    return {
+      title: "Microfonul e oprit pentru FESTIVAL OS",
+      steps: ["Deschide Setări pe iPhone (Settings) și intră la Aplicații (Apps), apoi FESTIVAL OS.", "Pornește Microfon (Microphone).", "Revino aici și apasă din nou butonul de apel."],
+    };
   }
   // Fereastra a fost doar închisă: la următoarea apăsare apare din nou.
   const state = await navigator.permissions

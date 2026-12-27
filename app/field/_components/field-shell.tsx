@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useIncidents } from "@/lib/incident-store";
 import { useAutoDispatch } from "@/lib/dispatch/use-auto-dispatch";
@@ -10,6 +10,7 @@ import { useDeliveryAcks, useNotifications } from "@/lib/field/notifications";
 import { askOfflinePages } from "@/lib/field/offline-ready";
 import { useFieldSession } from "@/lib/field/session";
 import { useFieldSync } from "@/lib/field/sync";
+import { MOBILE } from "@/lib/mobile";
 import { BrandLogo } from "@/components/brand";
 import { BottomNav } from "./bottom-nav";
 import { EmergencyAlert } from "./emergency-alert";
@@ -30,6 +31,27 @@ function useServiceWorker() {
         // fără service worker aplicația merge, doar nu se deschide offline de la zero
       });
   }, []);
+}
+
+/** Aplicația de iPhone: atingerea unei notificări deschide ecranul ei. */
+function useNoticeTaps() {
+  const router = useRouter();
+  useEffect(() => {
+    if (!MOBILE) return;
+    let release: (() => void) | null = null;
+    let left = false;
+    void import("@/lib/native-ios")
+      .then((ios) => ios.onNoticeTap((href) => router.push(href)))
+      .then((stop) => {
+        if (left) stop();
+        else release = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      left = true;
+      release?.();
+    };
+  }, [router]);
 }
 
 // Rulează doar cu sesiune activă: confirmări de livrare + analiza AI după sincronizare.
@@ -76,6 +98,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { error, live } = useIncidents();
   useServiceWorker();
+  useNoticeTaps();
 
   if (!ready) return <LoadingScreen />;
   if (!session) return <SignIn />;

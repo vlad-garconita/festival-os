@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ALERT_LEVELS, playAlert, stopAlert, unlockAlerts, vibrationSupported } from "@/lib/field/alerts";
 import { SEVERITY_COLOR } from "@/lib/labels";
+import { MOBILE } from "@/lib/mobile";
+import { noticePermission, type NoticePermission } from "@/lib/native";
 import type { Severity } from "@/lib/types";
 import { GlassCard } from "./ui/glass-card";
 import { MagneticButton } from "./ui/magnetic-button";
@@ -12,23 +14,21 @@ const LEVELS: Severity[] = ["critica", "ridicata", "medie", "scazuta"];
 // Activarea alertelor de urgență + test pentru fiecare nivel. Spune clar ce suportă telefonul.
 export function AlertSetup() {
   const [ready, setReady] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [permission, setPermission] = useState<NoticePermission>("default");
   const [vibration, setVibration] = useState(false);
   const [ios, setIos] = useState(false);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
-      setPermission("Notification" in window ? Notification.permission : "unsupported");
+      void noticePermission().then(setPermission).catch(() => undefined);
       setVibration(vibrationSupported());
-      setIos(/iPad|iPhone|iPod/.test(navigator.userAgent));
+      setIos(!MOBILE && /iPad|iPhone|iPod/.test(navigator.userAgent));
     });
   }, []);
 
   async function enable() {
     setReady(await unlockAlerts());
-    if ("Notification" in window && Notification.permission === "default") {
-      setPermission(await Notification.requestPermission());
-    }
+    setPermission(await noticePermission(true));
   }
 
   return (
@@ -68,6 +68,7 @@ export function AlertSetup() {
         <li>
           Notificări în fundal:{" "}
           {permission === "granted" ? "permise" : permission === "denied" ? "blocate din setări" : permission === "unsupported" ? "nesuportate aici" : "încă nepermise"}.
+          {MOBILE && " Vin doar cât aplicația mai e activă în fundal; cu ea închisă sau cu ecranul blocat de mai mult timp, nu."}
           {ios && " Pe iPhone merg doar după „Adaugă pe ecranul principal”."}
         </li>
         <li>Volumul îl stabilește telefonul: aplicația nu poate trece peste modul silențios sau „Nu deranja”.</li>

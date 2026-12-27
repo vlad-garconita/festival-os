@@ -1,5 +1,7 @@
 "use client";
 
+import { callHref } from "@/lib/mobile";
+import { vibrate } from "@/lib/native";
 import Link from "next/link";
 import { useState } from "react";
 import { IncidentPhoto } from "@/components/ui/incident-photo";
@@ -85,7 +87,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
     setBusy(null);
     if (ok) {
       toast({ tone: "success", ...success });
-      if ("vibrate" in navigator) navigator.vibrate([12, 40, 12]);
+      vibrate([12, 40, 12]);
     } else {
       toast({ tone: "error", title: "Nu s-a salvat", description: "Verifică conexiunea. Starea afișată e cea din baza de date." });
     }
@@ -97,7 +99,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
     const result = await action();
     setBusy(null);
     toast(result === "trimis" ? { tone: "success", ...sent } : ANSWER_PROBLEM[result]);
-    if (result === "trimis" && "vibrate" in navigator) navigator.vibrate([12, 40, 12]);
+    if (result === "trimis") vibrate([12, 40, 12]);
   }
 
   // Fără internet nu schimbăm starea incidentului (poate a fost mutat la altă echipă), doar anunțăm că venim.
@@ -269,7 +271,7 @@ export function TaskCard({ task, view = "assigned", compact = false }: { task: I
         </div>
       )}
       {(task.status === "aprobat" || task.status === "in_lucru") && view !== "done" && !compact && (
-        <Link href={`/field/call/${task.id}`} className="mbtn mbtn--ghost mbtn--block mt-2">
+        <Link href={callHref(task.id)} className="mbtn mbtn--ghost mbtn--block mt-2">
           Apel cu echipele trimise
         </Link>
       )}

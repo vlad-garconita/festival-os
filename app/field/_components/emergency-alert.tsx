@@ -1,5 +1,6 @@
 "use client";
 
+import { callHref, incidentHref } from "@/lib/mobile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -158,7 +159,7 @@ export function EmergencyAlert() {
       silent.current = ok ? null : active;
     });
     if (document.visibilityState !== "visible") {
-      void systemNotify(current.severity, `${SEVERITY_LABEL[current.severity]} · ${current.incident.triage?.type ?? "Incident"}`, zoneName(current.incident.zoneId), current.id);
+      void systemNotify(current.severity, `${SEVERITY_LABEL[current.severity]} · ${current.incident.triage?.type ?? "Incident"}`, zoneName(current.incident.zoneId), current.id, incidentHref(current.incident.id));
     }
   }, [current, prefs.vibrate]);
 
@@ -197,7 +198,7 @@ export function EmergencyAlert() {
     }
     if (result === "pe_telefon") toast({ tone: "warning", title: "Salvat pe telefon", description: "Încă nu îl vede nimeni. Pleacă singur când revine internetul." });
     done();
-    if (answer === "POT") router.push(`/field/incident/${incident.id}`);
+    if (answer === "POT") router.push(incidentHref(incident.id));
   }
 
   const title =
@@ -286,14 +287,14 @@ export function EmergencyAlert() {
           )}
           <div className={`grid gap-2 ${hasCall ? "grid-cols-2" : "grid-cols-1"}`}>
             <Link
-              href={`/field/incident/${incident.id}`}
+              href={incidentHref(incident.id)}
               onClick={done}
               className="mbtn mbtn--secondary mbtn--block"
             >
               Deschide incidentul
             </Link>
             {hasCall && (
-              <Link href={`/field/call/${incident.id}`} onClick={done} className="mbtn mbtn--secondary mbtn--block">
+              <Link href={callHref(incident.id)} onClick={done} className="mbtn mbtn--secondary mbtn--block">
                 Intră în apel
               </Link>
             )}

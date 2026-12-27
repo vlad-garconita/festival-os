@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useIncidents } from "@/lib/incident-store";
 import { teamPing } from "@/lib/dispatch/ping";
+import { apiJson } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 import type { AIIncidentAnalysis } from "@/lib/ai/schema";
 import { readAnalysis, toTriage } from "@/lib/ai/triage";
@@ -17,14 +18,7 @@ import { useFieldSession } from "./session";
 
 export async function requestAnalysis(body: AIRequestBody): Promise<AIResponseBody> {
   try {
-    const response = await fetch("/api/ai/incident", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(70_000),
-    });
-    const data = (await response.json()) as AIResponseBody;
-    return data;
+    return await apiJson<AIResponseBody>("/api/ai/incident", { body, timeoutMs: 70_000 });
   } catch {
     return { ok: false, reason: "Serviciul AI nu poate fi contactat (fără internet sau timeout)." };
   }

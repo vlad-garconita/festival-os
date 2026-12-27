@@ -5,6 +5,7 @@ import { scanReasonFor } from "@/lib/bracelets";
 import { useFieldSession } from "@/lib/field/session";
 import { useNotifications } from "@/lib/field/notifications";
 import { useFieldSync } from "@/lib/field/sync";
+import { openIncidents } from "@/lib/field/open-incidents";
 import { useIncidents } from "@/lib/incident-store";
 import { FESTIVAL } from "@/lib/mock-data";
 import { HISTORY_LABEL, SEVERITY_COLOR, formatTime, zoneName } from "@/lib/labels";
@@ -29,9 +30,9 @@ export default function FieldHome() {
   const mine = incidents.filter((incident) => team !== null && incident.teamId === team.id);
   const active = mine.filter((incident) => incident.status === "aprobat" || incident.status === "in_lucru");
   const done = mine.filter((incident) => incident.status === "rezolvat");
-  const open = incidents.filter((incident) => incident.status !== "rezolvat");
+  const open = openIncidents(incidents);
   const toApprove = open.filter((incident) => incident.status === "analizat" && incident.triage?.departmentId === session?.departmentId);
-  const critical = open.filter((incident) => incident.triage?.severity === "critica");
+  const critical = openIncidents(incidents, true);
   // Alerte relevante pentru mine: incidente critice deschise în zona postului meu sau trimise echipei mele.
   const urgent = critical.filter((incident) => (team ? incident.zoneId === team.zoneId || incident.teamId === team.id : incident.triage?.departmentId === session?.departmentId));
 
@@ -71,9 +72,13 @@ export default function FieldHome() {
           />
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
-          <Metric value={isManager ? toApprove.length : active.length} label={isManager ? "De aprobat" : "Sarcinile mele"} color="var(--cyan)" />
-          <Metric value={open.length} label="Incidente deschise" color="var(--color-medium)" />
-          <Metric value={critical.length} label="Critice" color="var(--color-critical)" />
+          {isManager ? (
+            <Metric href="/field/manager" value={toApprove.length} label="De aprobat" color="var(--cyan)" />
+          ) : (
+            <Metric href="/field/tasks" value={active.length} label="Sarcinile mele" color="var(--cyan)" />
+          )}
+          <Metric href="/field/incidents" value={open.length} label="Incidente deschise" color="var(--color-medium)" />
+          <Metric href="/field/incidents?filtru=critice" value={critical.length} label="Critice" color="var(--color-critical)" />
         </div>
       </GlassCard>
 
@@ -99,9 +104,9 @@ export default function FieldHome() {
         </MagneticLink>
       )}
 
-      <nav aria-label="Acțiuni rapide" className="grid grid-cols-4 gap-2">
+      <nav aria-label="Acțiuni rapide" className={`grid gap-2 ${isManager ? "grid-cols-4" : "grid-cols-3"}`}>
         {[
-          isManager ? { href: "/field/team", label: "Echipele", value: null } : { href: "/field/tasks", label: "Sarcini", value: active.length },
+          ...(isManager ? [{ href: "/field/team", label: "Echipele", value: null }] : []),
           { href: "/field/notifications", label: "Alerte", value: unreadCount },
           { href: "/field/map", label: "Hartă", value: null },
           isManager ? { href: "/field/manager", label: "Aprobări", value: toApprove.length } : { href: "/field/team", label: "Echipa", value: null },
@@ -199,13 +204,13 @@ export default function FieldHome() {
   );
 }
 
-function Metric({ value, label, color }: { value: number; label: string; color: string }) {
+function Metric({ href, value, label, color }: { href: string; value: number; label: string; color: string }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-black/25 px-2 py-3 min-[360px]:px-3">
+    <Link href={href} className="lift rounded-2xl border border-white/10 bg-black/25 px-2 py-3 active:scale-[0.97] active:bg-white/10 min-[360px]:px-3">
       <p className="font-sign text-4xl font-extrabold leading-none" style={{ color, textShadow: `0 0 24px ${color}` }}>
         {value}
       </p>
       <p className="keep-words mt-1 text-[12px] leading-tight text-muted">{label}</p>
-    </div>
+    </Link>
   );
 }

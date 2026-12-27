@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIncidents } from "@/lib/incident-store";
+import { MOBILE } from "@/lib/mobile";
 import { FESTIVAL } from "@/lib/mock-data";
 import { BrandLogo } from "./brand";
 
@@ -17,7 +18,7 @@ export function AppHeader() {
   const pathname = usePathname();
   const { error, live, online, pendingReports } = useIncidents();
   // Teren are navigarea lui; Centrul de comandă, Incidente și Istoric folosesc rama cu bară laterală (components/shell).
-  if (pathname.startsWith("/field") || pathname === "/command-center" || pathname.startsWith("/incidents") || pathname.startsWith("/audit")) return null;
+  if (MOBILE || pathname.startsWith("/field") || pathname === "/command-center" || pathname.startsWith("/incidents") || pathname.startsWith("/audit")) return null;
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line px-5 py-3">

@@ -1,5 +1,7 @@
 "use client";
 
+import { MOBILE } from "@/lib/mobile";
+
 // Discuția cu service worker-ul (public/sw.js): ține el paginile aplicației pe telefon.
 
 export interface OfflinePages {
@@ -17,6 +19,8 @@ function after<T>(ms: number, value: T) {
 
 /** „verifica” se uită doar ce e pe telefon; „pregateste” descarcă paginile. `null` = telefonul nu poate păstra pagini. */
 export async function askOfflinePages(question: "verifica" | "pregateste"): Promise<OfflinePages | null> {
+  // În aplicația de iPhone paginile sunt chiar în aplicație.
+  if (MOBILE) return { ready: true, missing: 0 };
   if (!("serviceWorker" in navigator)) return null;
   const registration = await Promise.race([navigator.serviceWorker.ready, after(WORKER_MS, null)]);
   const worker = registration?.active;

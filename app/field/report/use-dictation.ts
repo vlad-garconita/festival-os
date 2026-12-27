@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { releaseMicrophone, takeMicrophone } from "@/lib/audio-session";
 
 // Dictare prin Web Speech API (Chrome pe Android, Safari pe iOS 14.5+). Butonul apare DOAR dacă browserul o are;
 // recunoașterea vocală a browserului are nevoie de internet, așa că offline butonul e dezactivat.
@@ -72,14 +73,17 @@ export function useDictation(onText: (text: string) => void) {
     };
     instance.onend = () => {
       recognition.current = null;
+      releaseMicrophone("dictare");
       setListening(false);
     };
     setError(null);
+    takeMicrophone("dictare");
     try {
       instance.start();
       recognition.current = instance;
       setListening(true);
     } catch {
+      releaseMicrophone("dictare");
       setError("Dictarea nu a pornit. Scrie textul de mână.");
     }
   }, []);

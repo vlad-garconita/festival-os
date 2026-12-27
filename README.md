@@ -97,6 +97,7 @@ Faza 1 (structură, design, navigație, tipuri, date demo). Incidentele se sincr
 
 - [Planul de produs](docs/PRODUCT.md)
 - [Plan inițial](docs/PLAN.md)
+- [Aplicația de iPhone (Field App)](docs/IPHONE_APP.md)
 - [Rezumatul regulamentului](docs/RULES.md)
 
 ## Transparență (cerută de Art. 5.2)
