@@ -1,102 +1,102 @@
-# Politica de confidențialitate – FESTIVAL OS
+# Politica de confidențialitate – FESTIVAL OS (demo)
 
-**Ultima actualizare:** 25 decembrie 2026
+**Ultima actualizare:** 27 decembrie 2026
 
-> \*\*Notă despre demo.\*\* FESTIVAL OS este un prototip realizat pentru hackathonul Hackstage. Versiunea pe care o folosești rulează cu \*\*date demonstrative și simulări controlate\*\*. Nu este conectată la senzori, CCTV sau sistemele operaționale ale vreunui festival. \*\*Te rugăm să nu introduci date personale reale despre participanți, pacienți sau alte persoane.\*\*
+> **Acesta este un demo. Te rugăm să nu introduci date personale reale.**
+> Informațiile pe care le trimiți pot fi văzute de alte persoane. Nu există conturi protejate prin parolă, iar pozele pot fi deschise de oricine are linkul lor. Folosește doar nume, rapoarte și imagini inventate.
 
-## 1\. Cine suntem
+## 1. Cine suntem
 
-FESTIVAL OS este o platformă de management operațional pentru organizatorii de festivaluri. Conectează echipele din teren, managerii și departamentele într-un singur centru de comandă (hartă 3D, gestionarea incidentelor, triaj AI, aplicație de teren și istoric de audit).
+FESTIVAL OS este un prototip de platformă operațională pentru organizatorii de festivaluri, realizat de **echipa FESTIVAL OS**. Echipa este responsabilă pentru datele prelucrate în acest demo.
 
-Această politică este oferită de **echipa FESTIVAL OS**. Contact: **festivalos@demo.com**
+Contact: **[EMAIL]**
 
-**Rolul nostru.** În demo, noi decidem cum sunt folosite conturile și datele demonstrative, deci suntem *operator*. Într-o implementare reală, organizatorul festivalului decide ce date se colectează despre echipele sale și despre incidente și este *operatorul*. FESTIVAL OS ar prelucra datele în numele lui, ca *persoană împuternicită*, pe baza unui acord de prelucrare a datelor (DPA) semnat cu fiecare organizator.
+Demo-ul folosește date fictive despre festival. Nu este conectat la sistemele reale ale vreunui festival și nu este destinat persoanelor sub 16 ani.
 
-## 2\. Cui se aplică această politică
+## 2. Ce date folosește demo-ul
 
-* Managerilor și coordonatorilor care folosesc Command Center
-* Membrilor echipelor din teren (securitate, medical, logistică) care folosesc Field App
-* Persoanelor menționate în rapoartele de incident, de exemplu participanți la festival
+| Date | Ce includ |
+|---|---|
+| **Sesiunea** | Numele pe care îl scrii (maximum 30 de caractere), rolul și departamentul sau echipa. Nu cerem adresă de email, număr de telefon sau parolă. |
+| **Rapoarte de incident** | Titlu, descriere, categorie, severitate, zonă, oră, stare și numele persoanei care raportează |
+| **Poze** | Imaginile pe care le atașezi la un raport |
+| **Locație** | Un pin opțional pe harta festivalului, pus manual sau din GPS-ul telefonului, când apeși butonul |
+| **Jurnalul de activitate** | Acțiunile legate de incidente, cu ora, echipa și numele persoanei care le-a făcut |
+| **Apeluri vocale** | Numele, rolurile și echipele participanților, ora intrării, starea microfonului și date de rețea, inclusiv adrese IP |
+| **Scanări de brățări** | Numărul de serie al cipului NFC. Dacă scanarea este legată de un incident, jurnalul reține și codul brățării, motivul, echipa, ora și numele persoanei care a scanat. |
+| **Date tehnice** | Adresa IP și datele cererilor necesare funcționării site-ului. Jurnalele serverului nostru conțin o formă scurtată și codificată (hash) a adresei IP, pagina cerută, rezultatul și uneori ID-ul și severitatea unui incident. |
 
-FESTIVAL OS este un instrument pentru personalul festivalului. Nu este o aplicație pentru participanți și nu este destinat persoanelor sub 16 ani.
+**Locația.** Aplicația nu îți urmărește poziția în timp real. Odată cu raportul se trimite doar punctul de pe harta festivalului, nu latitudinea și longitudinea din GPS. Dacă harta este legată de un loc real, punctul poate totuși corespunde destul de precis unei poziții reale.
 
-## 3\. Ce date prelucrăm
+**Brățările.** Profilurile de vizitatori afișate după scanare (nume, vârstă, bilet, acces și date medicale) sunt fictive și incluse în aplicație. Aplicația citește doar numărul de serie al cipului, nu și conținutul lui.
 
-|Categorie|Exemple|De ce|
-|-|-|-|
-|**Date de cont**|Nume, adresă de email, rol, echipă, departament|Pentru autentificare, pentru a arăta cine răspunde de fiecare sarcină și pentru istoricul de audit|
-|**Locația echipelor din teren**|Poziția pe harta festivalului cât timp Field App este activă în timpul turei|Pentru a arăta echipele disponibile pe hartă și a trimite cea mai apropiată echipă la un incident|
-|**Rapoarte de incident**|Descriere, locație, oră, gravitate, status, echipa desemnată, acțiuni luate|Pentru triajul incidentelor, coordonarea intervenției și păstrarea istoricului deciziilor|
-|**Poze și fișiere atașate**|Fotografii sau fișiere adăugate la un raport|Pentru ca managerii să înțeleagă incidentul|
-|**Date tehnice**|Adresă IP, tipul dispozitivului și al browserului, jurnale de erori|Pentru funcționarea, securitatea și depanarea serviciului|
-|**Date offline**|Rapoarte salvate pe dispozitiv când nu există conexiune|Ca rapoartele să nu se piardă; sunt trimise la reconectare|
+**Date despre sănătate.** Te rugăm să nu incluzi informații reale despre sănătatea cuiva în rapoarte, poze sau apeluri.
 
-**Date sensibile.** Un raport de incident poate descrie starea de sănătate a cuiva, de exemplu o urgență medicală. Conform GDPR, aceasta este o categorie specială de date. Rapoartele trebuie să descrie doar ce e necesar pentru intervenție și să nu includă numele unui participant decât dacă este nevoie. Pozele trebuie să evite persoanele identificabile, dacă nu sunt necesare pentru incident.
+## 3. De ce le folosim
 
-**Locația.** Locația este colectată doar cât timp Field App este deschisă și ești în tură. Nu este urmărită în afara festivalului sau după terminarea turei.
+Folosim aceste date ca aplicația să funcționeze și să poată fi prezentată: pentru afișarea și coordonarea incidentelor, conectarea apelurilor, jurnalul de activitate, modul offline și securitatea serviciului.
 
-## 4\. Temeiuri legale (GDPR)
+Temeiul legal este interesul nostru legitim de a prezenta și a proteja prototipul (art. 6 alin. (1) lit. f) din GDPR). Accesul la locație, microfon și NFC este opțional, iar permisiunile sunt controlate de dispozitivul sau browserul tău. Le poți refuza sau dezactiva din setările acestuia.
 
-* **Demo:** interesul nostru legitim de a demonstra produsul (art. 6 alin. (1) lit. f) și consimțământul tău, acolo unde îl cerem (art. 6 alin. (1) lit. a).
-* **Implementări reale, stabilite de organizator:** interesul legitim al organizatorului de a desfășura un eveniment sigur și contractele sale de muncă sau de servicii cu personalul (art. 6 alin. (1) lit. b și f); obligații legale privind siguranța evenimentelor (art. 6 alin. (1) lit. c); iar pentru urgențe medicale, protejarea intereselor vitale ale unei persoane (art. 6 alin. (1) lit. d și art. 9 alin. (2) lit. c).
+## 4. Cine poate vedea datele
 
-## 5\. Cum folosim AI
+- **Alte persoane care folosesc demo-ul.** Rolurile se aleg liber și nu sunt verificate, deci limitele pe roluri din interfață nu protejează datele.
+- **Persoane din afara aplicației.** Rapoartele și jurnalul de activitate pot fi citite de oricine folosește cheia publică a bazei de date a site-ului. Pozele pot fi deschise de oricine are linkul lor.
+- **Participanții la apeluri.** Apelurile sunt destinate directorului, managerilor și echipelor trimise la un incident, dar limita se aplică doar în interfață. Dispozitivele participanților pot vedea adresele IP ale celorlalți.
 
-Rapoartele de incident pot fi trimise către un model AI (furnizat de **Groq**) care propune o prioritate, identifică incidente similare și sugerează acțiuni.
+## 5. AI și trimiterea automată a echipelor
 
-* **AI-ul recomandă, un om decide.** Fiecare recomandare este acceptată, modificată sau respinsă de un manager.
-* Nu folosim AI pentru a lua despre tine decizii care produc efecte juridice sau efecte similare semnificative (art. 22 GDPR).
-* Nu folosim datele din rapoarte pentru a antrena modele AI.
+Demo-ul folosește **Groq** pentru analiza incidentelor și pentru concluziile din raportul zilnic.
 
-## 6\. Cu cine împărtășim datele
+**Ce se trimite:** detaliile incidentului, inclusiv descrierea, zona și ora; detalii despre incidente apropiate; numele, rolul, disponibilitatea și distanța echipelor; contextul festivalului; textele scrise de manageri și un rezumat al analizei anterioare, dacă există. Raportul zilnic folosește cifre operaționale și detalii despre incidente, fără descrieri.
 
-Nu vindem date personale. Le împărtășim doar cu furnizorii care fac posibilă funcționarea FESTIVAL OS:
+**Ce nu se trimite:** pozele, pinul de locație, coordonatele GPS și câmpul cu numele persoanei care raportează. Dacă cineva scrie un nume într-o descriere sau într-un text al managerului, acel nume ajunge la Groq.
 
-|Furnizor|Rol|
-|-|-|
-|**Supabase**|Baza de date, autentificare și actualizări în timp real|
-|**Vercel**|Găzduirea aplicației web|
-|**Groq**|Analiza AI a rapoartelor de incident|
+**Trimiterea automată:** la incidentele cu severitate ridicată sau critică, aplicația trimite automat o echipă, fără să aștepte aprobarea unui manager. Celelalte incidente au nevoie de aprobarea unui manager.
 
-Într-o implementare reală, datele sunt vizibile și personalului autorizat al organizatorului, în funcție de rol.
+## 6. Apeluri vocale și dictare
 
-**Transferuri în afara UE.** Unii furnizori pot prelucra date în afara Spațiului Economic European, de exemplu în Statele Unite. În aceste cazuri ne bazăm pe garanții recunoscute de GDPR, cum ar fi Cadrul UE-SUA privind protecția datelor (Data Privacy Framework) sau clauzele contractuale standard, după caz pentru fiecare furnizor.
+**Apelurile** nu sunt înregistrate sau transcrise de aplicație. Sunetul circulă direct între dispozitive, criptat. Supabase ajută la conectarea participanților, iar serverele Google și Cloudflare primesc date de rețea, inclusiv adrese IP, pentru stabilirea legăturii.
 
-## 7\. Cât timp păstrăm datele
+**Dictarea** folosește serviciul de recunoaștere vocală al browserului tău. În funcție de browser, vocea poate fi trimisă furnizorului acestuia, de exemplu Google sau Apple. Aplicația noastră primește doar textul. Pentru sunet se aplică politica de confidențialitate a furnizorului.
 
-* **Demo:** datele demonstrative sunt resetate periodic și șterse după hackathon.
-* **Implementări reale:** perioada de păstrare este stabilită de organizator în DPA. Ca punct de plecare, locația în timp real este păstrată doar cât e necesar pentru eveniment, iar rapoartele de incident și istoricul de audit sunt păstrate **12 luni** după eveniment.
-* **Datele offline** de pe dispozitiv sunt șterse după sincronizare.
+## 7. Servicii care primesc date
 
-## 8\. Securitate
+| Serviciu | Rol |
+|---|---|
+| **Vercel** | Găzduiește site-ul |
+| **Supabase** | Stochează datele, oferă actualizări în timp real și conectează apelurile |
+| **Groq** | Analiza AI |
+| **Google și Cloudflare** | Ajută la stabilirea apelurilor vocale |
+| **Furnizorul de recunoaștere vocală al browserului** | Dictarea, doar dacă o folosești |
 
-Datele sunt transmise prin conexiuni criptate (HTTPS). Accesul este limitat în funcție de rol, astfel încât fiecare vede doar ce îi trebuie. Fiecare decizie și intervenție este înregistrată în istoricul de audit.
+Nu vindem date personale, iar aplicația nu conține instrumente de publicitate sau de analiză a traficului. Unele dintre aceste servicii pot prelucra date în afara Spațiului Economic European, inclusiv în Statele Unite.
 
-## 9\. Drepturile tale
+## 8. Ce rămâne pe dispozitivul tău
 
-Conform GDPR, poți cere:
+Aplicația nu setează cookie-uri. Folosește spațiul de stocare al browserului ca să poată funcționa offline. Acesta poate include:
 
-* să vezi datele pe care le deținem despre tine (acces);
-* să le corectăm (rectificare);
-* să le ștergem (ștergere);
-* să limităm modul în care sunt folosite (restricționare);
-* să le primești într-un format portabil (portabilitate);
-* să te opui prelucrării bazate pe interes legitim;
-* să îți retragi oricând consimțământul, acolo unde prelucrarea se bazează pe consimțământ.
+- sesiunea: nume, rol, departament și echipă;
+- ciorne, rapoarte netrimise și poze netrimise;
+- o copie a incidentelor deschise, a ultimelor 100 de incidente rezolvate și a cel mult 3.000 de intrări din jurnal, inclusiv nume;
+- coordonatele GPS reale folosite pentru a lega harta de un loc, dacă funcția a fost folosită;
+- brățările asociate, concluziile AI, codul directorului, notificările și preferințele de afișare;
+- paginile și fișierele aplicației necesare offline.
 
-Scrie-ne la **festivalos@demo.com**. Într-o implementare reală, vom transmite cererea organizatorului festivalului, care este responsabil să îți răspundă.
+„Ieși din tură” șterge doar sesiunea. Pentru a șterge restul, elimină datele acestui site din setările browserului. **Rapoartele care nu au fost trimise se vor pierde.**
 
-Ai și dreptul să depui o plângere la autoritatea de protecție a datelor. În România, aceasta este **Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP)**, www.dataprotection.ro.
+## 9. Cât timp păstrăm datele
 
-## 10\. Cookie-uri
+Ciornele și elementele netrimise sunt șterse de pe dispozitiv după trimitere. Celelalte date de pe dispozitiv nu au termen de expirare și rămân până le ștergi.
 
-FESTIVAL OS folosește doar cookie-urile și spațiul de stocare local necesare funcționării aplicației, de exemplu pentru a te menține autentificat și pentru a salva rapoarte offline. Nu folosim cookie-uri de publicitate sau de urmărire.
+Rapoartele, pozele și intrările din jurnal stocate online nu se șterg automat. Rămân până când le șterge echipa. Ne poți cere să ștergem ceva ce ai trimis.
 
-## 11\. Modificări
+## 10. Drepturile tale
 
-Putem actualiza această politică pe măsură ce produsul evoluează. Data de la început arată ultima versiune.
+Ne poți cere acces la datele tale personale, corectarea, ștergerea sau restricționarea lor. Te poți și opune folosirii lor. Scrie-ne la **[EMAIL]** și spune-ne numele folosit și aproximativ când ai folosit demo-ul, ca să putem găsi datele.
 
-## 12\. Contact
+Poți depune și o plângere la autoritatea de protecție a datelor. În România, aceasta este **ANSPDCP**: www.dataprotection.ro.
 
-Echipa FESTIVAL OS – **festivalos@demo.com**
+## 11. Modificări
 
+Această politică descrie demo-ul actual. O vom actualiza dacă aplicația se schimbă și înainte ca produsul să fie folosit cu festivaluri reale sau date personale reale.

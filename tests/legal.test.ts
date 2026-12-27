@@ -22,7 +22,19 @@ describe("politica de confidențialitate", () => {
     const shape = (language: string) =>
       parseLegal(source(language)).map((block) => `${block.type}:${block.type === "list" ? block.items.length : block.type === "table" ? block.rows.length : 1}`);
     assert.deepEqual(shape("ro"), shape("en"));
-    assert.equal(shape("ro").filter((item) => item.startsWith("heading")).length, 12);
+    assert.equal(shape("ro").filter((item) => item.startsWith("heading")).length, 11);
+    assert.equal(shape("ro").filter((item) => item.startsWith("table")).length, 2);
+  });
+
+  it("listele cu „-” și cu „*” devin liste, nu paragrafe", () => {
+    for (const mark of ["-", "*"]) {
+      assert.deepEqual(parseLegal(`${mark} unu;\n${mark} doi.`), [{ type: "list", items: ["unu;", "doi."] }]);
+    }
+    for (const language of ["ro", "en"]) {
+      const blocks = parseLegal(source(language));
+      assert.equal(blocks.filter((block) => block.type === "list").length, 2);
+      assert.ok(blocks.every((block) => block.type !== "paragraph" || !/^[-*|>#]\s/.test(block.text)));
+    }
   });
 
   it("textul îngroșat și linkurile sunt recunoscute, inclusiv cele scăpate cu „\\”", () => {

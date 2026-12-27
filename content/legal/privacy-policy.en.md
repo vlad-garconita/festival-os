@@ -1,102 +1,102 @@
-# Privacy Policy – FESTIVAL OS
+# Privacy Policy – FESTIVAL OS (demo)
 
-**Last updated:** 25 December 2026
+**Last updated:** 27 December 2026
 
-> \\\*\\\*Demo notice.\\\*\\\* FESTIVAL OS is a prototype built for the Hackstage hackathon. The version you are using runs on \\\*\\\*demonstration data and controlled simulations\\\*\\\*. It is not connected to real sensors, CCTV or the operational systems of any festival. \\\*\\\*Please do not enter real personal data about festival attendees, patients or third parties.\\\*\\\*
+> **This is a demo. Please do not enter real personal data.**
+> Information you submit can be seen by other people. There are no password-protected accounts, and photos can be opened by anyone who has their link. Use made-up names, reports and images only.
 
-## 1\. Who we are
+## 1. Who we are
 
-FESTIVAL OS is an operations platform for festival organisers. It connects field teams, managers and departments in a single command center (3D map, incident management, AI triage, field app and audit trail).
+FESTIVAL OS is a prototype of an operations platform for festival organisers, built by the **FESTIVAL OS team**. The team is responsible for the data processed in this demo.
 
-This policy is provided by the **FESTIVAL OS team**. Contact: **festivalos@demo.com**
+Contact: **[EMAIL]**
 
-**Our role.** In the demo, we decide how demo accounts and demo data are used, so we act as the *controller*. In a real deployment, the festival organiser decides what data is collected about its staff and incidents and acts as the *controller*. FESTIVAL OS would process that data on the organiser's behalf as a *processor*, under a Data Processing Agreement (DPA) signed with each organiser.
+The demo uses fictional festival data. It is not connected to the real systems of any festival, and it is not intended for anyone under 16.
 
-## 2\. Who this policy applies to
+## 2. What data the demo uses
 
-* Managers and coordinators using the Command Center
-* Field team members (security, medical, logistics) using the Field App
-* People mentioned in incident reports, such as festival attendees
+| Data | What it includes |
+|---|---|
+| **Session** | The name you type (up to 30 characters), your role, and your department or team. We do not ask for an email address, phone number or password. |
+| **Incident reports** | Title, description, category, severity, zone, time, status and the name of the person reporting |
+| **Photos** | Images you attach to a report |
+| **Location** | An optional pin on the festival map, placed by hand or from your phone's GPS when you press the button |
+| **Activity log** | Actions taken on incidents, with the time, team and name of the person who took them |
+| **Voice calls** | Participants' names, roles and teams, when they joined, whether their microphone is on, and network data, including IP addresses |
+| **Bracelet scans** | The serial number of the NFC chip. If the scan is linked to an incident, the log also records the bracelet code, reason, team, time and name of the person who scanned it. |
+| **Technical data** | IP address and request data needed to run the site. Our server logs contain a shortened, hashed form of the IP address, the page requested, the result and sometimes the ID and severity of an incident. |
 
-FESTIVAL OS is a tool for festival staff. It is not an app for festival attendees and is not intended for anyone under 16.
+**Location.** The app does not track your position live. Only the point on the festival map is sent with a report, not your GPS latitude and longitude. If the map is linked to a real place, that point may still correspond fairly precisely to a real position.
 
-## 3\. What data we process
+**Bracelets.** The visitor profiles shown after a scan (name, age, ticket, access and medical details) are fictional and built into the app. The app reads only the chip's serial number, not its contents.
 
-|Category|Examples|Why|
-|-|-|-|
-|**Account data**|Name, email address, role, team, department|To sign you in, show who is responsible for each task and keep the audit trail|
-|**Field team location**|Position on the festival map while the Field App is active during a shift|To show available teams on the map and send the nearest team to an incident|
-|**Incident reports**|Description, location, time, severity, status, assigned team, actions taken|To triage incidents, coordinate the response and keep a record of decisions|
-|**Photos and attachments**|Photos or files added to a report|To help managers understand an incident|
-|**Technical data**|IP address, device and browser type, error logs|To run, secure and debug the service|
-|**Offline data**|Reports saved on your device when there is no connection|So reports are not lost; they are sent when you reconnect|
+**Health information.** Please do not include real information about anyone's health in reports, photos or calls.
 
-**Sensitive data.** An incident report may describe someone's health, for example a medical emergency. This is a special category of data under the GDPR. Reports should describe only what is needed for the response and should not include an attendee's name unless it is necessary. Photos should avoid showing identifiable people unless needed for the incident.
+## 3. Why we use it
 
-**Location.** Location is collected only while the Field App is open and you are on shift. It is not tracked outside the festival or after your shift ends.
+We use this data to run and demonstrate the app: to show and coordinate incidents, connect calls, keep the activity log, work offline and keep the service secure.
 
-## 4\. Legal bases (GDPR)
+Our legal basis is our legitimate interest in demonstrating and securing the prototype (Art. 6(1)(f) GDPR). Location, microphone and NFC access are optional, and your device or browser controls these permissions. You can refuse them or turn them off in its settings.
 
-* **Demo:** our legitimate interest in demonstrating the product (Art. 6(1)(f)), and your consent where we ask for it (Art. 6(1)(a)).
-* **Real deployments, set by the organiser:** the organiser's legitimate interest in running a safe event and its employment or service contracts with staff (Art. 6(1)(b) and (f)); legal obligations on event safety (Art. 6(1)(c)); and, for medical emergencies, protecting someone's vital interests (Art. 6(1)(d) and Art. 9(2)(c)).
+## 4. Who can see the data
 
-## 5\. How we use AI
+- **Other people using the demo.** Roles are chosen freely and are not verified, so role limits in the interface do not protect the data.
+- **People outside the app.** Reports and the activity log can be read by anyone who uses the site's public database key. Photos can be opened by anyone with their link.
+- **Call participants.** Calls are intended for the director, managers and teams sent to an incident, but this limit applies only in the interface. Participants' devices may see each other's IP addresses.
 
-Incident reports may be sent to an AI model (provided by **Groq**) to suggest a priority, find similar incidents and propose actions.
+## 5. AI and automatic dispatch
 
-* **The AI recommends, a person decides.** Every recommendation is accepted, changed or rejected by a manager.
-* We do not use AI to make decisions about you that produce legal or similarly significant effects (Art. 22 GDPR).
-* We do not use report data to train AI models.
+The demo uses **Groq** to analyse incidents and create daily report insights.
 
-## 6\. Who we share data with
+**What is sent:** incident details, including the description, zone and time; details of nearby incidents; team names, roles, availability and distance; festival context; text written by managers; and a summary of any earlier analysis. Daily reports use operational figures and incident details without the descriptions.
 
-We do not sell personal data. We share it only with the service providers that run FESTIVAL OS:
+**What is not sent:** photos, the location pin, GPS coordinates and the field containing the reporter's name. If someone writes a name in a description or a manager's text, that name will reach Groq.
 
-|Provider|Purpose|
-|-|-|
-|**Supabase**|Database, sign-in and real-time updates|
-|**Vercel**|Hosting the web application|
-|**Groq**|AI analysis of incident reports|
+**Automatic dispatch:** for incidents of high or critical severity, the app sends a team automatically, without waiting for a manager's approval. Other incidents need a manager's approval.
 
-In a real deployment, data is also visible to authorised staff of the festival organiser, according to their role.
+## 6. Voice calls and dictation
 
-**Transfers outside the EU.** Some providers may process data outside the European Economic Area, for example in the United States. Where this happens, we rely on safeguards recognised under the GDPR, such as the EU-US Data Privacy Framework or Standard Contractual Clauses, as applicable to each provider.
+**Calls** are not recorded or transcribed by the app. Sound travels directly between devices, encrypted. Supabase helps participants connect, and Google and Cloudflare servers receive network data, including IP addresses, to help establish the connection.
 
-## 7\. How long we keep data
+**Dictation** uses your browser's own speech service. Depending on the browser, your voice may be sent to its provider, such as Google or Apple. Our app receives only the text. The provider's own privacy policy applies to the sound.
 
-* **Demo:** demo data is reset regularly and deleted after the hackathon.
-* **Real deployments:** retention is set by the organiser in the DPA. As a starting point, live location is kept only as long as needed for the event, and incident records and the audit trail are kept for **12 months** after the event.
-* **Offline data** on your device is removed once it has synced.
+## 7. Services that receive data
 
-## 8\. Security
+| Service | Purpose |
+|---|---|
+| **Vercel** | Hosts the site |
+| **Supabase** | Stores data, provides real-time updates and connects calls |
+| **Groq** | AI analysis |
+| **Google and Cloudflare** | Help establish voice calls |
+| **Your browser's speech provider** | Dictation, only if you use it |
 
-Data is sent over encrypted connections (HTTPS). Access is limited by role, so each person sees only what they need. Every decision and intervention is logged in the audit trail.
+We do not sell personal data, and the app contains no advertising or analytics tools. Some of these services may process data outside the European Economic Area, including in the United States.
 
-## 9\. Your rights
+## 8. What stays on your device
 
-Under the GDPR you can ask to:
+The app does not set cookies. It uses your browser's storage so that it can work offline. This may include:
 
-* see the data we hold about you (access);
-* correct it (rectification);
-* delete it (erasure);
-* limit how it is used (restriction);
-* receive it in a portable format (portability);
-* object to processing based on legitimate interest;
-* withdraw consent at any time, where processing is based on consent.
+- your session: name, role, department and team;
+- drafts, unsent reports and unsent photos;
+- a copy of open incidents, the latest 100 resolved incidents and up to 3,000 log entries, including names;
+- the real GPS coordinates used to link the map to a place, if this feature was used;
+- scanned bracelet links, AI conclusions, the director code, notifications and display preferences;
+- app pages and files needed offline.
 
-Write to **festivalos@demo.com**. In a real deployment, we will forward your request to the festival organiser, who is responsible for answering it.
+"End shift" (“Ieși din tură”) removes only your session. To remove everything else, delete this site's data in your browser settings. **Reports that have not been sent will be lost.**
 
-You also have the right to complain to a data protection authority. In Romania this is the **National Supervisory Authority for Personal Data Processing (ANSPDCP)**, www.dataprotection.ro.
+## 9. How long data is kept
 
-## 10\. Cookies
+Drafts and unsent items are cleared from your device after they are sent. Other data on your device has no expiry date and stays until you delete it.
 
-FESTIVAL OS uses only the cookies and local storage needed for the app to work, for example to keep you signed in and to save reports offline. We do not use advertising or tracking cookies.
+Reports, photos and log entries stored online have no automatic deletion. They remain until the team deletes them. You can ask us to delete something you submitted.
 
-## 11\. Changes
+## 10. Your rights
 
-We may update this policy as the product develops. The date at the top shows the latest version.
+You can ask us for access to your personal data, or to correct, delete or restrict it. You can also object to its use. Write to **[EMAIL]** and tell us the name you used and roughly when you used the demo, so that we can find the data.
 
-## 12\. Contact
+You can also complain to a data protection authority. In Romania, this is **ANSPDCP**: www.dataprotection.ro.
 
-FESTIVAL OS team – **festivalos@demo.com**
+## 11. Changes
 
+This policy describes the current demo. We will update it if the app changes, and before the product is used with real festivals or real personal data.

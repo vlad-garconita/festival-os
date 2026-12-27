@@ -29,7 +29,7 @@ export function parseLegal(source: string): LegalBlock[] {
       if (block.startsWith("# ")) return { type: "title", text: block.slice(2) };
       if (block.startsWith("## ")) return { type: "heading", text: block.slice(3) };
       if (block.startsWith("> ")) return { type: "note", text: lines.map((line) => line.replace(/^>\s?/, "")).join(" ") };
-      if (lines.every((line) => line.startsWith("* "))) return { type: "list", items: lines.map((line) => line.slice(2)) };
+      if (lines.every((line) => /^[-*] /.test(line))) return { type: "list", items: lines.map((line) => line.slice(2)) };
       if (lines.length > 1 && lines.every((line) => line.startsWith("|"))) {
         const [head, , ...rows] = lines.map(cells);
         return { type: "table", head, rows };

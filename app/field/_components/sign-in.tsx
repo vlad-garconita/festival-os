@@ -57,7 +57,14 @@ export function SignIn() {
       </h1>
       <p className="mt-4 leading-relaxed text-muted">Intră în tură ca să vezi ce ai de făcut și să raportezi incidente în câteva secunde.</p>
 
-      <GlassCard depth="panel" className="mt-8 p-5">
+      <div role="note" className="mt-6 rounded-2xl border border-high/40 bg-high/10 px-4 pt-3 text-sm leading-relaxed">
+        <p className="font-semibold text-high">Demo: nu introduce date personale reale.</p>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center font-semibold text-[var(--cyan)] underline underline-offset-4">
+          Politica de confidențialitate
+        </Link>
+      </div>
+
+      <GlassCard depth="panel" className="mt-5 p-5">
         <form onSubmit={submit} className="space-y-5">
           <fieldset>
             <legend className="text-sm font-semibold">Rolul tău</legend>
@@ -129,9 +136,6 @@ export function SignIn() {
       <p className="mt-5 text-xs leading-relaxed text-muted">
         Mod demo, fără parolă. Într-un festival real, rolul vine din contul angajatului, creat de organizator.
       </p>
-      <Link href="/privacy" className="mt-1 inline-flex min-h-11 items-center self-start text-sm font-semibold text-[var(--cyan)] underline underline-offset-4">
-        Politica de confidențialitate
-      </Link>
     </main>
   );
 }
