@@ -21,7 +21,7 @@ Telefonul **nu** se actualizează singur la `git pull`. Cu iPhone-ul legat prin 
 - `npm run telefon`: aduce `main`, face build-ul demo și îl instalează.
 - `npm run telefon:real`: la fel, dar cu **baza reală**.
 
-Datele salvate pe telefon rămân. Comanda reînnoiește și cele 7 zile.
+Datele salvate pe telefon rămân. Comanda afișează data expirării, dar **nu o prelungește** cât timp profilul Apple curent e valabil. Verifică data înainte de prezentare.
 
 ## Limite
 
