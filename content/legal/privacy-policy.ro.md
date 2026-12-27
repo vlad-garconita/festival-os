@@ -9,7 +9,7 @@
 
 FESTIVAL OS este un prototip de platformă operațională pentru organizatorii de festivaluri, realizat de **echipa FESTIVAL OS**. Echipa este responsabilă pentru datele prelucrate în acest demo.
 
-Contact: **[EMAIL]**
+Contact: **festivalos.team@gmail.com**
 
 Demo-ul folosește date fictive despre festival. Nu este conectat la sistemele reale ale vreunui festival și nu este destinat persoanelor sub 16 ani.
 
@@ -93,7 +93,7 @@ Rapoartele, pozele și intrările din jurnal stocate online nu se șterg automat
 
 ## 10. Drepturile tale
 
-Ne poți cere acces la datele tale personale, corectarea, ștergerea sau restricționarea lor. Te poți și opune folosirii lor. Scrie-ne la **[EMAIL]** și spune-ne numele folosit și aproximativ când ai folosit demo-ul, ca să putem găsi datele.
+Ne poți cere acces la datele tale personale, corectarea, ștergerea sau restricționarea lor. Te poți și opune folosirii lor. Scrie-ne la **festivalos.team@gmail.com** și spune-ne numele folosit și aproximativ când ai folosit demo-ul, ca să putem găsi datele.
 
 Poți depune și o plângere la autoritatea de protecție a datelor. În România, aceasta este **ANSPDCP**: www.dataprotection.ro.
 

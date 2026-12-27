@@ -9,7 +9,7 @@
 
 FESTIVAL OS is a prototype of an operations platform for festival organisers, built by the **FESTIVAL OS team**. The team is responsible for the data processed in this demo.
 
-Contact: **[EMAIL]**
+Contact: **festivalos.team@gmail.com**
 
 The demo uses fictional festival data. It is not connected to the real systems of any festival, and it is not intended for anyone under 16.
 
@@ -93,7 +93,7 @@ Reports, photos and log entries stored online have no automatic deletion. They r
 
 ## 10. Your rights
 
-You can ask us for access to your personal data, or to correct, delete or restrict it. You can also object to its use. Write to **[EMAIL]** and tell us the name you used and roughly when you used the demo, so that we can find the data.
+You can ask us for access to your personal data, or to correct, delete or restrict it. You can also object to its use. Write to **festivalos.team@gmail.com** and tell us the name you used and roughly when you used the demo, so that we can find the data.
 
 You can also complain to a data protection authority. In Romania, this is **ANSPDCP**: www.dataprotection.ro.
 
