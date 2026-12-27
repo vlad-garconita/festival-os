@@ -292,20 +292,32 @@ describe("Module de securitate", () => {
     assert.ok(!("obj" in clean));
   });
 
-  it("clientIp: antetul Netlify contează doar cu TRUSTED_PROXY=netlify", () => {
+  it("clientIp: se crede doar antetul platformei cunoscute", () => {
     const make = (headers: Record<string, string>) => new Request("http://x/", { headers });
     const spoofed = { "x-nf-client-connection-ip": "198.51.100.7", "x-real-ip": "203.0.113.9", "x-forwarded-for": "2.2.2.2" };
-    const before = process.env.TRUSTED_PROXY;
+    const env = process.env as Record<string, string | undefined>;
+    const saved = { TRUSTED_PROXY: env.TRUSTED_PROXY, VERCEL: env.VERCEL, NODE_ENV: env.NODE_ENV };
+    const set = (values: Record<string, string | undefined>) => {
+      for (const [key, value] of Object.entries(values)) {
+        if (value === undefined) delete env[key];
+        else env[key] = value;
+      }
+    };
     try {
-      delete process.env.TRUSTED_PROXY;
+      set({ TRUSTED_PROXY: undefined, VERCEL: undefined, NODE_ENV: "development" });
       assert.equal(clientIp(make(spoofed)), "203.0.113.9");
       assert.equal(clientIp(make({})), "local");
-      process.env.TRUSTED_PROXY = "netlify";
+      set({ TRUSTED_PROXY: "netlify", NODE_ENV: "production" });
       assert.equal(clientIp(make(spoofed)), "198.51.100.7");
       assert.equal(clientIp(make({ "x-real-ip": "1.1.1.1" })), "unknown");
+      set({ TRUSTED_PROXY: undefined, VERCEL: "1" });
+      assert.equal(clientIp(make(spoofed)), "203.0.113.9");
+      set({ VERCEL: undefined });
+      assert.equal(clientIp(make(spoofed)), "shared");
+      assert.ok(envWarnings({ NODE_ENV: "production" }).some((w) => w.includes("TRUSTED_PROXY")));
+      assert.ok(!envWarnings({ NODE_ENV: "production", TRUSTED_PROXY: "netlify" }).some((w) => w.includes("TRUSTED_PROXY")));
     } finally {
-      if (before === undefined) delete process.env.TRUSTED_PROXY;
-      else process.env.TRUSTED_PROXY = before;
+      set(saved);
     }
   });
 

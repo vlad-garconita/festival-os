@@ -2,15 +2,23 @@ import { createHash } from "node:crypto";
 
 // Verificări comune pentru cererile care ajung la rutele API.
 
+/** Platforma din fața aplicației, care scrie antetul de IP. Necunoscută în producție = nu credem niciun antet. */
+export function trustedProxy(env: Record<string, string | undefined> = process.env): "netlify" | "vercel" | "local" | "none" {
+  if (env.TRUSTED_PROXY === "netlify") return "netlify";
+  if (env.TRUSTED_PROXY === "vercel" || env.VERCEL === "1") return "vercel";
+  if (env.NODE_ENV !== "production") return "local";
+  return "none";
+}
+
 /**
- * IP-ul clientului, din antetul pe care îl scrie platforma (clientul nu-l poate inventa acolo).
- * Pe Netlify (TRUSTED_PROXY=netlify, setat în variabilele site-ului): doar x-nf-client-connection-ip.
- * Altfel (Vercel, local): x-real-ip / x-forwarded-for, iar antetul Netlify se ignoră.
+ * IP-ul clientului, doar din antetul scris de platformă (clientul nu-l poate inventa acolo).
+ * Netlify (TRUSTED_PROXY=netlify): x-nf-client-connection-ip. Vercel (VERCEL=1, setat de Vercel): x-real-ip / x-forwarded-for.
+ * Producție fără platformă cunoscută: o singură găleată comună, ca un antet fals să nu ocolească limitele.
  */
 export function clientIp(request: Request) {
-  if (process.env.TRUSTED_PROXY === "netlify") {
-    return request.headers.get("x-nf-client-connection-ip")?.trim() || "unknown";
-  }
+  const proxy = trustedProxy();
+  if (proxy === "netlify") return request.headers.get("x-nf-client-connection-ip")?.trim() || "unknown";
+  if (proxy === "none") return "shared";
   return (
     request.headers.get("x-real-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
