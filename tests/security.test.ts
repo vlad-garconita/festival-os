@@ -292,11 +292,21 @@ describe("Module de securitate", () => {
     assert.ok(!("obj" in clean));
   });
 
-  it("clientIp: pe Netlify se ignoră x-real-ip și x-forwarded-for inventate de client", () => {
+  it("clientIp: antetul Netlify contează doar cu TRUSTED_PROXY=netlify", () => {
     const make = (headers: Record<string, string>) => new Request("http://x/", { headers });
-    assert.equal(clientIp(make({ "x-nf-client-connection-ip": "198.51.100.7", "x-real-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2" })), "198.51.100.7");
-    assert.equal(clientIp(make({ "x-real-ip": "203.0.113.9" })), "203.0.113.9");
-    assert.equal(clientIp(make({})), "local");
+    const spoofed = { "x-nf-client-connection-ip": "198.51.100.7", "x-real-ip": "203.0.113.9", "x-forwarded-for": "2.2.2.2" };
+    const before = process.env.TRUSTED_PROXY;
+    try {
+      delete process.env.TRUSTED_PROXY;
+      assert.equal(clientIp(make(spoofed)), "203.0.113.9");
+      assert.equal(clientIp(make({})), "local");
+      process.env.TRUSTED_PROXY = "netlify";
+      assert.equal(clientIp(make(spoofed)), "198.51.100.7");
+      assert.equal(clientIp(make({ "x-real-ip": "1.1.1.1" })), "unknown");
+    } finally {
+      if (before === undefined) delete process.env.TRUSTED_PROXY;
+      else process.env.TRUSTED_PROXY = before;
+    }
   });
 
   it("sameOrigin: aceeași gazdă trece, alt domeniu nu", () => {

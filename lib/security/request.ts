@@ -3,13 +3,14 @@ import { createHash } from "node:crypto";
 // Verificări comune pentru cererile care ajung la rutele API.
 
 /**
- * IP-ul clientului. Pe Netlify, doar x-nf-client-connection-ip e scris de platformă (suprascrie ce trimite clientul);
- * x-real-ip și începutul lui x-forwarded-for pot fi inventate de client, deci acolo nu se mai citesc.
- * Fără antetul Netlify (local, alte platforme) rămâne ordinea veche.
+ * IP-ul clientului, din antetul pe care îl scrie platforma (clientul nu-l poate inventa acolo).
+ * Pe Netlify (TRUSTED_PROXY=netlify, setat în variabilele site-ului): doar x-nf-client-connection-ip.
+ * Altfel (Vercel, local): x-real-ip / x-forwarded-for, iar antetul Netlify se ignoră.
  */
 export function clientIp(request: Request) {
-  const netlify = request.headers.get("x-nf-client-connection-ip")?.trim();
-  if (netlify) return netlify;
+  if (process.env.TRUSTED_PROXY === "netlify") {
+    return request.headers.get("x-nf-client-connection-ip")?.trim() || "unknown";
+  }
   return (
     request.headers.get("x-real-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
