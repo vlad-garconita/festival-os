@@ -12,7 +12,7 @@ import { contentSecurityPolicy, securityHeaders } from "@/lib/security/headers";
 import { sanitizeLogFields } from "@/lib/security/log";
 import { untrustedJson } from "@/lib/security/prompt";
 import { checkRateLimit, createMemoryCounter } from "@/lib/security/rate-limit";
-import { readJson, sameOrigin } from "@/lib/security/request";
+import { clientIp, readJson, sameOrigin } from "@/lib/security/request";
 import type { IncidentAIInput } from "@/lib/ai/types";
 
 // Fără rețea reală și fără baza reală: furnizorul AI e un server local fals, Supabase e oprit.
@@ -290,6 +290,13 @@ describe("Module de securitate", () => {
     assert.ok(!String(clean.why).includes("\n"));
     assert.equal(clean.count, 3);
     assert.ok(!("obj" in clean));
+  });
+
+  it("clientIp: pe Netlify se ignoră x-real-ip și x-forwarded-for inventate de client", () => {
+    const make = (headers: Record<string, string>) => new Request("http://x/", { headers });
+    assert.equal(clientIp(make({ "x-nf-client-connection-ip": "198.51.100.7", "x-real-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2" })), "198.51.100.7");
+    assert.equal(clientIp(make({ "x-real-ip": "203.0.113.9" })), "203.0.113.9");
+    assert.equal(clientIp(make({})), "local");
   });
 
   it("sameOrigin: aceeași gazdă trece, alt domeniu nu", () => {
